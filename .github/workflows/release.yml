@@ -1,0 +1,73 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish static web artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require the implementation bootstrap
+        run: |
+          test -f package.json || {
+            echo '::error::package.json is missing; do not tag a release before implementation phase 0.'
+            exit 1
+          }
+          test -f package-lock.json || {
+            echo '::error::package-lock.json is missing; releases require the committed lockfile.'
+            exit 1
+          }
+
+      - uses: actions/setup-node@53b839b6354101aaff9a2ad172466c14d806a157 # v6.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Version from tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Install, test and build
+        run: |
+          npm ci
+          npm run check:foundation
+
+      - name: Verify static artifact and notices
+        run: |
+          test -s dist/index.html
+          test -s dist/Third-Party-Notices.txt || {
+            echo '::error::dist/Third-Party-Notices.txt is required before publication.'
+            exit 1
+          }
+          # shellcheck disable=SC2016
+          node -e 'const p=require("./package.json"); if (p.version!==process.env.VERSION) throw new Error(`package version ${p.version} != tag ${process.env.VERSION}`)'
+
+      - name: Package web artifact
+        run: |
+          artifact="$RUNNER_TEMP/quadricochet-v${VERSION}-web-any.zip"
+          (cd dist && zip -qr "$artifact" .)
+          test -s "$artifact"
+          echo "ARTIFACT=$artifact" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          name: Quadricochet ${{ env.VERSION }}
+          files: ${{ env.ARTIFACT }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.ref_name, '-') }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
