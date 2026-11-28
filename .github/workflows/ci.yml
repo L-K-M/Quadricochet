@@ -48,7 +48,7 @@ jobs:
         if: steps.bootstrap.outputs.present != 'true'
         run: echo 'package.json has not landed; the web build is intentionally not claimed for the plan-only baseline.'
 
-      - uses: actions/setup-node@53b839b6354101aaff9a2ad172466c14d806a157 # v6.2.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: steps.bootstrap.outputs.present == 'true'
         with:
           node-version-file: .nvmrc
