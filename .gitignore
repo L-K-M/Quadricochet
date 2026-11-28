@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+playwright-report/
+test-results/
+.idea/
+.vscode/
+local.properties
+.env
+.env.*
+!.env.example

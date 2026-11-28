@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Cancel superseded PR runs, never an in-progress main push.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scripts:
+    name: Shell scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: shellcheck
+        run: shellcheck scripts/*.sh
+
+  web:
+    name: Web build when implementation exists
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Detect implementation bootstrap
+        id: bootstrap
+        run: |
+          if [ -f package.json ] && [ -f package-lock.json ]; then
+            echo present=true >> "$GITHUB_OUTPUT"
+          else
+            echo present=false >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Record plan-only state
+        if: steps.bootstrap.outputs.present != 'true'
+        run: echo 'package.json has not landed; the web build is intentionally not claimed for the plan-only baseline.'
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.bootstrap.outputs.present == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.bootstrap.outputs.present == 'true'
+        run: npm ci
+
+      - name: Check and build
+        if: steps.bootstrap.outputs.present == 'true'
+        run: npm run check:foundation
+
+      - name: Verify static artifact
+        if: steps.bootstrap.outputs.present == 'true'
+        run: |
+          test -s dist/index.html
+          test -s dist/Third-Party-Notices.txt
