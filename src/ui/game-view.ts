@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import type RAPIER from "@dimforge/rapier3d-compat";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GameSimulation } from "../simulation/game";
 import { DiagnosticReplaySession } from "../simulation/diagnostic-replay";
@@ -33,6 +32,7 @@ import type { Preferences } from "../settings/preferences";
 import { defaultPreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
+import { isRenderableCuboid, renderableCuboids } from "./renderable-colliders";
 const players: PlayerId[] = [1, 2, 3, 4];
 interface Pose {
   body: object;
@@ -926,10 +926,8 @@ export class GameView {
         );
       });
       this.scene.add(guardPanels, guardTrims);
-      const staticRailColliders = [
-        ...this.game.kickers
-          .map((kicker) => kicker.collider)
-          .filter((collider): collider is RAPIER.Collider => !!collider),
+      const staticRailColliders = renderableCuboids([
+        ...this.game.kickers.map((kicker) => kicker.collider),
         ...this.game.lanes.flatMap((lane) =>
           lane.colliders.filter(
             (collider) =>
@@ -953,7 +951,7 @@ export class GameView {
             (collider) => collider.handle !== pocket.roof.handle,
           ),
         ),
-      ];
+      ]);
       // All of these are fixed cuboids with the same material. Instancing a
       // unit box preserves each collider's exact pose and dimensions while
       // avoiding a separate draw call and buffer for every piece of hardware.
@@ -1114,11 +1112,13 @@ export class GameView {
         ...this.game.lanes.flatMap((lane) => (lane.roof ? [lane.roof] : [])),
         ...this.game.serviceTrays
           .map((tray) => tray.roof)
-          .filter((roof) => roof.isValid()),
+          .filter(isRenderableCuboid),
         ...this.game.serviceEnclosures.flatMap(
           (enclosure) => enclosure.colliders,
         ),
-        ...this.game.serviceOverflows.map((pocket) => pocket.roof),
+        ...this.game.serviceOverflows
+          .map((pocket) => pocket.roof)
+          .filter(isRenderableCuboid),
       ]) {
         const half = roof.halfExtents()!,
           p = roof.translation(),
