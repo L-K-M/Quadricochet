@@ -424,6 +424,9 @@ export class GameView {
       this.overlay = root.querySelector<HTMLElement>("[data-overlay]")!;
       this.hud = root.querySelector<HTMLElement>("[data-hud]")!;
       this.hudBottom = root.querySelector<HTMLElement>("[data-hud-bottom]")!;
+      this.root
+        .querySelector<HTMLElement>(".game-shell")!
+        .classList.toggle("reduced-effects", preferences.reducedEffects);
     } catch (error) {
       try {
         this.game.dispose();
@@ -2040,7 +2043,7 @@ export class GameView {
       }
       this.applyPose(mesh, pose, this.previous.balls.get(id));
       const p = mesh.position;
-      if (this.shadowTexture) {
+      if (this.shadowTexture && !this.preferences.reducedEffects) {
         let shadow = this.ballShadows.get(id);
         if (!shadow) {
           const material = new THREE.SpriteMaterial({

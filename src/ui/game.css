@@ -108,3 +108,9 @@
   padding: 2px 4px;
   pointer-events: none;
 }
+.reduced-effects .game-overlay {
+  text-shadow: none;
+}
+.reduced-effects .ball-marker {
+  transition: none;
+}
