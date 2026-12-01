@@ -1913,18 +1913,23 @@ test("a scored feature floats its points in the scorer's color", async ({
   const ready = page
     .locator('[data-player="1"]')
     .getByRole("button", { name: "Ready" });
-  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await expect(ready).toBeVisible();
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
   await ready.click();
   await page.getByRole("button", { name: "Start practice" }).click();
   // The opening launch knocks down one of the seat's own drop targets within
   // a second. Step it with the fixture so slow software rendering cannot
-  // pause the game first.
+  // pause the game first, and read the short-lived pops in one evaluation.
   await advanceAfterCountdown(page, 240);
-  const pop = page.locator(".score-pop").first();
-  await expect(pop).toBeAttached();
-  await expect(pop).toHaveText("+250");
-  await expect(pop).toHaveAttribute("data-seat-color", "1");
-  await expect(pop).toHaveAttribute("aria-hidden", "true");
+  const pops = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>(".score-pop")].map((pop) => ({
+      text: pop.textContent,
+      seat: pop.dataset.seatColor,
+      hidden: pop.getAttribute("aria-hidden"),
+    })),
+  );
+  expect(pops).toContainEqual({ text: "+250", seat: "1", hidden: "true" });
   await expect(page.locator(".score-pop")).toHaveCount(0, { timeout: 5000 });
 });
 
