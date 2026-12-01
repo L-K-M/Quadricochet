@@ -93,3 +93,27 @@
     transition: none;
   }
 }
+.lobby fieldset.player-1 {
+  border-color: #e8aa43;
+}
+.lobby fieldset.player-2 {
+  border-color: #49c8dc;
+}
+.lobby fieldset.player-3 {
+  border-color: #e15ca3;
+}
+.lobby fieldset.player-4 {
+  border-color: #74cb81;
+}
+.lobby fieldset.player-1 legend {
+  color: #e8aa43;
+}
+.lobby fieldset.player-2 legend {
+  color: #49c8dc;
+}
+.lobby fieldset.player-3 legend {
+  color: #e15ca3;
+}
+.lobby fieldset.player-4 legend {
+  color: #74cb81;
+}

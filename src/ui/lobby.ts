@@ -10,13 +10,13 @@ import {
 import { Seats, type Device } from "../input/seats";
 import type { PlayerId } from "../core/scoring";
 import { focusedKey, restoreFocus } from "./focus";
+import { playerClass, playerIdentity } from "./player-colors";
 export interface LobbyStart {
   mode: "competitive" | "practice";
   seat: PlayerId;
   baseCount: number;
   devices: (Device | null)[];
 }
-const identities = ["▲ Amber", "■ Cyan", "◆ Magenta", "● Green"];
 const players: PlayerId[] = [1, 2, 3, 4];
 /** Semantic lobby. The caller owns device polling and game lifecycle. */
 export class Lobby {
@@ -155,9 +155,10 @@ export class Lobby {
     const container = this.root.querySelector<HTMLElement>("[data-seats]")!;
     for (const player of players) {
       const seat = document.createElement("fieldset");
+      seat.classList.add(playerClass(player));
       const launcherSide = player === 1 || player === 3 ? "right" : "left";
       const launcherX = launcherSide === "right" ? 116 : 4;
-      seat.innerHTML = `<legend>Player ${player} ${identities[player - 1]}</legend><label>Device <select data-device><option value="">Choose device</option>${players.map((p) => `<option value="keyboard:${p}">Keyboard ${p}</option>`).join("")}${this.connectedPads.map((i) => `<option value="gamepad:${i}">Gamepad ${i + 1}</option>`).join("")}</select></label><p>Test: <span data-check="left">Left</span> · <span data-check="right">Right</span> · <span data-check="launch">Launch</span></p><svg class="control-diagram" viewBox="0 0 120 72" role="img" aria-label="Looking inward from your corner: left and right each move two flippers. The launcher is on your ${launcherSide}."><path class="control-outline" d="M 6 7 H 114 V 67 H 6 Z M 58 7 V 15"/><path class="control-flipper control-left-upper" data-diagram="left" d="M 12 22 L 41 16"/><path class="control-flipper control-right-upper" data-diagram="right" d="M 108 22 L 79 16"/><path class="control-flipper control-left-lower" data-diagram="left" d="M 12 50 L 48 57"/><path class="control-flipper control-right-lower" data-diagram="right" d="M 108 50 L 72 57"/><path class="control-launcher" data-diagram="launch" d="M ${launcherX} 56 V 34"/></svg><button type="button" data-ready></button>`;
+      seat.innerHTML = `<legend>Player ${player} ${playerIdentity(player)}</legend><label>Device <select data-device><option value="">Choose device</option>${players.map((p) => `<option value="keyboard:${p}">Keyboard ${p}</option>`).join("")}${this.connectedPads.map((i) => `<option value="gamepad:${i}">Gamepad ${i + 1}</option>`).join("")}</select></label><p>Test: <span data-check="left">Left</span> · <span data-check="right">Right</span> · <span data-check="launch">Launch</span></p><svg class="control-diagram" viewBox="0 0 120 72" role="img" aria-label="Looking inward from your corner: left and right each move two flippers. The launcher is on your ${launcherSide}."><path class="control-outline" d="M 6 7 H 114 V 67 H 6 Z M 58 7 V 15"/><path class="control-flipper control-left-upper" data-diagram="left" d="M 12 22 L 41 16"/><path class="control-flipper control-right-upper" data-diagram="right" d="M 108 22 L 79 16"/><path class="control-flipper control-left-lower" data-diagram="left" d="M 12 50 L 48 57"/><path class="control-flipper control-right-lower" data-diagram="right" d="M 108 50 L 72 57"/><path class="control-launcher" data-diagram="launch" d="M ${launcherX} 56 V 34"/></svg><button type="button" data-ready></button>`;
       const select = seat.querySelector<HTMLSelectElement>("[data-device]")!,
         current = this.assignments[player - 1];
       select.dataset.focusKey = `lobby-device-${player}`;

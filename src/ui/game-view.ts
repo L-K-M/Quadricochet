@@ -32,6 +32,7 @@ import type { PlayerId } from "../core/scoring";
 import type { Preferences } from "../settings/preferences";
 import { defaultPreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
+import { playerClass } from "./player-colors";
 import { focusedKey, restoreFocus } from "./focus";
 const players: PlayerId[] = [1, 2, 3, 4];
 interface Pose {
@@ -2101,6 +2102,8 @@ export class GameView {
         marker.textContent = label;
         this.markerSizes.delete(id);
       }
+      const markerClass = `ball-marker${pose.controller === null ? "" : ` ${playerClass(pose.controller)}`}`;
+      if (marker.className !== markerClass) marker.className = markerClass;
       const x = p.x / (2 * VIEW_HALF_WIDTH) + 0.5;
       const y = p.z / (2 * VIEW_HALF_DEPTH) + 0.5;
       marker.style.left = `${x * 100}%`;
@@ -2141,8 +2144,8 @@ export class GameView {
     const hud = `${players.map((p) => this.game.rules.ledger.score(p)).join(":")}:${time}`;
     if (hud !== this.lastHud) {
       const score = (player: PlayerId) => this.game.rules.ledger.score(player);
-      this.hud.innerHTML = `<span>▲ Player 1: ${score(1)}</span><span>${time}s</span><span>■ Player 2: ${score(2)}</span>`;
-      this.hudBottom.innerHTML = `<span>● Player 4: ${score(4)}</span><span></span><span>◆ Player 3: ${score(3)}</span>`;
+      this.hud.innerHTML = `<span class="${playerClass(1)}">▲ Player 1: ${score(1)}</span><span>${time}s</span><span class="${playerClass(2)}">■ Player 2: ${score(2)}</span>`;
+      this.hudBottom.innerHTML = `<span class="${playerClass(4)}">● Player 4: ${score(4)}</span><span></span><span class="${playerClass(3)}">◆ Player 3: ${score(3)}</span>`;
       this.lastHud = hud;
     }
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
@@ -2183,7 +2186,7 @@ export class GameView {
       history.filter(
         (entry) => entry.player === player && entry.reason === reason,
       ).length;
-    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li>Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")} · ramps ${stats(player, "ramp")} · multiballs ${stats(player, "multiball")}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-rematch data-focus-key="rematch" ${this.rematchReady.size === 4 ? "" : "disabled"}>Rematch</button><button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
+    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li class="${playerClass(player)}">Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")} · ramps ${stats(player, "ramp")} · multiballs ${stats(player, "multiball")}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-rematch data-focus-key="rematch" ${this.rematchReady.size === 4 ? "" : "disabled"}>Rematch</button><button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
     this.overlay
       .querySelector<HTMLButtonElement>("[data-save-replay]")
       ?.addEventListener("click", () => {
@@ -2195,6 +2198,7 @@ export class GameView {
     for (const player of players) {
       const row = document.createElement("div");
       row.dataset.resultPlayer = String(player);
+      row.classList.add(playerClass(player));
       const label = document.createElement("label");
       label.textContent = `Player ${player} device `;
       const select = document.createElement("select");

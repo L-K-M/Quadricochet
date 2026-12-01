@@ -777,6 +777,48 @@ test("reduced effects persists and the unused music control is gone", async ({
   await expect(page.locator('[data-toggle="reducedEffects"]')).toBeChecked();
 });
 
+test("player identity colors reach the lobby, HUD and ball markers", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator('[data-player="1"]')).toHaveClass(/player-1/);
+  await expect(page.locator('[data-player="1"] legend')).toHaveCSS(
+    "color",
+    "rgb(232, 170, 67)",
+  );
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  await expect(page.locator("[data-hud] .player-1")).toHaveCSS(
+    "color",
+    "rgb(232, 170, 67)",
+  );
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const marker = document.querySelector<HTMLElement>(
+            ".ball-marker:not([hidden])",
+          );
+          if (!marker) return null;
+          const label = marker.textContent;
+          if (!label || label === "–") return null;
+          const style = getComputedStyle(marker);
+          return { label, color: style.color, borderColor: style.borderColor };
+        }),
+      { timeout: 10000 },
+    )
+    .toEqual({
+      label: "1",
+      color: "rgb(232, 170, 67)",
+      borderColor: "rgb(232, 170, 67)",
+    });
+});
+
 test("a remapped space launch does not activate a focused game button", async ({
   page,
 }) => {

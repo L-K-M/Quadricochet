@@ -32,3 +32,15 @@ body {
 h1 {
   letter-spacing: 0.08em;
 }
+.player-1 {
+  color: #e8aa43;
+}
+.player-2 {
+  color: #49c8dc;
+}
+.player-3 {
+  color: #e15ca3;
+}
+.player-4 {
+  color: #74cb81;
+}

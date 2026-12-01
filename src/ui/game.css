@@ -108,3 +108,19 @@
   padding: 2px 4px;
   pointer-events: none;
 }
+.ball-marker.player-1 {
+  border-color: #e8aa43;
+  color: #e8aa43;
+}
+.ball-marker.player-2 {
+  border-color: #49c8dc;
+  color: #49c8dc;
+}
+.ball-marker.player-3 {
+  border-color: #e15ca3;
+  color: #e15ca3;
+}
+.ball-marker.player-4 {
+  border-color: #74cb81;
+  color: #74cb81;
+}
