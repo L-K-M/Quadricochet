@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type RAPIER from "@dimforge/rapier3d-compat";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GameSimulation } from "../simulation/game";
 import { DiagnosticReplaySession } from "../simulation/diagnostic-replay";
