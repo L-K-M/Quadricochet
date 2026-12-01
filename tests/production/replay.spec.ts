@@ -1,10 +1,11 @@
-import { test, expect } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { GameSimulation } from "../../src/simulation/game";
 import { diagnosticReplayTarget } from "../../src/simulation/diagnostic-replay";
 import { ReplayV2Driver } from "../../src/input/replay-v2-driver";
 import type { ReplayV2 } from "../../src/input/replay-v2";
+import { test } from "./fixtures";
 
 test("production practice exports its real diagnostic recording and replays it", async ({
   page,

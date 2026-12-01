@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { ReplayV2 } from "../../src/input/replay-v2";
+import { test } from "./fixtures";
 
 test("a flipper held from the lobby is recorded on the first game tick", async ({
   page,
