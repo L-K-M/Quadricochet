@@ -25,6 +25,64 @@
 .hud > :last-child {
   text-align: right;
 }
+.hud-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.hud-name {
+  font-weight: 600;
+}
+.hud-score {
+  min-width: 3ch;
+  text-align: right;
+}
+.hud-clock {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+.hud-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.68;
+}
+.hud-status {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+.chip {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+.chip-1 {
+  background: #e8aa43;
+}
+.chip-2 {
+  background: #49c8dc;
+}
+.chip-3 {
+  background: #e15ca3;
+}
+.chip-4 {
+  background: #74cb81;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .game-frame {
   position: relative;
   width: 100%;

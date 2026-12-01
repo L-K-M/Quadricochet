@@ -30,7 +30,7 @@ import type { Device } from "../input/seats";
 import type { LobbyStart } from "./lobby";
 import type { PlayerId } from "../core/scoring";
 import type { Preferences } from "../settings/preferences";
-import { defaultPreferences } from "../settings/preferences";
+import { defaultPreferences, savePreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
 const players: PlayerId[] = [1, 2, 3, 4];
@@ -219,6 +219,21 @@ export class GameView {
     this.tryAudio(() => this.audio.unlock());
     if (event.code === "Escape") {
       this.pause();
+      return;
+    }
+    if (
+      event.code === "KeyM" &&
+      !this.activePlayers().some((player) => {
+        const device = this.selection.devices[player - 1];
+        return (
+          device?.kind === "keyboard" &&
+          Object.values(this.preferences.keys[device.layout]).includes(
+            event.code,
+          )
+        );
+      })
+    ) {
+      this.toggleMute();
       return;
     }
     this.input.key(event.code, true, event.timeStamp);
@@ -418,7 +433,7 @@ export class GameView {
         this.input.key(code, true, performance.now());
       }
       this.input.discardPending();
-      root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud" data-hud></div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud" data-hud-bottom></div><div class="game-actions"><button type="button" data-pause>Pause</button><button type="button" data-fullscreen>Enter fullscreen</button><button type="button" data-exit>${selection.mode === "practice" ? "Exit to lobby" : "Abandon match"}</button>${selection.mode === "practice" ? '<button type="button" data-reset>Reset practice</button>' : ""}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
+      root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud" data-hud></div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud" data-hud-bottom></div><div class="game-actions"><button type="button" data-pause>Pause</button><button type="button" data-mute aria-pressed="false">Mute</button><button type="button" data-fullscreen>Enter fullscreen</button><button type="button" data-exit>${selection.mode === "practice" ? "Exit to lobby" : "Abandon match"}</button>${selection.mode === "practice" ? '<button type="button" data-reset>Reset practice</button>' : ""}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
       window.scrollTo(0, 0);
       this.frame = root.querySelector<HTMLElement>("[data-frame]")!;
       this.overlay = root.querySelector<HTMLElement>("[data-overlay]")!;
@@ -1398,6 +1413,12 @@ export class GameView {
       root
         .querySelector<HTMLButtonElement>("[data-pause]")!
         .addEventListener("click", () => this.guardAction(() => this.pause()));
+      const mute = root.querySelector<HTMLButtonElement>("[data-mute]")!;
+      mute.textContent = this.preferences.muted ? "Unmute" : "Mute";
+      mute.setAttribute("aria-pressed", String(this.preferences.muted));
+      mute.addEventListener("click", () =>
+        this.guardAction(() => this.toggleMute()),
+      );
       root
         .querySelector<HTMLButtonElement>("[data-fullscreen]")!
         .addEventListener("click", () => {
@@ -2131,15 +2152,29 @@ export class GameView {
       }
     }
     const tick = this.game.rules.match.tick;
-    const time =
+    const seconds =
       this.selection.mode === "practice"
         ? Math.floor(tick / TICKS_PER_SECOND)
         : Math.max(0, Math.ceil((MATCH_TICKS - tick) / TICKS_PER_SECOND));
-    const hud = `${players.map((p) => this.game.rules.ledger.score(p)).join(":")}:${time}`;
+    const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(
+      2,
+      "0",
+    )}`;
+    const live = this.liveBallCount();
+    const mode = this.selection.mode === "practice" ? "Practice" : "Match";
+    const score = (player: PlayerId) => this.game.rules.ledger.score(player);
+    const playerSpan = (player: PlayerId, shape: string) =>
+      `<span class="hud-player"><span class="chip chip-${player}" aria-hidden="true"></span><span class="hud-name">Player ${player}</span><strong class="hud-score">${score(player)}</strong><span class="sr-only">, ${shape}</span></span>`;
+    const hud = `${players.map((p) => score(p)).join(",")}|${clock}|${live}|${mode}`;
     if (hud !== this.lastHud) {
-      const score = (player: PlayerId) => this.game.rules.ledger.score(player);
-      this.hud.innerHTML = `<span>▲ Player 1: ${score(1)}</span><span>${time}s</span><span>■ Player 2: ${score(2)}</span>`;
-      this.hudBottom.innerHTML = `<span>● Player 4: ${score(4)}</span><span></span><span>◆ Player 3: ${score(3)}</span>`;
+      this.hud.innerHTML =
+        playerSpan(1, "triangle") +
+        `<span class="hud-clock"><span class="hud-label">${this.selection.mode === "practice" ? "Elapsed" : "Time"}</span><strong>${clock}</strong></span>` +
+        playerSpan(2, "square");
+      this.hudBottom.innerHTML =
+        playerSpan(4, "circle") +
+        `<span class="hud-status">${mode} · ${live} ball${live === 1 ? "" : "s"} live</span>` +
+        playerSpan(3, "diamond");
       this.lastHud = hud;
     }
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
@@ -2365,6 +2400,22 @@ export class GameView {
         /* Unsupported haptics are optional. */
       }
     }
+  }
+  private toggleMute(): void {
+    this.preferences.muted = !this.preferences.muted;
+    this.audio.setMuted(this.preferences.muted);
+    savePreferences(window.localStorage, this.preferences);
+    const button = this.root.querySelector<HTMLButtonElement>("[data-mute]");
+    if (button) {
+      button.textContent = this.preferences.muted ? "Unmute" : "Mute";
+      button.setAttribute("aria-pressed", String(this.preferences.muted));
+    }
+  }
+  private liveBallCount(): number {
+    let live = 0;
+    for (const ball of this.game.getBallBodies())
+      if (this.game.rules.inventory.get(ball.id).state === "live") live++;
+    return live;
   }
   private acknowledge(player: PlayerId): void {
     if (
