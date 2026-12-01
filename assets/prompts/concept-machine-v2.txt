@@ -1,0 +1,5 @@
+Use case: precise-object-edit
+Asset type: revised style/reference board for a four-player pinball video game; illustrative only, never a construction diagram.
+Input image: concept-machine-v1-rejected.png, edit target.
+Change only the four player identity accents throughout the overhead machine and material swatches to match these four assignments: top left amber with a triangle; top right cyan with a square; bottom right magenta with a diamond; bottom left green with a circle. Keep each color and geometric symbol paired consistently. Do not add numbers or text.
+Preserve the existing image composition, navy lacquer and cream linework, physical steel and red rubber details, neutral lighting, materials, and overhead machine study. Do not add logos or fantasy elements.

@@ -1,0 +1,37 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import { GameSimulation } from "../src/simulation/game";
+import { CrossoverLab } from "../src/physics/crossover-lab";
+import { COMPACT_FORK, ForkLab } from "../src/physics/fork-lab";
+import { PlanarFrame } from "../src/physics/planar-frame";
+import { buildEarlyRampRouteLab, earlyRampRoutePoints } from "../src/physics/early-ramp-route-lab";
+import { PLAYFIELD_FRICTION, PLAYFIELD_RESTITUTION } from "../src/simulation/physics/crownWorld";
+(async () => {
+await RAPIER.init();
+const player = 1, sampleSpeed = 3, startHeight = 0.0136;
+const game = new GameSimulation(null, 4, 144);
+const world = game.world;
+const crossover = new CrossoverLab(world, { continuousInlets: true });
+const track = buildEarlyRampRouteLab(world, player);
+const sx = 1, sz = 1;
+const frame = new PlanarFrame({ x: sx*-0.7, y: 0.25, z: sz*-0.36 }, sx>0 ? Math.PI : 0);
+const fork = new ForkLab(world, Math.PI/60, frame, COMPACT_FORK);
+fork.rear.requestOpen(true);
+for (let i=0;i<30*game.microsteps;i++){ fork.rear.step(world.timestep, []); world.step(); }
+const curve = new THREE.CatmullRomCurve3(earlyRampRoutePoints(player), false, "centripetal");
+const startT = 0.025;
+const tangent = curve.getTangent(startT).normalize();
+const normal = new THREE.Vector3(0,1,0).addScaledVector(tangent, -tangent.y).normalize();
+const start = curve.getPoint(startT).addScaledVector(normal, startHeight);
+const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(start.x,start.y,start.z).setLinvel(tangent.x*sampleSpeed,tangent.y*sampleSpeed,tangent.z*sampleSpeed).setCcdEnabled(true).setCanSleep(false));
+world.createCollider(RAPIER.ColliderDesc.ball(0.0135).setMass(0.08).setFriction(PLAYFIELD_FRICTION).setRestitution(PLAYFIELD_RESTITUTION), body);
+for (let step=0; step<720*game.microsteps; step++){
+  fork.rear.step(world.timestep, []);
+  world.step();
+  if (step % 60 === 0) {
+    const local = frame.toLocal(body.translation());
+    console.log(step, "world", body.translation().x.toFixed(3), body.translation().y.toFixed(3), body.translation().z.toFixed(3), "local", local.x.toFixed(3), local.y.toFixed(3), local.z.toFixed(3));
+  }
+}
+game.dispose();
+})();

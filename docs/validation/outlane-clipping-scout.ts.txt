@@ -1,0 +1,210 @@
+/** Exploratory clipping of outlane cuboids below the cabinet and kicker. */
+import RAPIER from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import { GameSimulation } from "../src/simulation/game";
+import { cornerFrame, cornerPoint } from "../src/table/corners";
+import { crownHeight } from "../src/table/crown";
+import { physicalOverlap } from "../tests/helpers/physical-overlap";
+await RAPIER.init();
+function clip(c: RAPIER.Collider, sign: number, drop = 0.08): Float32Array {
+  const h = c.halfExtents()!,
+    p = new THREE.Vector3().copy(c.translation()),
+    q = new THREE.Quaternion().copy(c.rotation());
+  p.y -= drop;
+  const vertices: THREE.Vector3[] = [];
+  for (const x of [-h.x, h.x])
+    for (const y of [-h.y, h.y])
+      for (const z of [-h.z, h.z])
+        vertices.push(new THREE.Vector3(x, y, z).applyQuaternion(q).add(p));
+  let faces = [
+    [0, 1, 3, 2],
+    [4, 6, 7, 5],
+    [0, 4, 5, 1],
+    [2, 3, 7, 6],
+    [0, 2, 6, 4],
+    [1, 5, 7, 3],
+  ].map((face) => face.map((i) => vertices[i]));
+  for (const distance of [
+    (v: THREE.Vector3) => 1.199 - sign * v.x,
+    (v: THREE.Vector3) => -0.011 - v.y,
+  ]) {
+    faces = faces
+      .map((face) => {
+        const out: THREE.Vector3[] = [];
+        for (let i = 0; i < face.length; i++) {
+          const a = face[i],
+            b = face[(i + 1) % face.length],
+            da = distance(a),
+            db = distance(b);
+          if (da >= 0) out.push(a);
+          if (da >= 0 !== db >= 0) out.push(a.clone().lerp(b, da / (da - db)));
+        }
+        return out;
+      })
+      .filter((face) => face.length >= 3);
+  }
+  return new Float32Array(
+    faces.flatMap((face) => face.flatMap((v) => [v.x, v.y, v.z])),
+  );
+}
+for (const microsteps of [2, 4])
+  for (const player of [1, 2, 3, 4] as const)
+    for (const [u, s, vu, vs] of [
+      [0.12, 0.32, 0, 0],
+      [0.08, 0.315, 0, 0],
+      [0.14, 0.329, 0, 0],
+      [0.12, 0.32, -0.2, 0],
+      [0.12, 0.32, 0.2, 0],
+      [0.12, 0.32, 0, -0.2],
+      [0.12, 0.32, 0, 0.2],
+    ]) {
+      if (
+        process.env.OUTLANE_CENTER_ONLY &&
+        (u !== 0.12 || vu !== 0 || vs !== 0)
+      )
+        continue;
+      const game = new GameSimulation(
+        player,
+        1,
+        144,
+        0,
+        microsteps,
+        false,
+        false,
+        false,
+        true,
+      );
+      try {
+        const added: RAPIER.Collider[] = [];
+        for (const [i, old] of game.outlaneColliders.entries()) {
+          const sign = i < 4 || i >= 12 ? -1 : 1;
+          const verts = clip(old, sign),
+            desc = RAPIER.ColliderDesc.convexHull(verts);
+          if (!desc) throw new Error(`empty clipped piece ${i}`);
+          desc.setFriction(old.friction()).setRestitution(old.restitution());
+          if (i % 4 === 3) {
+            const upper = RAPIER.ColliderDesc.convexHull(clip(old, sign, 0));
+            if (!upper) throw new Error(`empty upper end wall ${i}`);
+            added.push(
+              game.world.createCollider(upper.setFriction(old.friction())),
+            );
+          }
+          game.world.removeCollider(old, true);
+          game.outlaneColliders[i] = game.world.createCollider(desc);
+        }
+        for (const x of [-1, 1])
+          for (const z of [-1, 1])
+            added.push(
+              game.world.createCollider(
+                RAPIER.ColliderDesc.cuboid(0.001, 0.149, 0.325).setTranslation(
+                  x * 1.2005,
+                  -0.16,
+                  z * 0.35,
+                ),
+              ),
+            );
+        const overlaps = game.outlaneColliders.filter((c) =>
+          game.kickers.some((k) => physicalOverlap(c, k.collider)),
+        ).length;
+        if (
+          process.env.OUTLANE_CLIP_ASSEMBLY &&
+          player === 1 &&
+          microsteps === 2 &&
+          u === 0.12 &&
+          vu === 0 &&
+          vs === 0
+        ) {
+          const parts = [...game.outlaneColliders, ...added];
+          const checks = [
+            ...game.kickers.map((k, i) => ({
+              name: `kicker-${i}`,
+              c: k.collider,
+            })),
+            ...game.barriers.map((c, i) => ({ name: `barrier-${i}`, c })),
+            ...game.lanes.flatMap((lane, i) =>
+              lane.colliders.map((c, j) => ({ name: `lane-${i}-${j}`, c })),
+            ),
+            ...game.feeds.flatMap((feed, i) =>
+              [...feed.fixed, feed.gate.collider, feed.pusher.collider].map(
+                (c, j) => ({ name: `feed-${i}-${j}`, c }),
+              ),
+            ),
+          ];
+          console.log(
+            JSON.stringify({
+              assembly: parts.flatMap((part, i) =>
+                checks
+                  .filter(({ c }) => physicalOverlap(part, c))
+                  .map(({ name }) => ({ part: i, name })),
+              ),
+            }),
+          );
+        }
+        game.start();
+        for (
+          let i = 0;
+          i < 1200 &&
+          (game.rules.inventory.get("base-1").state !== "live" ||
+            game["balls"].get("base-1")!.lane !== null);
+          i++
+        )
+          game.step();
+        const body = game["balls"].get("base-1")!.physics.body,
+          side = player === 1 || player === 3 ? 1 : -1,
+          frame = cornerFrame(player),
+          point = cornerPoint(frame, u, side * s);
+        point.y = crownHeight(point.x, point.z) + 0.014;
+        body.setTranslation(point, true);
+        body.setLinvel(
+          {
+            x: vu * frame.inward.x + vs * side * frame.right.x,
+            y: vu * frame.inward.y + vs * side * frame.right.y,
+            z: vu * frame.inward.z + vs * side * frame.right.z,
+          },
+          true,
+        );
+        body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        let drained = false,
+          fed = false;
+        for (let i = 0; i < 3000 && game.rules.match.phase === "running"; i++) {
+          game.step();
+          if (
+            process.env.OUTLANE_CLIP_TRACE &&
+            player === 1 &&
+            microsteps === 2 &&
+            vs === 0.2 &&
+            i < 160 &&
+            i % 10 === 0
+          )
+            console.log(
+              JSON.stringify({ i, p: body.translation(), v: body.linvel() }),
+            );
+          drained ||= game.rules.inventory.get("base-1").state === "trough";
+          fed ||= game.isBallFeeding("base-1");
+          if (
+            drained &&
+            fed &&
+            game.rules.inventory.get("base-1").state === "live"
+          )
+            break;
+        }
+        console.log(
+          JSON.stringify({
+            player,
+            microsteps,
+            u,
+            s,
+            vu,
+            vs,
+            overlaps,
+            drained,
+            fed,
+            state: game.rules.inventory.get("base-1").state,
+            fault: game.faultMessage,
+            body: body.isValid() ? body.translation() : null,
+          }),
+        );
+      } finally {
+        game.dispose();
+      }
+    }

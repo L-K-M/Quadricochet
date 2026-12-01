@@ -1,0 +1,27 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import { GameSimulation } from "../src/simulation/game";
+import { cornerFrame } from "../src/table/corners";
+(async () => {
+await RAPIER.init();
+const game = new GameSimulation(1, 4, 144);
+game.start();
+for (let tick = 0; tick < 432000; tick++) {
+  game.setAction(1, "left", tick % 211 < 31);
+  game.setAction(1, "right", (tick + 67) % 269 < 37);
+  if (!game.step() || game.rules.match.phase !== "running") {
+    console.log("stop tick", tick, game.faultMessage); console.log("recovery", JSON.stringify(game.recoveryLog.at(-1) ?? null));
+    for (const b of game.getBallBodies()) {
+      const p = b.body.translation();
+      const near = [1,2,3,4].map((pl) => {
+        const f = cornerFrame(pl as 1);
+        const d = { x: p.x-f.origin.x, y: p.y-f.origin.y, z: p.z-f.origin.z };
+        return { pl, u: +(d.x*f.inward.x+d.y*f.inward.y+d.z*f.inward.z).toFixed(3), s: +(d.x*f.right.x+d.y*f.right.y+d.z*f.right.z).toFixed(3), dist: +Math.hypot(d.x,d.z).toFixed(3) };
+      }).sort((a,b)=>a.dist-b.dist)[0];
+      console.log("ball", b.id, "pos", p.x.toFixed(3), p.y.toFixed(3), p.z.toFixed(3), "nearest", JSON.stringify(near));
+    }
+    break;
+  }
+  if (game.recoveryLog.length) { console.log("recovery tick", tick, JSON.stringify(game.recoveryLog.at(-1))); break; }
+}
+game.dispose();
+})();

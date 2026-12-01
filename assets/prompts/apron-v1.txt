@@ -1,0 +1,11 @@
+Use case: stylized-concept
+Asset type: wide cabinet apron art for a premium electromechanical pinball machine, 2048x1024.
+Primary request: a flat wide decorative panel in deep navy lacquer with restrained cream mechanical linework, antique brass trim, and four small corner-identity accents (amber triangle, cyan square, magenta diamond, green circle) evenly spaced.
+Style/medium: credible 1960s/1970s electromechanical pinball cabinet art, symmetrical, realistic fabrication.
+Composition/framing: camera exactly perpendicular, no perspective.
+Lighting: flat, diffuse, neutral and even: no cast shadows, highlights, shine, bevels, 3D depth, hardware, balls, holes or reflections.
+Constraints: no text, logos or watermark.
+
+Reference role: assets/source/concepts/concept-machine-v3.png — style-reference.
+Generator: Codex imagegen skill / built-in image-generation tool, 2026-11-29.
+Note: the generator returned 1774x887; the retained source is that native output.

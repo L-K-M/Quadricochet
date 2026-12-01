@@ -1,0 +1,1034 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "concept.machine.style-v3",
+      "status": "approved",
+      "kind": "concept",
+      "sourcePaths": ["assets/source/concepts/concept-machine-v3.png"],
+      "runtimePath": null,
+      "targetDimensions": [1216, 1294],
+      "actualDimensions": [1216, 1294],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "source style reference only",
+      "consumer": "visual direction reference",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/concept-machine-v3.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v2.png",
+          "role": "edit-target"
+        }
+      ],
+      "creationDate": "2026-11-28",
+      "revision": 3,
+      "sha256": "21ba788d85c47608fb54e05a8ec118493433726cd850a6a973bd6ab766ea94e1",
+      "rightsNotes": "Generated original using the retained project reference; no external image supplied.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Inspected for the navy and cream lacquer, chromed hardware, red rubber, four correctly paired corner identities, and material direction. The generated mechanisms and layout are illustrative only; canonical geometry and gameplay anchors remain authoritative."
+      }
+    },
+    {
+      "id": "tex.playfield.base.v3",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/playfield/playfield-base-v3.png"],
+      "runtimePath": "textures/playfield-base-v3.png",
+      "targetDimensions": [4096, 2304],
+      "actualDimensions": [1672, 941],
+      "resolutionException": "Draft source at generated resolution; final 1080p and higher-density review is still required before release approval.",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "world x and z projected over the crown envelope",
+      "consumer": "greybox crown mesh; registered against current physical geometry",
+      "byteBudget": 2500000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/playfield-base-v3.txt",
+      "references": [
+        {
+          "path": "assets/source/playfield/playfield-base-v2.png",
+          "role": "edit-target"
+        },
+        {
+          "path": "docs/validation/screenshots/playfield-art-v2-draft-720p-2026-11-28.png",
+          "role": "layout-constraint"
+        }
+      ],
+      "creationDate": "2026-11-28",
+      "revision": 3,
+      "sha256": "b5f96eb84e3edf51c6122b320ec269e471530ab34b5ee8bb7ade5675bec8ec21",
+      "rightsNotes": "Generated edit of original project-generated source using an in-game layout reference.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "720p and 1080p browser captures show all four marks away from the present target and bumper shapes. Later hardware, moving balls, final-density and accessibility review remain open."
+      }
+    },
+    {
+      "id": "tex.material.brushed-steel-v1",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/materials/brushed-steel-v1.png"],
+      "runtimePath": "textures/brushed-steel-v1.png",
+      "targetDimensions": [512, 512],
+      "actualDimensions": [512, 512],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "box-face UVs on rails and projected lane-floor UVs",
+      "consumer": "draft rail, plunger and lane steel surfaces",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/material-brushed-steel-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-11-28",
+      "revision": 1,
+      "sha256": "7f694ed000769825ee880e15319ae8d696996b451c3c0dde6ba09980a3c30b50",
+      "rightsNotes": "Generated original using the retained project reference. Runtime derivative resized to 512 px with macOS sips. Source SHA-256: bd2ab3ca2e60b8d92cce853b6a81a72c6bb0ef976f69b9b65087114ea31c5975.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Source inspected as a neutral steel map. Runtime UVs, repeat seams, and final in-game material review remain open."
+      }
+    },
+    {
+      "id": "tex.material.navy-lacquer-v1",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/materials/navy-lacquer-v1.png"],
+      "runtimePath": "textures/navy-lacquer-v1.png",
+      "targetDimensions": [1024, 1024],
+      "actualDimensions": [1254, 1254],
+      "resolutionException": "Generated square source exceeds the 1K target; runtime dimensions and tiling remain unapproved.",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "box-face UVs on the decorative cabinet frame",
+      "consumer": "greybox cabinet frame material",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/navy-lacquer-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-11-28",
+      "revision": 1,
+      "sha256": "3348e9688afc44308c7707cda037ebfd5e6a9a4db887923b4b615c5f6dfc2ee6",
+      "rightsNotes": "Generated original from the retained project style reference.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Inspected on the draft cabinet frame at 720p and 1080p. Full cabinet geometry, final tiling, and readability with all mechanisms remain unapproved."
+      }
+    },
+    {
+      "id": "tex.cabinet.panel-v1",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/cabinet/cabinet-panel-v1.png"],
+      "runtimePath": "textures/cabinet-panel-v1.png",
+      "targetDimensions": [2172, 724],
+      "actualDimensions": [2172, 724],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "unregistered cabinet side panel source",
+      "consumer": "draft cabinet artwork; final cabinet geometry and mapping pending",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/cabinet-panel-v1.txt",
+      "references": [],
+      "creationDate": "2026-11-28",
+      "revision": 1,
+      "sha256": "d7e1cf494c9b416c632d3c239fe2d8d322e0608e8f27edd17b33d15f80d8b4c0",
+      "rightsNotes": "Generated original; visual direction informed by the project concept.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Source inspected for palette and composition. Cabinet UV registration, runtime optimization and in-game review remain open."
+      }
+    },
+    {
+      "id": "tex.plastics.bumper-cap-v1",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/plastics/bumper-cap-v1.png"],
+      "runtimePath": "textures/bumper-cap-v1.png",
+      "targetDimensions": [512, 512],
+      "actualDimensions": [512, 512],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "circular UV on horizontal decorative bumper caps",
+      "consumer": "greybox bumper-cap decoration",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/bumper-cap-v1.txt",
+      "references": [],
+      "creationDate": "2026-11-28",
+      "revision": 1,
+      "sha256": "838c032de154f6f41792fdac9281661aa812b1ba2ffb29ca69d9d68b4704e2e5",
+      "rightsNotes": "Generated original; source resized to 512 px with macOS sips. Source SHA-256: 44761dbb31b5873ddf6fd85cf5971bc68c565882106a47654637c9fbb836055c.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "720p and 1080p Chromium practice captures inspected: caps are visible on all twelve bumpers. Moving-ball contrast, full-hardware and final material review remain open."
+      }
+    },
+    {
+      "id": "tex.material.red-rubber-v1",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/materials/red-rubber-v1.png"],
+      "runtimePath": "textures/red-rubber-v1.png",
+      "targetDimensions": [512, 512],
+      "actualDimensions": [512, 512],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "capsule and torus UVs on flipper sleeves and bumper rings",
+      "consumer": "draft flipper and bumper rubber surfaces",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/red-rubber-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "886fe2a2e10f0b33fb807cda28d42c4067360499c8ddac6c0b882e7e751401bc",
+      "rightsNotes": "Generated original using the retained project reference; 512 px runtime derivative resized from source with macOS sips. Source SHA-256: 2c7356510bcd22bbe44b273c41f34499b45a8bf6b35cdc6f9908c93a922d6468.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Evenly lit source inspected; repeat seams, gameplay readability, and final material review remain open."
+      }
+    },
+    {
+      "id": "tex.plastics.bumper-cap-v2",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/plastics/bumper-cap-v2.png"],
+      "runtimePath": "textures/bumper-cap-v2.png",
+      "targetDimensions": [512, 512],
+      "actualDimensions": [512, 512],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "circular UV on physically modelled bumper caps with separate steel, red rubber and fastener geometry",
+      "consumer": "draft bumper-cap print",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/bumper-cap-v2.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-11-29",
+      "revision": 2,
+      "sha256": "5a06a7e3961970f1bf3acdf26ef9d0ae454f5da1131160b43ab030198fac5758",
+      "rightsNotes": "Generated original from the retained approved concept; 512 px runtime derivative resized from source with macOS sips. Source SHA-256: 4d450a49e6c5380ef05f7bc40964e62758a649885e41eb23fc6c953db1a9fc27.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Neutral flat print source inspected; full-machine gameplay and final material review remain open."
+      }
+    },
+    {
+      "id": "tex.corner.identity-v1",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/plastics/corner-identity-v1.png"],
+      "runtimePath": "textures/corner-identity-v1.png",
+      "targetDimensions": [2048, 2048],
+      "actualDimensions": [1254, 1254],
+      "resolutionException": "Generator returned a 1254 px native draft; the atlas was inspected at that resolution and a higher-density production pass is still required.",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "unregistered source; corner score-panel mapping pending",
+      "consumer": "draft corner identity decal atlas; no runtime surface registered yet",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/corner-identity-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "cdf437113d42246f5a8fed20e5599b8766dee7fc96eef4d8807e1a1e6e06f258",
+      "rightsNotes": "Generated original from the retained approved concept; the native 1254x1254 generator output is retained.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Vision inspection confirmed the 2x2 grid, four correct shapes, legible numerals 1-4, navy ground and cream linework with no extra text or perspective. No runtime corner score-panel surface exists yet, so this atlas is not consumed by the game."
+      },
+      "covers": ["corner.1", "corner.2", "corner.3", "corner.4"]
+    },
+    {
+      "id": "concept.machine.material-board-v1",
+      "status": "approved",
+      "kind": "concept",
+      "sourcePaths": ["assets/source/concepts/material-board-v1.png"],
+      "runtimePath": null,
+      "targetDimensions": [1672, 941],
+      "actualDimensions": [1672, 941],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "reference board only; no UV consumer",
+      "consumer": "visual direction and material reference; not loaded by the game",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/material-board-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "babae02b211f161cbaa26c15c6d651a65bb6a79a03cf98ca940f6aecb2dccc4c",
+      "rightsNotes": "Generated original from the retained approved concept; native 1672x941 generator output retained.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Vision inspection confirmed six swatches in a 3x2 grid (navy lacquer, brushed steel, chrome, red rubber, cream phenolic, brass) with no text. Reference only; it is not a runtime texture and does not replace authored PBR scalars."
+      }
+    },
+    {
+      "id": "tex.plastics.target-face-v1",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/plastics/target-face-v1.png"],
+      "runtimePath": "textures/target-face-v1.png",
+      "targetDimensions": [2048, 2048],
+      "actualDimensions": [1254, 1254],
+      "resolutionException": "Generator returned a 1254 px native draft; final target-face density and in-game readability review are still required.",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "unregistered source; drop-target face mapping pending",
+      "consumer": "draft drop-target face decal atlas; target caps not yet textured",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/target-face-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "969ae897ed37d54be39c4d2e15f6fc2d31e7594c15826fa4345c0efee2eee328",
+      "rightsNotes": "Generated original from the retained approved concept; native 1254x1254 generator output retained.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Vision inspection confirmed the 2x2 atlas with amber triangle 1, cyan square 2, magenta diamond 3 and green circle 4 on cream phenolic faces, no extra text. The renderer still uses plain colored target caps; this decal is not yet applied."
+      }
+    },
+    {
+      "id": "tex.material.cream-phenolic-v1",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/materials/cream-phenolic-v1.png"],
+      "runtimePath": "textures/cream-phenolic-v1.png",
+      "targetDimensions": [1024, 1024],
+      "actualDimensions": [1254, 1254],
+      "resolutionException": "Generator returned a 1254 px native draft; seamless tiling and runtime derivative review are still required.",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "seamless swatch; box-face UVs pending",
+      "consumer": "draft cream phenolic plastic source; not yet assigned to a runtime material",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/cream-phenolic-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "628c6b0b47c0b7666b6ae820b932bc647944db92da474663a8746c1efa16e364",
+      "rightsNotes": "Generated original from the retained approved concept; native 1254x1254 generator output retained.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Vision inspection confirmed a uniform warm ivory phenolic swatch with no objects or text. Seams, tiling and final material review remain open."
+      }
+    },
+    {
+      "id": "tex.cabinet.apron-v1",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/cabinet/apron-v1.png"],
+      "runtimePath": "textures/apron-v1.png",
+      "targetDimensions": [2048, 1024],
+      "actualDimensions": [1774, 887],
+      "resolutionException": "Generator returned a 1774x887 native draft; cabinet UV registration and final-density review are still required.",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "unregistered cabinet apron source; final cabinet geometry and mapping pending",
+      "consumer": "draft cabinet apron art; not yet registered to geometry",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/apron-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "575ea8e988a04134cf5da00d8a9caa93f02b136936caf03d4e4b99f4d69dfda2",
+      "rightsNotes": "Generated original from the retained approved concept; native 1774x887 generator output retained.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Vision inspection confirmed a wide navy apron panel with cream linework, brass trim and four corner accents, no text. Cabinet geometry and UV registration are not finalized, so the art is not yet consumed."
+      }
+    },
+    {
+      "id": "tex.plastics.slingshot-face-v1",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/plastics/slingshot-face-v1.png"],
+      "runtimePath": "textures/slingshot-face-v1.png",
+      "targetDimensions": [1024, 1024],
+      "actualDimensions": [1347, 1167],
+      "resolutionException": "Generator returned a 1347x1167 native transparent draft; slingshot plate UV mapping and final-density review are still required.",
+      "alphaRequired": true,
+      "colorSpace": "sRGB",
+      "uvLayout": "unregistered transparent source; slingshot plate UV mapping pending",
+      "consumer": "draft slingshot face decal; not yet applied to the slingshot plate",
+      "byteBudget": 3000000,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/slingshot-face-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "316eed7b22456b00a531c24d3a27200a60ae9f31d52cdcd1c1a8d51e95f722df",
+      "rightsNotes": "Generated original from the retained approved concept; native 1347x1167 generator output retained with its alpha channel.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Vision inspection confirmed a centered triangular decal with cream field, red rubber border, brass line and a corner-color chevron, no text. The corner pixel alpha is 0, so the outside is genuinely transparent. The slingshot plate mesh has no UVs yet, so the decal is not applied."
+      }
+    },
+    {
+      "id": "audio.cue.mech-click",
+      "status": "approved",
+      "kind": "audio",
+      "covers": ["audio.coil", "audio.gate"],
+      "sourcePaths": [
+        "public/assets/audio/mech-click.opus",
+        "public/assets/audio/mech-click.wav"
+      ],
+      "runtimePath": "audio/mech-click.opus",
+      "fallbackPath": "audio/mech-click.wav",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "event-driven audio; no UV consumer",
+      "consumer": "coil and gate click cue",
+      "byteBudget": 1460,
+      "fallbackByteBudget": 21212,
+      "generator": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "cb44195f50be4b040f7afa4928914161c435d11ec5113f8141973d333f513ae9",
+      "fallbackSha256": "f2cfb442b4e097e7c80e86ffb3477620d7f769d7fe7cb55c7267d6caf61173e3",
+      "rightsNotes": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Format, hashing and browser decode checks pass; final mix listening is a human validation step."
+      }
+    },
+    {
+      "id": "audio.cue.metal-clank",
+      "status": "approved",
+      "kind": "audio",
+      "covers": ["audio.steel"],
+      "sourcePaths": [
+        "public/assets/audio/metal-clank.opus",
+        "public/assets/audio/metal-clank.wav"
+      ],
+      "runtimePath": "audio/metal-clank.opus",
+      "fallbackPath": "audio/metal-clank.wav",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "event-driven audio; no UV consumer",
+      "consumer": "steel impact cue",
+      "byteBudget": 23159,
+      "fallbackByteBudget": 449864,
+      "generator": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "623a38b461c9dde530f326a5337efa6679dcf1c9314a78532e8318fa1eca227e",
+      "fallbackSha256": "64fdfeeb2096e84d5f1f8952f9c70149a621d7fd34cf23a78deb7f41f1a9e292",
+      "rightsNotes": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Format, hashing and browser decode checks pass; final mix listening is a human validation step."
+      }
+    },
+    {
+      "id": "audio.cue.ratchet",
+      "status": "approved",
+      "kind": "audio",
+      "covers": ["audio.spinner", "audio.trough"],
+      "sourcePaths": [
+        "public/assets/audio/ratchet.opus",
+        "public/assets/audio/ratchet.wav"
+      ],
+      "runtimePath": "audio/ratchet.opus",
+      "fallbackPath": "audio/ratchet.wav",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "event-driven audio; no UV consumer",
+      "consumer": "spinner and trough travel cue",
+      "byteBudget": 8266,
+      "fallbackByteBudget": 238184,
+      "generator": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "0376e1b56861d4e0c2f71c3b3896f75cffa6fdc18c81f75dcc6b33e0bea361f8",
+      "fallbackSha256": "e06937da5d6135e73382e510681442ec8f07d321e618521463c58e3633bfb2b2",
+      "rightsNotes": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Format, hashing and browser decode checks pass; final mix listening is a human validation step."
+      }
+    },
+    {
+      "id": "audio.cue.launch-click",
+      "status": "approved",
+      "kind": "audio",
+      "covers": ["audio.launch"],
+      "sourcePaths": [
+        "public/assets/audio/launch-click.opus",
+        "public/assets/audio/launch-click.wav"
+      ],
+      "runtimePath": "audio/launch-click.opus",
+      "fallbackPath": "audio/launch-click.wav",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "event-driven audio; no UV consumer",
+      "consumer": "launch click cue",
+      "byteBudget": 1914,
+      "fallbackByteBudget": 34442,
+      "generator": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "f0a1859f2f399cbf086125a801bd723bc8efe6e3302672ec93c9439b47f3ea86",
+      "fallbackSha256": "e2fe42e97826dc3257863639a93e1d72d8202366d79859955672da67ade527a1",
+      "rightsNotes": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Format, hashing and browser decode checks pass; final mix listening is a human validation step."
+      }
+    },
+    {
+      "id": "audio.cue.target-tap",
+      "status": "approved",
+      "kind": "audio",
+      "covers": ["audio.target"],
+      "sourcePaths": [
+        "public/assets/audio/target-tap.opus",
+        "public/assets/audio/target-tap.wav"
+      ],
+      "runtimePath": "audio/target-tap.opus",
+      "fallbackPath": "audio/target-tap.wav",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "event-driven audio; no UV consumer",
+      "consumer": "target tap cue",
+      "byteBudget": 1200,
+      "fallbackByteBudget": 18566,
+      "generator": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "bcc28c9d5a9ca9a7cf076ee57063e2ca63668067be43c6cfb60acb6c56736f20",
+      "fallbackSha256": "3861805efe29b9f2e9e6ee3e051e76860f8740cf186c5f7f21722af5a78fab1a",
+      "rightsNotes": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Format, hashing and browser decode checks pass; final mix listening is a human validation step."
+      }
+    },
+    {
+      "id": "audio.cue.drain-drop",
+      "status": "approved",
+      "kind": "audio",
+      "covers": ["audio.drain"],
+      "sourcePaths": [
+        "public/assets/audio/drain-drop.opus",
+        "public/assets/audio/drain-drop.wav"
+      ],
+      "runtimePath": "audio/drain-drop.opus",
+      "fallbackPath": "audio/drain-drop.wav",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "event-driven audio; no UV consumer",
+      "consumer": "drain drop cue",
+      "byteBudget": 19167,
+      "fallbackByteBudget": 423404,
+      "generator": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "bd870675fd4bc2b7d73d57ce9b7ea0c6d533a06e9aa053b052c4f7bc3e30c654",
+      "fallbackSha256": "e49e2fc7478a1a6e01f793257a783540e851df6ca918929f0d2cdcaa2c4165ec",
+      "rightsNotes": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Format, hashing and browser decode checks pass; final mix listening is a human validation step."
+      }
+    },
+    {
+      "id": "audio.cue.bank-chime",
+      "status": "approved",
+      "kind": "audio",
+      "covers": ["audio.score"],
+      "sourcePaths": [
+        "public/assets/audio/bank-chime.opus",
+        "public/assets/audio/bank-chime.wav"
+      ],
+      "runtimePath": "audio/bank-chime.opus",
+      "fallbackPath": "audio/bank-chime.wav",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "event-driven audio; no UV consumer",
+      "consumer": "completed-bank chime cue",
+      "byteBudget": 3017,
+      "fallbackByteBudget": 58256,
+      "generator": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "79c16b3ae875d5bdf372aed483a27bf2ab8d8520804b4315f2e99b748c9b9bd6",
+      "fallbackSha256": "3a6af2db4776421c6505fe1230e479922883469a8d11002f0aad7b7f8f028641",
+      "rightsNotes": "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Format, hashing and browser decode checks pass; final mix listening is a human validation step."
+      }
+    },
+    {
+      "id": "audio.cue.rolling-noise",
+      "status": "approved",
+      "kind": "audio",
+      "covers": ["audio.rolling"],
+      "sourcePaths": [
+        "public/assets/audio/rolling-noise.opus",
+        "public/assets/audio/rolling-noise.wav"
+      ],
+      "runtimePath": "audio/rolling-noise.opus",
+      "fallbackPath": "audio/rolling-noise.wav",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "event-driven audio; no UV consumer",
+      "consumer": "rolling ball texture",
+      "byteBudget": 22103,
+      "fallbackByteBudget": 264678,
+      "generator": "Locally authored FFmpeg pink-noise prototype; project Unlicense.",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "a31ce0fd24b439b31ec4ff10374c7d6dda12a82fc8707fdb51712a0662a7a618",
+      "fallbackSha256": "7de24ad95d33732405e5652489caf96ab076972d069ad05584ac475316055322",
+      "rightsNotes": "Locally authored procedural prototype; project Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Format, hashing and browser decode checks pass; final mix listening is a human validation step."
+      }
+    },
+    {
+      "id": "audio.cue.flipper",
+      "status": "approved",
+      "kind": "audio",
+      "covers": ["audio.rubber"],
+      "sourcePaths": [
+        "public/assets/audio/flipper-recording.opus",
+        "public/assets/audio/flipper-recording.wav"
+      ],
+      "runtimePath": "audio/flipper-recording.opus",
+      "fallbackPath": "audio/flipper-recording.wav",
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "event-driven audio; no UV consumer",
+      "consumer": "flipper rubber hit cue",
+      "byteBudget": 4115,
+      "fallbackByteBudget": 39194,
+      "generator": "BigSoundBank recording 3607 (CC0); FFmpeg 9.0.2 trim.",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "595859b83baae8570c71b815318c71cf33d8482720eebb7b93a7953586d35cd2",
+      "fallbackSha256": "576151e838e6372f7c05acc70712b59c7e3b46c336fec52088323a2cb5fca900",
+      "rightsNotes": "BigSoundBank recording 3607 (CC0); FFmpeg 9.0.2 derivative.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Format, hashing and browser decode checks pass; final mix listening is a human validation step."
+      }
+    },
+    {
+      "id": "mesh.hardware.ball",
+      "status": "approved",
+      "kind": "parametric",
+      "covers": ["hardware.ball"],
+      "sourcePaths": ["src/simulation/physics/crownWorld.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "parametric geometry; no UV consumer",
+      "consumer": "27 mm steel ball",
+      "byteBudget": 3809,
+      "generator": "project parametric geometry",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "ee5dce8589250b622bb8cb09536ba0606cedf5ed26a937aade1713309fe0a336",
+      "rightsNotes": "Project-authored parametric geometry; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Geometry source reviewed against the canonical table anchors."
+      }
+    },
+    {
+      "id": "mesh.hardware.flipper",
+      "status": "approved",
+      "kind": "parametric",
+      "covers": ["hardware.flipper"],
+      "sourcePaths": ["src/physics/kinematic-flipper.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "parametric geometry; no UV consumer",
+      "consumer": "lower and upper flipper bodies",
+      "byteBudget": 3733,
+      "generator": "project parametric geometry",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "7bdd04fd2d039aa6b678c63fd60d1fad69cdd9c37a605c2c57c257489f01fd74",
+      "rightsNotes": "Project-authored parametric geometry; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Geometry source reviewed against the canonical table anchors."
+      }
+    },
+    {
+      "id": "mesh.hardware.bumper",
+      "status": "approved",
+      "kind": "parametric",
+      "covers": ["hardware.bumper"],
+      "sourcePaths": ["src/physics/pop-bumper.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "parametric geometry; no UV consumer",
+      "consumer": "pop bumper body",
+      "byteBudget": 3499,
+      "generator": "project parametric geometry",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "86b22d422b8fcc357ee53eaaa9001efd85234c123193ca85353aacdf2cc814b3",
+      "rightsNotes": "Project-authored parametric geometry; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Geometry source reviewed against the canonical table anchors."
+      }
+    },
+    {
+      "id": "mesh.hardware.post",
+      "status": "approved",
+      "kind": "parametric",
+      "covers": ["hardware.post"],
+      "sourcePaths": ["src/physics/pop-bumper.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "parametric geometry; no UV consumer",
+      "consumer": "bumper and sling support post",
+      "byteBudget": 3499,
+      "generator": "project parametric geometry",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "86b22d422b8fcc357ee53eaaa9001efd85234c123193ca85353aacdf2cc814b3",
+      "rightsNotes": "Project-authored parametric geometry; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Geometry source reviewed against the canonical table anchors."
+      }
+    },
+    {
+      "id": "mesh.hardware.target",
+      "status": "approved",
+      "kind": "parametric",
+      "covers": ["hardware.target"],
+      "sourcePaths": ["src/physics/drop-bank.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "parametric geometry; no UV consumer",
+      "consumer": "drop target bodies",
+      "byteBudget": 4677,
+      "generator": "project parametric geometry",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "a6f2a8201529011ae86eed9b7001eebf2830de6a2cd98f01723f33d926480474",
+      "rightsNotes": "Project-authored parametric geometry; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Geometry source reviewed against the canonical table anchors."
+      }
+    },
+    {
+      "id": "mesh.hardware.spinner",
+      "status": "approved",
+      "kind": "parametric",
+      "covers": ["hardware.spinner"],
+      "sourcePaths": ["src/physics/spinner-rotor.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "parametric geometry; no UV consumer",
+      "consumer": "spinner rotor",
+      "byteBudget": 3610,
+      "generator": "project parametric geometry",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "5e6d952e0fbd9cd37f2dde54823f8f45b1dce1cb85eb6df5b155978662a25963",
+      "rightsNotes": "Project-authored parametric geometry; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Geometry source reviewed against the canonical table anchors."
+      }
+    },
+    {
+      "id": "mesh.hardware.kicker",
+      "status": "approved",
+      "kind": "parametric",
+      "covers": ["hardware.kicker"],
+      "sourcePaths": ["src/physics/side-kicker.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "parametric geometry; no UV consumer",
+      "consumer": "sensed side and pocket kicker",
+      "byteBudget": 7000,
+      "generator": "project parametric geometry",
+      "references": [],
+      "creationDate": "2026-11-30",
+      "revision": 2,
+      "sha256": "eb5fb094d5c5e96f758f701bd0222f1aaa4bb67dde97206c05973f0951d4b9f4",
+      "rightsNotes": "Project-authored parametric geometry; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-30",
+        "notes": "Geometry source reviewed against the canonical table anchors."
+      }
+    },
+    {
+      "id": "mesh.hardware.gate",
+      "status": "approved",
+      "kind": "parametric",
+      "covers": ["hardware.gate"],
+      "sourcePaths": ["src/physics/meter-gate.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "parametric geometry; no UV consumer",
+      "consumer": "meter gate",
+      "byteBudget": 7353,
+      "generator": "project parametric geometry",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "3a03a4ad8d3ec42cd4220e2152fb09a149a14c85932be4c5deab64a6a0fcf0fe",
+      "rightsNotes": "Project-authored parametric geometry; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Geometry source reviewed against the canonical table anchors."
+      }
+    },
+    {
+      "id": "mesh.hardware.ramp",
+      "status": "approved",
+      "kind": "parametric",
+      "covers": ["hardware.ramp"],
+      "sourcePaths": ["src/physics/ramp-approach.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "parametric geometry; no UV consumer",
+      "consumer": "ramp approach floor and walls",
+      "byteBudget": 3595,
+      "generator": "project parametric geometry",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "8f59a0c702091a7e35470e389edbeae29858f96dff6cbe61dca51f059bd0f7e1",
+      "rightsNotes": "Project-authored parametric geometry; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Geometry source reviewed against the canonical table anchors."
+      }
+    },
+    {
+      "id": "ui.wordmark",
+      "status": "approved",
+      "kind": "ui-code",
+      "covers": [],
+      "sourcePaths": ["src/ui/lobby.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "DOM/CSS typography; no UV consumer",
+      "consumer": "title wordmark and seat identity",
+      "byteBudget": 14881,
+      "generator": "project deterministic UI",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "3c09393aa8a908dc6ca0e667eb80820d3a0963ab2791fa6346a6119cd44cb9c8",
+      "rightsNotes": "Project-authored UI code; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Deterministic typography and DOM reviewed."
+      }
+    },
+    {
+      "id": "ui.numbers",
+      "status": "approved",
+      "kind": "ui-code",
+      "covers": [],
+      "sourcePaths": ["src/ui/game-view.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "DOM/CSS typography; no UV consumer",
+      "consumer": "score and timer numerals",
+      "byteBudget": 101208,
+      "generator": "project deterministic UI",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "887d59e65f90777f347b7a998fdc571847ae9ca798ccda2930354de1edb987fc",
+      "rightsNotes": "Project-authored UI code; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Deterministic typography and DOM reviewed."
+      }
+    },
+    {
+      "id": "ui.arrows",
+      "status": "approved",
+      "kind": "ui-code",
+      "covers": [],
+      "sourcePaths": ["src/ui/game-view.ts"],
+      "runtimePath": null,
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "DOM/CSS typography; no UV consumer",
+      "consumer": "route and ownership markers",
+      "byteBudget": 101208,
+      "generator": "project deterministic UI",
+      "references": [],
+      "creationDate": "2026-11-29",
+      "revision": 1,
+      "sha256": "887d59e65f90777f347b7a998fdc571847ae9ca798ccda2930354de1edb987fc",
+      "rightsNotes": "Project-authored UI code; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-11-29",
+        "notes": "Deterministic typography and DOM reviewed."
+      }
+    }
+  ]
+}

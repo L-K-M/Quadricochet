@@ -1,0 +1,50 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import { GameSimulation } from "../src/simulation/game";
+import { spawnSteelBall } from "../src/simulation/physics/crownWorld";
+
+await RAPIER.init();
+const microsteps = 4;
+const game = new GameSimulation(null, 4, 144, 0, microsteps, false, false, true);
+for (const old of game.getBallBodies()) game.world.removeRigidBody(old.body);
+const ball = {
+  id: "midpoint--1--1",
+  ...spawnSteelBall(game.world, { x: -1.1745257, y: 0.0583, z: -0.0631455 }),
+};
+game.world.propagateModifiedBodyPositionsToColliders();
+const nearby = (p: { x: number; y: number; z: number }) => {
+  const found: object[] = [];
+  game.world.forEachCollider((other) => {
+    if (other.handle === ball.collider.handle) return;
+    const contact = other.contactShape(
+      new RAPIER.Ball(0.0135),
+      p,
+      { x: 0, y: 0, z: 0, w: 1 },
+      0,
+    );
+    if (contact && contact.distance < 0.005)
+      found.push({
+        handle: other.handle,
+        distance: contact.distance,
+        type: other.shape.type,
+        translation: other.translation(),
+        halfExtents:
+          other.shape.type === RAPIER.ShapeType.Cuboid
+            ? other.shape.halfExtents
+            : undefined,
+        parent: other.parent()?.handle ?? null,
+      });
+  });
+  return found;
+};
+for (let step = 0; step < 400 * microsteps; step++) {
+  game.world.step();
+  for (const kicker of game.kickers)
+    kicker.step(game.world, Math.floor(step / microsteps), [ball]);
+  if (step % (40 * microsteps) === 0) {
+    const p = ball.body.translation(), v = ball.body.linvel();
+    process.stdout.write(
+      JSON.stringify({ step, p, v, near: nearby(p) }) + "\n",
+    );
+  }
+}
+game.dispose();

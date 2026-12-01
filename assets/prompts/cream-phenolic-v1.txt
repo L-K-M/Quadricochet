@@ -1,0 +1,8 @@
+Use case: product-mockup
+Asset type: seamless base-color texture source for cream phenolic pinball plastic, 1024x1024.
+Primary request: realistic warm ivory/cream phenolic plastic with fine subtle molding texture and faint age patina, even neutral illumination, edge-to-edge square material sample, no object silhouette, no perspective.
+Constraints: no baked reflections, shadows, labels, screws, borders or watermark. This is a color source only.
+
+Reference role: assets/source/concepts/concept-machine-v3.png — style-reference.
+Generator: Codex imagegen skill / built-in image-generation tool, 2026-11-29.
+Note: the generator returned 1254x1254; the retained source is that native output.

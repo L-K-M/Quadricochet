@@ -6,6 +6,7 @@ build/
 coverage/
 playwright-report/
 test-results/
+work/
 .idea/
 .vscode/
 local.properties

@@ -30,8 +30,7 @@ tick ordering, acceptance gates and anti-goals are contracts, not suggestions.
 
 ## Commands
 
-The implementation bootstrap is still in progress, so these become meaningful
-when `package.json` lands:
+The npm implementation bootstrap has landed. Use:
 
 ```sh
 npm ci

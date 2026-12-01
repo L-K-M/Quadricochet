@@ -1,0 +1,19 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import { GameSimulation } from "../src/simulation/game";
+import { cornerFrame } from "../src/table/corners";
+(async () => {
+await RAPIER.init();
+const game = new GameSimulation(null, 4, 144);
+const us = (p: any, player: number) => {
+  const f = cornerFrame(player as 1);
+  const d = { x: p.x - f.origin.x, y: p.y - f.origin.y, z: p.z - f.origin.z };
+  return { u: +(d.x*f.inward.x+d.y*f.inward.y+d.z*f.inward.z).toFixed(4), s: +(d.x*f.right.x+d.y*f.right.y+d.z*f.right.z).toFixed(4) };
+};
+for (const fl of game.flippers) console.log("flipper", fl.id, us(fl.physics.body.translation(), fl.player));
+for (const sl of game.slings) console.log("sling", sl.id, us(sl.center, sl.player ?? 1));
+for (const b of game.bumpers) console.log("bumper", b.id, us((b as any).center ?? (b as any).collider.translation(), 1));
+for (const sp of game.spinners) console.log("spinner", sp.player, us(sp.collider.translation(), sp.player));
+for (const bank of game.banks) for (const t of bank.targets) console.log("target", t.id, us(t.collider.translation(), bank.player));
+for (const lane of game.lanes) console.log("lane", lane.player, us(lane.ballPosition(), lane.player));
+game.dispose();
+})();

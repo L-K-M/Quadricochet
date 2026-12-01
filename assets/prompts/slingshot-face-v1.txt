@@ -1,0 +1,11 @@
+Use case: stylized-concept
+Asset type: flat triangular slingshot face decal for an electromechanical pinball machine, centered on a transparent background.
+Primary request: one isosceles triangular slingshot face print with a thick red rubber outer border, a thin antique-brass inner line, a cream/ivory phenolic field, and a small corner-color chevron near the apex.
+Style/medium: authentic vintage electromechanical silkscreen print, subtle aged ink variation, crisp registration.
+Composition/framing: camera exactly perpendicular, no perspective.
+Lighting: flat, diffuse, neutral and even like a scanned screen print: no cast shadows, highlights, shine, bevels, 3D depth, hardware, holes or reflections.
+Constraints: the area outside the triangle must be genuinely transparent, not a painted checkerboard or solid ground. No text, logos or watermark.
+
+Reference role: assets/source/concepts/concept-machine-v3.png — style-reference.
+Generator: Codex imagegen skill / built-in image-generation tool, 2026-11-29.
+Note: the generator returned 1347x1167 with a real alpha channel; the corner pixel alpha is 0.

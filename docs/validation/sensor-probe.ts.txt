@@ -1,0 +1,17 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+(async () => {
+await RAPIER.init();
+const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+const sensor = world.createCollider(RAPIER.ColliderDesc.cuboid(0.005, 0.06, 0.03).setTranslation(0, 0, 0).setSensor(true));
+const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0.01, 0, 0));
+const ball = world.createCollider(RAPIER.ColliderDesc.ball(0.0135).setMass(0.08), body);
+world.step();
+console.log("contactCollider", sensor.contactCollider(ball, 0));
+let pairs: any[] = [];
+world.intersectionPairsWith(ball, (other) => { if (other.handle === sensor.handle) pairs.push(other.handle); });
+console.log("intersection pairs", pairs.length);
+let contactPairs = 0;
+world.contactPairsWith(ball, (other) => { if (other.handle === sensor.handle) contactPairs++; });
+console.log("contact pairs", contactPairs);
+world.free();
+})();

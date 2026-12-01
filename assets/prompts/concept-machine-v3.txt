@@ -1,0 +1,5 @@
+Use case: precise-object-edit
+Asset type: revised style/reference board for a four-player pinball game; illustrative only, not a construction diagram.
+Input image: concept-machine-v2.png, edit target.
+Change only the four colored button lenses along the very bottom cabinet edge to neutral cream lenses so they cannot imply incorrect player identities. Keep their existing metal bezels, placement, and shape.
+Preserve every other part of the image, especially the amber triangle at top left, cyan square at top right, magenta diamond at bottom right, green circle at bottom left, matching color/shape swatches, the overhead view, physical materials and lighting. No text, logos or new elements.

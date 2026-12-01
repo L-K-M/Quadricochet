@@ -1,0 +1,33 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import { GameSimulation } from "../src/simulation/game";
+await RAPIER.init();
+const g = new GameSimulation(null, 4, 144, 0, 4, false, false, false, true);
+for (let i = 0; i < 4; i++) {
+  const c = g.outlaneColliders[i],
+    h = c.halfExtents()!,
+    p = c.translation(),
+    q = c.rotation(),
+    corners = [];
+  for (const x of [-h.x, h.x])
+    for (const y of [-h.y, h.y])
+      for (const z of [-h.z, h.z])
+        corners.push(
+          new THREE.Vector3(x, y, z)
+            .applyQuaternion(q)
+            .add(new THREE.Vector3(p.x, p.y, p.z)),
+        );
+  console.log(
+    JSON.stringify({
+      i,
+      minX: Math.min(...corners.map((v) => v.x)),
+      maxX: Math.max(...corners.map((v) => v.x)),
+      minY: Math.min(...corners.map((v) => v.y)),
+      maxY: Math.max(...corners.map((v) => v.y)),
+      minZ: Math.min(...corners.map((v) => v.z)),
+      maxZ: Math.max(...corners.map((v) => v.z)),
+      kicker: c.contactCollider(g.kickers[0].collider, 0),
+    }),
+  );
+}
+g.dispose();

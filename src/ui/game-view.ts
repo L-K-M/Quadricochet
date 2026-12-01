@@ -1,0 +1,2648 @@
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { GameSimulation } from "../simulation/game";
+import { DiagnosticReplaySession } from "../simulation/diagnostic-replay";
+import { browserReplayIdentity } from "../build-identity";
+import type { ReplayV2 } from "../input/replay-v2";
+import { downloadReplay } from "./download-replay";
+import type { AbandonedMatch } from "../core/match";
+import { frozenDrainMesh } from "../table/frozen-drain";
+import { HALF_DEPTH, HALF_WIDTH } from "../table/crown";
+import { cornerFrame, cornerPoint } from "../table/corners";
+import { collaredHeight } from "../table/collared-height";
+import {
+  DRAIN_S_MAX,
+  DRAIN_S_MIN,
+  DRAIN_U_MAX,
+  DRAIN_U_MIN,
+} from "../table/drain-aperture";
+import { hiddenBelowPlayfield } from "../physics/return-visibility";
+import { FixedAccumulator } from "../core/accumulator";
+import { TICKS_PER_SECOND, MATCH_TICKS } from "../core/clock";
+import { InputObserver } from "../input/observer";
+import {
+  gamepadButtonPressed,
+  type GamepadHysteresis,
+} from "../input/bindings";
+import { CommandQueue, type InputCommand } from "../input/commands";
+import type { Device } from "../input/seats";
+import type { LobbyStart } from "./lobby";
+import type { PlayerId } from "../core/scoring";
+import type { Preferences } from "../settings/preferences";
+import { defaultPreferences } from "../settings/preferences";
+import { GameAudio } from "../audio/game-audio";
+import { focusedKey, restoreFocus } from "./focus";
+const players: PlayerId[] = [1, 2, 3, 4];
+interface Pose {
+  body: object;
+  position: THREE.Vector3;
+  rotation: THREE.Quaternion;
+  controller: PlayerId | null;
+}
+interface Snapshot {
+  flippers: Pose[];
+  targets: Pose[];
+  spinners: Pose[];
+  balls: Map<string, Pose>;
+}
+const colors = [0xe8aa43, 0x49c8dc, 0xe15ca3, 0x74cb81];
+const VIEW_HALF_WIDTH = 1.27;
+const VIEW_HALF_DEPTH = 0.714375;
+interface DevelopmentFixture {
+  advance(ticks: number): { tick: number; phase: string };
+  setMissingElapsed(ms: number): void;
+  appliedCommands(): InputCommand[];
+  markerProjection(): {
+    expectedX: number;
+    expectedY: number;
+    actualX: number;
+    actualY: number;
+  }[];
+  renderStats(): {
+    drawCalls: number;
+    triangles: number;
+    geometries: number;
+    textures: number;
+  };
+  mechanismAlignment(): {
+    targetErrors: number[];
+    spinnerErrors: number[];
+    railErrors: number[];
+  };
+  frameTimings(): {
+    now: number;
+    frameMs: number;
+    simulationMs: number;
+    renderMs: number;
+    ticks: number;
+    performancePause: boolean;
+  }[];
+}
+declare global {
+  interface Window {
+    __quadricochetFixture?: DevelopmentFixture;
+  }
+}
+/** Greybox game view. Production mechanisms, art and release UI are still in progress. */
+export class GameView {
+  private readonly game: GameSimulation;
+  private readonly recording: DiagnosticReplaySession | null;
+  private audioUnavailable = false;
+  private resultsRecovery = false;
+  private replayPublished = false;
+  private publishedReplay: ReplayV2 | null = null;
+  private recordingErrorShown = false;
+  private readonly audio: GameAudio;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.OrthographicCamera(
+    -VIEW_HALF_WIDTH,
+    VIEW_HALF_WIDTH,
+    VIEW_HALF_DEPTH,
+    -VIEW_HALF_DEPTH,
+    0.01,
+    10,
+  );
+  private readonly scheduler = new FixedAccumulator();
+  private frameWidth = 0;
+  private frameHeight = 0;
+  private readonly commandQueue = new CommandQueue();
+  private input: InputObserver;
+  private pauseReady = new Set<PlayerId>();
+  private padIndices: number[] = [];
+  private readonly padMenuHeld = new Map<number, boolean>();
+  private missingSince: number | null = null;
+  private abandonUnlocked = false;
+  private pauseLaunchHeld = new Map<PlayerId, boolean>();
+  private readonly launchNeedsRelease = new Set<PlayerId>();
+  /** Inherited gamepad launch holds are ignored until physically released. */
+  private readonly freshPadLaunchHolds = new Map<PlayerId, number>();
+  private readonly freshPadLaunchUnknown = new Map<PlayerId, number>();
+  private readonly physicalKeys = new Set<string>();
+  private readonly rematchReady = new Set<PlayerId>();
+  private readonly resultsLaunchHeld = new Map<PlayerId, boolean>();
+  private resultsRendered = false;
+  private readonly balls = new Map<string, THREE.Mesh>();
+  private readonly ballShadows = new Map<string, THREE.Sprite>();
+  private shadowTexture: THREE.CanvasTexture | null = null;
+  private readonly markers = new Map<string, HTMLElement>();
+  private readonly markerSizes = new Map<
+    string,
+    { width: number; height: number }
+  >();
+  private readonly markerIds = new WeakMap<Element, string>();
+  private markerObserver: ResizeObserver | null = null;
+  private readonly flippers: THREE.Mesh[] = [];
+  private readonly plungers: THREE.Mesh[] = [];
+  private readonly shooterFlaps: THREE.Group[] = [];
+  private readonly feedParts: THREE.Mesh[] = [];
+  private readonly targets: THREE.Mesh[] = [];
+  private readonly spinnerMeshes: THREE.Mesh[] = [];
+  private readonly ballGeometry = new THREE.SphereGeometry(0.0135, 20, 12);
+  private readonly ballMaterial = new THREE.MeshStandardMaterial({
+    color: 0xd5e0e4,
+    metalness: 0.9,
+    roughness: 0.18,
+  });
+  private paused = false;
+  private pauseReason: string | null = null;
+  private restoreInput: InputCommand[] | null = null;
+  private alpha = 1;
+  private previous!: Snapshot;
+  private current!: Snapshot;
+  private readonly geometries: THREE.BufferGeometry[] = [];
+  private readonly materials: THREE.Material[] = [];
+  private readonly textures: THREE.Texture[] = [];
+  private environmentTarget: THREE.WebGLRenderTarget | null = null;
+  private readonly instances: THREE.InstancedMesh[] = [];
+  private readonly frame: HTMLElement;
+  private readonly overlay: HTMLElement;
+  private readonly hud: HTMLElement;
+  private readonly hudBottom: HTMLElement;
+  private countdownStart: number | null = null;
+  private countdownMode: "start" | "resume" | null = "start";
+  private animation = 0;
+  private lastHud = "";
+  private disposed = false;
+  private fullscreenAttempt = 0;
+  private fixture: DevelopmentFixture | null = null;
+  private readonly fixtureCommands: InputCommand[] = [];
+  private readonly fixtureFrames: ReturnType<
+    DevelopmentFixture["frameTimings"]
+  > = [];
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (
+      event.target instanceof HTMLSelectElement &&
+      [
+        "ArrowDown",
+        "ArrowUp",
+        "ArrowLeft",
+        "ArrowRight",
+        "Home",
+        "End",
+        "PageUp",
+        "PageDown",
+        "Space",
+      ].includes(event.code)
+    ) {
+      // Keep menu navigation native, but retain a held flipper key for the
+      // resume snapshot. Launch keys must not acknowledge from a selector.
+      const flipper = this.activePlayers().some((player) => {
+        const device = this.selection.devices[player - 1];
+        if (device?.kind !== "keyboard") return false;
+        const binding = this.preferences.keys[device.layout];
+        return event.code === binding.left || event.code === binding.right;
+      });
+      if (flipper && !event.repeat) {
+        this.physicalKeys.add(event.code);
+        this.input.key(event.code, true, event.timeStamp);
+      }
+      return;
+    }
+    if (
+      (this.game.rules.match.phase === "running" || event.code === "Space") &&
+      this.activePlayers().some((player) => {
+        const device = this.selection.devices[player - 1];
+        return (
+          device?.kind === "keyboard" &&
+          Object.values(this.preferences.keys[device.layout]).includes(
+            event.code,
+          )
+        );
+      })
+    )
+      event.preventDefault();
+    if (event.repeat) return;
+    const wasHeld = this.physicalKeys.has(event.code);
+    this.physicalKeys.add(event.code);
+    this.tryAudio(() => this.audio.unlock());
+    if (event.code === "Escape") {
+      this.pause();
+      return;
+    }
+    this.input.key(event.code, true, event.timeStamp);
+    if (!wasHeld)
+      for (const player of this.activePlayers()) {
+        const device = this.selection.devices[player - 1];
+        if (
+          device?.kind !== "keyboard" ||
+          this.preferences.keys[device.layout].launch !== event.code ||
+          this.launchNeedsRelease.has(player)
+        )
+          continue;
+        if (this.paused) {
+          this.pauseLaunchHeld.set(player, true);
+          this.acknowledge(player);
+        } else if (
+          this.resultsRendered &&
+          this.game.rules.match.phase === "results"
+        ) {
+          this.resultsLaunchHeld.set(player, true);
+          this.readyRematch(player);
+        }
+      }
+  };
+  private readonly onKeyUp = (event: KeyboardEvent): void => {
+    this.physicalKeys.delete(event.code);
+    for (const player of this.activePlayers()) {
+      const device = this.selection.devices[player - 1];
+      if (
+        device?.kind === "keyboard" &&
+        this.preferences.keys[device.layout].launch === event.code
+      )
+        this.launchNeedsRelease.delete(player);
+    }
+    this.input.key(event.code, false, event.timeStamp);
+  };
+  private readonly onPadDisconnect = (event: GamepadEvent): void => {
+    const missing = this.activePlayers().filter((player) => {
+      const device = this.selection.devices[player - 1];
+      return device?.kind === "gamepad" && device.index === event.gamepad.index;
+    });
+    this.padIndices = this.padIndices.filter(
+      (index) => index !== event.gamepad.index,
+    );
+    this.padMenuHeld.delete(event.gamepad.index);
+    this.handleMissing(missing);
+    if (!missing.length && this.paused) this.renderPause();
+    else if (!missing.length && this.resultsRendered) this.renderResults();
+  };
+  private readonly onBlur = (): void => {
+    this.physicalKeys.clear();
+    if (this.game.rules.match.phase === "results") {
+      this.tryAudio(() => this.audio.stop());
+      this.stopVibration();
+      this.input.clear();
+      this.resultsLaunchHeld.clear();
+      this.launchNeedsRelease.clear();
+      for (const player of this.activePlayers())
+        if (this.selection.devices[player - 1]?.kind === "gamepad")
+          this.launchNeedsRelease.add(player);
+    } else {
+      this.pause();
+      this.input.clear();
+    }
+  };
+  private readonly onPointerDown = (): void =>
+    this.tryAudio(() => this.audio.unlock());
+  private readonly onVisibility = (): void => {
+    if (document.hidden) this.onBlur();
+  };
+  private guardAction(action: () => void): void {
+    if (this.disposed) return;
+    try {
+      action();
+    } catch (error) {
+      this.showFatalFrameError(error);
+    }
+  }
+  private tryAudio(action: () => void): void {
+    if (this.audioUnavailable) return;
+    try {
+      action();
+    } catch {
+      this.audioUnavailable = true;
+      try {
+        this.audio.stop();
+      } catch {
+        // Audio is optional and must not stop a match.
+      }
+    }
+  }
+  private readonly guardedKeyDown = (event: KeyboardEvent): void =>
+    this.guardAction(() => this.onKeyDown(event));
+  private readonly guardedKeyUp = (event: KeyboardEvent): void =>
+    this.guardAction(() => this.onKeyUp(event));
+  private readonly guardedPointerDown = (): void =>
+    this.guardAction(this.onPointerDown);
+  private readonly guardedBlur = (): void => this.guardAction(this.onBlur);
+  private readonly guardedPadDisconnect = (event: GamepadEvent): void =>
+    this.guardAction(() => this.onPadDisconnect(event));
+  private readonly guardedVisibility = (): void =>
+    this.guardAction(this.onVisibility);
+  private readonly guardedResize = (): void => this.guardAction(this.resize);
+  private readonly onFullscreenChange = (): void => {
+    if (this.disposed) return;
+    this.fullscreenAttempt++;
+    const shell = this.root.querySelector<HTMLElement>(".game-shell");
+    const button =
+      this.root.querySelector<HTMLButtonElement>("[data-fullscreen]");
+    if (!shell || !button) return;
+    const active = document.fullscreenElement === shell;
+    button.textContent = active ? "Exit fullscreen" : "Enter fullscreen";
+    const status = this.root.querySelector<HTMLElement>(
+      "[data-fullscreen-status]",
+    );
+    if (status) {
+      status.hidden = true;
+      status.textContent = "";
+    }
+    this.guardAction(this.resize);
+  };
+  constructor(
+    private readonly root: HTMLElement,
+    readonly selection: LobbyStart,
+    private readonly onLobby: (abandoned?: AbandonedMatch) => void,
+    private readonly rotation = 0,
+    private readonly preferences: Preferences = defaultPreferences(),
+    private readonly onReplay: (
+      replay: ReplayV2 | null,
+      error: string | null,
+    ) => void = () => {},
+    private readonly experimentalOverflow = false,
+    initialKeys: readonly string[] = [],
+    initialPadLaunchHolds: readonly number[] = [],
+    initialPadHistories: ReadonlyMap<number, GamepadHysteresis> = new Map(),
+  ) {
+    const canvas = document.createElement("canvas"),
+      context = canvas.getContext("webgl2", {
+        antialias: preferences.quality !== "low",
+      });
+    canvas.dataset.playfieldArt = "loading";
+    if (!context) throw new Error("WebGL 2 is unavailable");
+    this.game = new GameSimulation(
+      selection.mode === "practice" ? selection.seat : null,
+      selection.baseCount,
+      144,
+      rotation,
+      4,
+      experimentalOverflow,
+      experimentalOverflow,
+    );
+    // Development hot reload can replace code without refreshing Vite's build
+    // fingerprint, so only immutable production builds publish recordings.
+    let startupAudio: GameAudio | null = null;
+    try {
+      this.recording = import.meta.env.PROD
+        ? new DiagnosticReplaySession(this.game, browserReplayIdentity())
+        : null;
+      this.audio = startupAudio = new GameAudio(preferences);
+      this.input = this.makeInput();
+      let initialPads: (Gamepad | null)[] = [];
+      try {
+        initialPads = Array.from(navigator.getGamepads?.() ?? []);
+      } catch {
+        // Classify the device when the browser first exposes it.
+      }
+      for (const player of this.activePlayers()) {
+        const device = selection.devices[player - 1];
+        if (device?.kind !== "gamepad") continue;
+        const history = initialPadHistories.get(device.index);
+        if (history) this.input.seedPadHistory(player, history);
+        const pad = initialPads.find(
+          (candidate) => candidate?.index === device.index,
+        );
+        if (initialPadLaunchHolds.includes(device.index))
+          this.freshPadLaunchHolds.set(player, device.index);
+        if (!pad) this.freshPadLaunchUnknown.set(player, device.index);
+        else if (
+          preferences.gamepads[player].launch.some((index) => {
+            const button = pad.buttons[index];
+            return gamepadButtonPressed(button, false);
+          })
+        )
+          this.freshPadLaunchHolds.set(player, device.index);
+      }
+      const flipperKeys = new Set(
+        this.activePlayers().flatMap((player) => {
+          const device = selection.devices[player - 1];
+          if (device?.kind !== "keyboard") return [];
+          const binding = preferences.keys[device.layout];
+          return [binding.left, binding.right];
+        }),
+      );
+      for (const code of initialKeys) {
+        if (!flipperKeys.has(code)) continue;
+        this.physicalKeys.add(code);
+        this.input.key(code, true, performance.now());
+      }
+      this.input.discardPending();
+      root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud" data-hud></div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud" data-hud-bottom></div><div class="game-actions"><button type="button" data-pause>Pause</button><button type="button" data-fullscreen>Enter fullscreen</button><button type="button" data-exit>${selection.mode === "practice" ? "Exit to lobby" : "Abandon match"}</button>${selection.mode === "practice" ? '<button type="button" data-reset>Reset practice</button>' : ""}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
+      window.scrollTo(0, 0);
+      this.frame = root.querySelector<HTMLElement>("[data-frame]")!;
+      this.overlay = root.querySelector<HTMLElement>("[data-overlay]")!;
+      this.hud = root.querySelector<HTMLElement>("[data-hud]")!;
+      this.hudBottom = root.querySelector<HTMLElement>("[data-hud-bottom]")!;
+    } catch (error) {
+      try {
+        this.game.dispose();
+      } catch {
+        /* Preserve the startup error. */
+      }
+      try {
+        startupAudio?.dispose();
+      } catch {
+        /* Preserve the startup error. */
+      }
+      throw error;
+    }
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas,
+        context,
+        antialias: preferences.quality !== "low",
+      });
+    } catch (error) {
+      try {
+        this.game.dispose();
+      } catch {
+        /* Preserve the renderer error. */
+      }
+      try {
+        this.audio.dispose();
+      } catch {
+        /* Preserve the renderer error. */
+      }
+      throw error;
+    }
+    try {
+      this.frame.prepend(canvas);
+      this.renderer.localClippingEnabled = true;
+      this.scene.background = new THREE.Color(0x101c24);
+      // A prefiltered studio environment gives real metal something to
+      // reflect without painting highlights onto its textures. Failure to
+      // build the optional reflection map leaves the direct-light fallback.
+      let room: RoomEnvironment | null = null;
+      let pmrem: THREE.PMREMGenerator | null = null;
+      try {
+        room = new RoomEnvironment();
+        pmrem = new THREE.PMREMGenerator(this.renderer);
+        this.environmentTarget = pmrem.fromScene(room, 0.04);
+        this.ballMaterial.envMap = this.environmentTarget.texture;
+        this.ballMaterial.envMapIntensity = 0.55;
+      } catch {
+        this.environmentTarget = null;
+      } finally {
+        room?.dispose();
+        pmrem?.dispose();
+      }
+      this.camera.position.set(0, 3, 0);
+      this.camera.up.set(0, 0, -1);
+      this.camera.lookAt(0, 0, 0);
+      const baked = frozenDrainMesh(),
+        geometry = new THREE.BufferGeometry();
+      geometry.setAttribute(
+        "position",
+        new THREE.BufferAttribute(baked.positions, 3),
+      );
+      const uv = new Float32Array((baked.positions.length / 3) * 2);
+      for (let i = 0; i < baked.positions.length / 3; i++) {
+        uv[i * 2] = (baked.positions[i * 3] + HALF_WIDTH) / (2 * HALF_WIDTH);
+        uv[i * 2 + 1] =
+          1 - (baked.positions[i * 3 + 2] + HALF_DEPTH) / (2 * HALF_DEPTH);
+      }
+      geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      geometry.setIndex(new THREE.BufferAttribute(baked.indices, 1));
+      geometry.computeVertexNormals();
+      const material = new THREE.MeshPhysicalMaterial({
+        color: 0x315057,
+        roughness: 0.72,
+        metalness: 0.02,
+        specularIntensity: 0.15,
+        clearcoat: 0.12,
+        clearcoatRoughness: 0.55,
+        side: THREE.DoubleSide,
+      });
+      this.geometries.push(geometry);
+      this.materials.push(material);
+      this.scene.add(new THREE.Mesh(geometry, material));
+      // The crown mesh removes this exact rectangle at each drain. A thin
+      // contrasting rim follows its real edge so the opening remains legible
+      // against either the artwork or the plain fallback.
+      const rimVertices: number[] = [];
+      const quad = (
+        frame: ReturnType<typeof cornerFrame>,
+        a: [number, number],
+        b: [number, number],
+        c: [number, number],
+        d: [number, number],
+      ) => {
+        for (const [u, s] of [a, b, c, a, c, d]) {
+          const p = cornerPoint(frame, u, s, 0);
+          rimVertices.push(p.x, collaredHeight(p.x, p.z) + 0.001, p.z);
+        }
+      };
+      for (const player of players) {
+        const frame = cornerFrame(player),
+          w = 0.006;
+        quad(
+          frame,
+          [DRAIN_U_MIN - w, DRAIN_S_MIN - w],
+          [DRAIN_U_MAX + w, DRAIN_S_MIN - w],
+          [DRAIN_U_MAX, DRAIN_S_MIN],
+          [DRAIN_U_MIN, DRAIN_S_MIN],
+        );
+        quad(
+          frame,
+          [DRAIN_U_MIN, DRAIN_S_MAX],
+          [DRAIN_U_MAX, DRAIN_S_MAX],
+          [DRAIN_U_MAX + w, DRAIN_S_MAX + w],
+          [DRAIN_U_MIN - w, DRAIN_S_MAX + w],
+        );
+        quad(
+          frame,
+          [DRAIN_U_MIN - w, DRAIN_S_MIN - w],
+          [DRAIN_U_MIN, DRAIN_S_MIN],
+          [DRAIN_U_MIN, DRAIN_S_MAX],
+          [DRAIN_U_MIN - w, DRAIN_S_MAX + w],
+        );
+        quad(
+          frame,
+          [DRAIN_U_MAX, DRAIN_S_MIN],
+          [DRAIN_U_MAX + w, DRAIN_S_MIN - w],
+          [DRAIN_U_MAX + w, DRAIN_S_MAX + w],
+          [DRAIN_U_MAX, DRAIN_S_MAX],
+        );
+      }
+      const rimGeometry = new THREE.BufferGeometry();
+      rimGeometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(rimVertices, 3),
+      );
+      const rimMaterial = new THREE.MeshBasicMaterial({
+        color: 0xe6c999,
+        side: THREE.DoubleSide,
+      });
+      this.geometries.push(rimGeometry);
+      this.materials.push(rimMaterial);
+      this.scene.add(new THREE.Mesh(rimGeometry, rimMaterial));
+      const loadingTexture = new THREE.TextureLoader().load(
+        `${import.meta.env.BASE_URL}assets/textures/playfield-base-v3.png`,
+        (texture) => {
+          if (this.disposed) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = Math.min(
+            8,
+            this.renderer.capabilities.getMaxAnisotropy(),
+          );
+          this.textures.push(texture);
+          material.color.setHex(0xffffff);
+          material.map = texture;
+          material.needsUpdate = true;
+          canvas.dataset.playfieldArt = "ready";
+        },
+        undefined,
+        () => {
+          loadingTexture.dispose();
+          if (this.disposed) return;
+          canvas.dataset.playfieldArt = "fallback";
+          const status =
+            this.root.querySelector<HTMLElement>("[data-art-status]");
+          if (status) {
+            status.hidden = false;
+            status.textContent =
+              "Playfield artwork could not load; a plain surface is shown.";
+          }
+        },
+      );
+      this.scene.add(new THREE.HemisphereLight(0xe8f3ff, 0x182534, 0.85));
+      for (const x of [-1, 1])
+        for (const z of [-1, 1]) {
+          const light = new THREE.DirectionalLight(0xfff5e4, 0.48);
+          light.position.set(x, 3, z);
+          this.scene.add(light);
+        }
+      // The cabinet frame is presentation only and lies outside the playable
+      // envelope. Its geometry never changes the collision world.
+      const cabinetMaterial = new THREE.MeshStandardMaterial({
+        color: 0x101e2c,
+        roughness: 0.56,
+        metalness: 0.08,
+        side: THREE.DoubleSide,
+      });
+      const longFrame = new THREE.BoxGeometry(0.068, 0.04, 1.35);
+      const shortFrame = new THREE.BoxGeometry(2.54, 0.04, 0.034);
+      this.materials.push(cabinetMaterial);
+      this.geometries.push(longFrame, shortFrame);
+      for (const side of [-1, 1]) {
+        const long = new THREE.Mesh(longFrame, cabinetMaterial);
+        long.position.set(side * 1.234, 0.025, 0);
+        this.scene.add(long);
+        const short = new THREE.Mesh(shortFrame, cabinetMaterial);
+        short.position.set(0, 0.025, side * 0.695);
+        this.scene.add(short);
+      }
+      const loadingCabinet = new THREE.TextureLoader().load(
+        `${import.meta.env.BASE_URL}assets/textures/navy-lacquer-v1.png`,
+        (texture) => {
+          if (this.disposed) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          this.textures.push(texture);
+          cabinetMaterial.color.setHex(0xffffff);
+          cabinetMaterial.map = texture;
+          cabinetMaterial.needsUpdate = true;
+        },
+        undefined,
+        () => loadingCabinet.dispose(),
+      );
+      const flipperGeometry = (length: number, radius: number) => {
+        const geometry = new THREE.CapsuleGeometry(radius, length, 5, 12);
+        geometry.rotateZ(-Math.PI / 2);
+        this.geometries.push(geometry);
+        return geometry;
+      };
+      const flipperBodies = [
+        flipperGeometry(0.085, 0.0125),
+        flipperGeometry(0.07, 0.0125),
+      ];
+      const flipperFaces = [
+        flipperGeometry(0.073, 0.0073),
+        flipperGeometry(0.058, 0.0073),
+      ];
+      const flipperRubber = new THREE.MeshStandardMaterial({
+        color: 0x9e2926,
+        roughness: 0.62,
+        metalness: 0.02,
+      });
+      const flipperFace = new THREE.MeshStandardMaterial({
+        color: 0xe7dfcb,
+        roughness: 0.36,
+        metalness: 0.08,
+      });
+      const flipperScrew = new THREE.MeshStandardMaterial({
+        color: 0xaebcc0,
+        roughness: 0.3,
+        metalness: 0.85,
+      });
+      if (this.environmentTarget) {
+        flipperScrew.envMap = this.environmentTarget.texture;
+        flipperScrew.envMapIntensity = 0.15;
+      }
+      const screwGeometry = new THREE.CylinderGeometry(0.003, 0.003, 0.002, 12);
+      this.geometries.push(screwGeometry);
+      this.materials.push(flipperRubber, flipperFace, flipperScrew);
+      // Flush, unlit inserts supply the small fitted lenses and metal bezels
+      // visible in the reference without adding imaginary collision hardware.
+      // Orient each insert to the actual crowned surface rather than a flat
+      // approximation, so it remains seated as the playfield rises.
+      const insertLens = new THREE.CircleGeometry(0.0105, 24);
+      insertLens.rotateX(-Math.PI / 2);
+      const insertBezel = new THREE.TorusGeometry(0.0115, 0.0011, 6, 24);
+      insertBezel.rotateX(Math.PI / 2);
+      const lensMaterial = new THREE.MeshPhysicalMaterial({
+        color: 0xe5d9b9,
+        metalness: 0.08,
+        roughness: 0.28,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.2,
+      });
+      this.geometries.push(insertLens, insertBezel);
+      this.materials.push(lensMaterial);
+      const insertDiscs = new THREE.InstancedMesh(insertLens, lensMaterial, 8);
+      const insertRims = new THREE.InstancedMesh(insertBezel, flipperScrew, 8);
+      const up = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i < 8; i++) {
+        const angle = (i * Math.PI) / 4;
+        const x = 0.215 * Math.cos(angle),
+          z = 0.215 * Math.sin(angle);
+        const epsilon = 0.001;
+        const normal = new THREE.Vector3(
+          collaredHeight(x - epsilon, z) - collaredHeight(x + epsilon, z),
+          2 * epsilon,
+          collaredHeight(x, z - epsilon) - collaredHeight(x, z + epsilon),
+        ).normalize();
+        const transform = new THREE.Matrix4().compose(
+          new THREE.Vector3(x, collaredHeight(x, z) + 0.0015, z),
+          new THREE.Quaternion().setFromUnitVectors(up, normal),
+          new THREE.Vector3(1, 1, 1),
+        );
+        insertDiscs.setMatrixAt(i, transform);
+        insertRims.setMatrixAt(i, transform);
+      }
+      insertDiscs.instanceMatrix.needsUpdate = true;
+      insertRims.instanceMatrix.needsUpdate = true;
+      this.instances.push(insertDiscs, insertRims);
+      this.scene.add(insertDiscs, insertRims);
+      // Flush pivot washers follow the actual flipper pivots. The discs sit
+      // just above the playfield and do not enlarge the collision envelope.
+      const pivotWasherGeometry = new THREE.CylinderGeometry(
+        0.0155,
+        0.0155,
+        0.001,
+        24,
+      );
+      this.geometries.push(pivotWasherGeometry);
+      const pivotWashers = new THREE.InstancedMesh(
+        pivotWasherGeometry,
+        flipperScrew,
+        this.game.flippers.length,
+      );
+      this.game.flippers.forEach((flipper, index) => {
+        const p = flipper.physics.body.translation(),
+          q = flipper.physics.body.rotation();
+        const pose = new THREE.Matrix4().compose(
+          new THREE.Vector3(p.x, p.y, p.z),
+          new THREE.Quaternion(q.x, q.y, q.z, q.w),
+          new THREE.Vector3(1, 1, 1),
+        );
+        pivotWashers.setMatrixAt(
+          index,
+          pose.multiply(
+            new THREE.Matrix4().makeTranslation(
+              -(flipper.upper ? 0.07 : 0.085) / 2,
+              -0.0129,
+              0,
+            ),
+          ),
+        );
+      });
+      pivotWashers.instanceMatrix.needsUpdate = true;
+      this.instances.push(pivotWashers);
+      this.scene.add(pivotWashers);
+      for (const flipper of this.game.flippers) {
+        const index = flipper.upper ? 1 : 0;
+        const mesh = new THREE.Mesh(flipperBodies[index], flipperRubber);
+        const face = new THREE.Mesh(flipperFaces[index], flipperFace);
+        face.position.y = 0.006;
+        mesh.add(face);
+        const screw = new THREE.Mesh(screwGeometry, flipperScrew);
+        screw.position.set(-(flipper.upper ? 0.07 : 0.085) / 2, 0.013, 0);
+        mesh.add(screw);
+        this.scene.add(mesh);
+        this.flippers.push(mesh);
+      }
+      this.geometries.push(this.ballGeometry);
+      this.materials.push(this.ballMaterial);
+      const shadowCanvas = document.createElement("canvas");
+      shadowCanvas.width = 64;
+      shadowCanvas.height = 64;
+      const shadowContext = shadowCanvas.getContext("2d");
+      if (shadowContext) {
+        const gradient = shadowContext.createRadialGradient(
+          32,
+          32,
+          2,
+          32,
+          32,
+          32,
+        );
+        gradient.addColorStop(0, "rgba(0, 0, 0, 0.55)");
+        gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+        shadowContext.fillStyle = gradient;
+        shadowContext.fillRect(0, 0, 64, 64);
+        this.shadowTexture = new THREE.CanvasTexture(shadowCanvas);
+        this.textures.push(this.shadowTexture);
+      }
+      const railMaterial = new THREE.MeshStandardMaterial({
+        color: 0x99abb0,
+        metalness: 0.7,
+        roughness: 0.35,
+        side: THREE.DoubleSide,
+      });
+      if (this.environmentTarget) {
+        railMaterial.envMap = this.environmentTarget.texture;
+        railMaterial.envMapIntensity = 0.1;
+      }
+      this.materials.push(railMaterial);
+      // The physical corner barriers extend beyond the cabinet into space a
+      // ball cannot reach. End their render geometry under the cabinet frame
+      // rather than drawing cropped collider ends at the viewport edge.
+      // These tall physical guides also contain airborne balls. Render their
+      // broad faces as clear guard panels with a narrow metal edge.
+      const barrierMaterial = new THREE.MeshStandardMaterial({
+        color: 0xc6dce2,
+        transparent: true,
+        opacity: 0.2,
+        roughness: 0.17,
+        metalness: 0.05,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      barrierMaterial.clippingPlanes = [
+        new THREE.Plane(new THREE.Vector3(1, 0, 0), HALF_WIDTH),
+        new THREE.Plane(new THREE.Vector3(-1, 0, 0), HALF_WIDTH),
+        new THREE.Plane(new THREE.Vector3(0, 0, 1), HALF_DEPTH),
+        new THREE.Plane(new THREE.Vector3(0, 0, -1), HALF_DEPTH),
+      ];
+      const barrierTrimMaterial = railMaterial.clone();
+      barrierTrimMaterial.clippingPlanes = barrierMaterial.clippingPlanes;
+      this.materials.push(barrierMaterial, barrierTrimMaterial);
+      const loadingSteel = new THREE.TextureLoader().load(
+        `${import.meta.env.BASE_URL}assets/textures/brushed-steel-v1.png`,
+        (texture) => {
+          if (this.disposed) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = Math.min(
+            8,
+            this.renderer.capabilities.getMaxAnisotropy(),
+          );
+          this.textures.push(texture);
+          for (const steel of [railMaterial, barrierTrimMaterial]) {
+            steel.color.setHex(0xffffff);
+            steel.map = texture;
+            steel.needsUpdate = true;
+          }
+        },
+        undefined,
+        () => loadingSteel.dispose(),
+      );
+      for (const filler of this.game.cornerFillers) {
+        const indexed = new THREE.BufferGeometry();
+        indexed.setAttribute(
+          "position",
+          new THREE.BufferAttribute(filler.vertices, 3),
+        );
+        indexed.setIndex(new THREE.BufferAttribute(filler.indices, 1));
+        const geometry = indexed.toNonIndexed();
+        indexed.dispose();
+        geometry.computeVertexNormals();
+        const position = geometry.getAttribute("position");
+        const fillerUv = new Float32Array(position.count * 2);
+        for (let i = 0; i < position.count; i++) {
+          fillerUv[i * 2] = (position.getX(i) + HALF_WIDTH) / (2 * HALF_WIDTH);
+          fillerUv[i * 2 + 1] =
+            (position.getZ(i) + HALF_DEPTH) / (2 * HALF_DEPTH);
+        }
+        geometry.setAttribute("uv", new THREE.BufferAttribute(fillerUv, 2));
+        this.geometries.push(geometry);
+        this.scene.add(new THREE.Mesh(geometry, cabinetMaterial));
+      }
+      const plungerGeometry = new THREE.BoxGeometry(0.012, 0.036, 0.036);
+      this.geometries.push(plungerGeometry);
+      for (let i = 0; i < this.game.lanes.length; i++) {
+        const mesh = new THREE.Mesh(plungerGeometry, railMaterial);
+        this.scene.add(mesh);
+        this.plungers.push(mesh);
+      }
+      const flapGeometry = new THREE.BoxGeometry(0.006, 0.075, 0.05);
+      this.geometries.push(flapGeometry);
+      for (let i = 0; i < this.game.lanes.length; i++) {
+        const pivot = new THREE.Group(),
+          mesh = new THREE.Mesh(flapGeometry, railMaterial);
+        mesh.position.y = -0.0375;
+        pivot.add(mesh);
+        this.scene.add(pivot);
+        this.shooterFlaps.push(pivot);
+      }
+      const barrierHalf = this.game.barriers[0].halfExtents()!;
+      const guardGeometry = new THREE.BoxGeometry(
+        barrierHalf.x * 2,
+        barrierHalf.y * 2,
+        barrierHalf.z * 2,
+      );
+      const guardTrimGeometry = new THREE.BoxGeometry(
+        barrierHalf.x * 2,
+        0.006,
+        barrierHalf.z * 2 + 0.004,
+      );
+      this.geometries.push(guardGeometry, guardTrimGeometry);
+      const guardPanels = new THREE.InstancedMesh(
+        guardGeometry,
+        barrierMaterial,
+        this.game.barriers.length,
+      );
+      const guardTrims = new THREE.InstancedMesh(
+        guardTrimGeometry,
+        barrierTrimMaterial,
+        this.game.barriers.length,
+      );
+      this.instances.push(guardPanels, guardTrims);
+      this.game.barriers.forEach((collider, i) => {
+        const p = collider.translation(),
+          q = collider.rotation();
+        const pose = new THREE.Matrix4().compose(
+          new THREE.Vector3(p.x, p.y, p.z),
+          new THREE.Quaternion(q.x, q.y, q.z, q.w),
+          new THREE.Vector3(1, 1, 1),
+        );
+        guardPanels.setMatrixAt(i, pose);
+        guardTrims.setMatrixAt(
+          i,
+          pose
+            .clone()
+            .multiply(
+              new THREE.Matrix4().makeTranslation(0, barrierHalf.y - 0.003, 0),
+            ),
+        );
+      });
+      this.scene.add(guardPanels, guardTrims);
+      const staticRailColliders = [
+        ...this.game.kickers.map((kicker) => kicker.collider),
+        ...this.game.lanes.flatMap((lane) =>
+          lane.colliders.filter(
+            (collider) =>
+              (!lane.floorMesh ||
+                collider.handle !== lane.floorColliders[0].handle) &&
+              collider.handle !== lane.roof?.handle,
+          ),
+        ),
+        ...this.game.feeds.flatMap((feed) => feed.fixed),
+        // The split feeder wall is already included above.
+        ...this.game.serviceTrays.flatMap((tray) => tray.fixed.slice(1)),
+        ...this.game.serviceChutes.flatMap((chute) =>
+          [...chute.passage.tunnel, ...chute.fixed].filter(
+            (collider, index, all) =>
+              all.findIndex((other) => other.handle === collider.handle) ===
+              index,
+          ),
+        ),
+        ...this.game.serviceOverflows.flatMap((pocket) =>
+          pocket.fixed.filter(
+            (collider) => collider.handle !== pocket.roof.handle,
+          ),
+        ),
+      ];
+      // All of these are fixed cuboids with the same material. Instancing a
+      // unit box preserves each collider's exact pose and dimensions while
+      // avoiding a separate draw call and buffer for every piece of hardware.
+      const staticRailGeometry = new THREE.BoxGeometry(1, 1, 1);
+      const staticRails = new THREE.InstancedMesh(
+        staticRailGeometry,
+        railMaterial,
+        staticRailColliders.length,
+      );
+      this.geometries.push(staticRailGeometry);
+      this.instances.push(staticRails);
+      staticRailColliders.forEach((collider, index) => {
+        const half = collider.halfExtents()!,
+          p = collider.translation(),
+          q = collider.rotation();
+        staticRails.setMatrixAt(
+          index,
+          new THREE.Matrix4().compose(
+            new THREE.Vector3(p.x, p.y, p.z),
+            new THREE.Quaternion(q.x, q.y, q.z, q.w),
+            new THREE.Vector3(half.x * 2, half.y * 2, half.z * 2),
+          ),
+        );
+      });
+      staticRails.instanceMatrix.needsUpdate = true;
+      this.scene.add(staticRails);
+      // The pocket kicker pads are sensed regions with no collider; draw their
+      // visible plates from the recorded poses so the mechanism is legible.
+      const pocketPads = this.game.kickers.flatMap((kicker) => kicker.pockets);
+      if (pocketPads.length) {
+        const padGeometry = new THREE.BoxGeometry(0.012, 0.02, 0.004);
+        const padMesh = new THREE.InstancedMesh(
+          padGeometry,
+          railMaterial,
+          pocketPads.length,
+        );
+        this.geometries.push(padGeometry);
+        this.instances.push(padMesh);
+        pocketPads.forEach((pad, index) => {
+          padMesh.setMatrixAt(
+            index,
+            new THREE.Matrix4().compose(
+              new THREE.Vector3(pad.position.x, pad.position.y, pad.position.z),
+              new THREE.Quaternion(
+                pad.rotation.x,
+                pad.rotation.y,
+                pad.rotation.z,
+                pad.rotation.w,
+              ),
+              new THREE.Vector3(1, 1, 1),
+            ),
+          );
+        });
+        padMesh.instanceMatrix.needsUpdate = true;
+        this.scene.add(padMesh);
+      }
+      // Fasteners sit on the real shooter rail tops and share their fixed
+      // collider poses. They are cosmetic and do not enlarge a ball's path.
+      const railScrewPoses: THREE.Matrix4[] = [];
+      for (const lane of this.game.lanes)
+        for (const collider of lane.colliders) {
+          const half = collider.halfExtents();
+          if (!half || half.x < 0.03 || half.y < 0.02 || half.z > 0.01)
+            continue;
+          const p = collider.translation(),
+            q = collider.rotation(),
+            pose = new THREE.Matrix4().compose(
+              new THREE.Vector3(p.x, p.y, p.z),
+              new THREE.Quaternion(q.x, q.y, q.z, q.w),
+              new THREE.Vector3(1, 1, 1),
+            );
+          for (const end of [-1, 1])
+            railScrewPoses.push(
+              pose
+                .clone()
+                .multiply(
+                  new THREE.Matrix4().makeTranslation(
+                    end * (half.x - 0.012),
+                    half.y + 0.001,
+                    0,
+                  ),
+                ),
+            );
+        }
+      if (railScrewPoses.length) {
+        const headGeometry = new THREE.CylinderGeometry(
+            0.0025,
+            0.0025,
+            0.002,
+            12,
+          ),
+          slotGeometry = new THREE.BoxGeometry(0.003, 0.0004, 0.00045),
+          slotMaterial = new THREE.MeshStandardMaterial({
+            color: 0x343b3b,
+            roughness: 0.55,
+            metalness: 0.4,
+          });
+        this.geometries.push(headGeometry, slotGeometry);
+        this.materials.push(slotMaterial);
+        const heads = new THREE.InstancedMesh(
+            headGeometry,
+            flipperScrew,
+            railScrewPoses.length,
+          ),
+          slots = new THREE.InstancedMesh(
+            slotGeometry,
+            slotMaterial,
+            railScrewPoses.length,
+          );
+        railScrewPoses.forEach((pose, index) => {
+          heads.setMatrixAt(index, pose);
+          slots.setMatrixAt(
+            index,
+            pose
+              .clone()
+              .multiply(new THREE.Matrix4().makeTranslation(0, 0.0012, 0)),
+          );
+        });
+        this.instances.push(heads, slots);
+        this.scene.add(heads, slots);
+      }
+      for (const lane of this.game.lanes) {
+        if (!lane.floorMesh) continue;
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute(
+          "position",
+          new THREE.BufferAttribute(lane.floorMesh.vertices, 3),
+        );
+        const laneUv = new Float32Array(
+          (lane.floorMesh.vertices.length / 3) * 2,
+        );
+        for (let i = 0; i < lane.floorMesh.vertices.length / 3; i++) {
+          laneUv[i * 2] = lane.floorMesh.vertices[i * 3];
+          laneUv[i * 2 + 1] = lane.floorMesh.vertices[i * 3 + 2] + 0.5;
+        }
+        geometry.setAttribute("uv", new THREE.BufferAttribute(laneUv, 2));
+        geometry.setIndex(new THREE.BufferAttribute(lane.floorMesh.indices, 1));
+        geometry.computeVertexNormals();
+        const mesh = new THREE.Mesh(geometry, railMaterial),
+          collider = lane.floorColliders[0];
+        const p = collider.translation(),
+          q = collider.rotation();
+        mesh.position.set(p.x, p.y, p.z);
+        mesh.quaternion.set(q.x, q.y, q.z, q.w);
+        this.geometries.push(geometry);
+        this.scene.add(mesh);
+      }
+      const canopyMaterial = new THREE.MeshStandardMaterial({
+        color: 0xcce8ef,
+        transparent: true,
+        opacity: 0.22,
+        roughness: 0.16,
+        metalness: 0.05,
+        depthWrite: false,
+      });
+      this.materials.push(canopyMaterial);
+      for (const roof of [
+        ...this.game.lanes.flatMap((lane) => (lane.roof ? [lane.roof] : [])),
+        ...this.game.serviceTrays
+          .map((tray) => tray.roof)
+          .filter((roof) => roof.isValid()),
+        ...this.game.serviceEnclosures.flatMap(
+          (enclosure) => enclosure.colliders,
+        ),
+        ...this.game.serviceOverflows.map((pocket) => pocket.roof),
+      ]) {
+        const half = roof.halfExtents()!,
+          p = roof.translation(),
+          q = roof.rotation();
+        const geometry = new THREE.BoxGeometry(
+            half.x * 2,
+            half.y * 2,
+            half.z * 2,
+          ),
+          mesh = new THREE.Mesh(geometry, canopyMaterial);
+        mesh.position.set(p.x, p.y, p.z);
+        mesh.quaternion.set(q.x, q.y, q.z, q.w);
+        this.geometries.push(geometry);
+        this.scene.add(mesh);
+      }
+      for (const collider of this.feedColliders()) {
+        const half = collider.halfExtents()!;
+        const geometry = new THREE.BoxGeometry(
+          half.x * 2,
+          half.y * 2,
+          half.z * 2,
+        );
+        const mesh = new THREE.Mesh(geometry, railMaterial);
+        this.geometries.push(geometry);
+        this.feedParts.push(mesh);
+        this.scene.add(mesh);
+      }
+      const spinnerGeometry = new THREE.BoxGeometry(0.05, 0.036, 0.006),
+        spinnerMaterial = new THREE.MeshStandardMaterial({
+          color: 0x80b8c8,
+          metalness: 0.6,
+          roughness: 0.3,
+        });
+      this.geometries.push(spinnerGeometry);
+      this.materials.push(spinnerMaterial);
+      for (let i = 0; i < this.game.spinners.length; i++) {
+        const mesh = new THREE.Mesh(spinnerGeometry, spinnerMaterial);
+        this.scene.add(mesh);
+        this.spinnerMeshes.push(mesh);
+      }
+      const targetGeometry = new THREE.BoxGeometry(0.025, 0.036, 0.012),
+        targetCapGeometry = new THREE.BoxGeometry(0.022, 0.002, 0.01),
+        targetMaterial = new THREE.MeshStandardMaterial({
+          color: 0xe4e2cf,
+          metalness: 0.2,
+          roughness: 0.4,
+        });
+      const targetCaps = colors.map(
+        (color) =>
+          new THREE.MeshStandardMaterial({
+            color,
+            roughness: 0.38,
+            metalness: 0.12,
+          }),
+      );
+      this.geometries.push(targetGeometry, targetCapGeometry);
+      this.materials.push(targetMaterial, ...targetCaps);
+      for (const bank of this.game.banks)
+        for (let i = 0; i < bank.targets.length; i++) {
+          const mesh = new THREE.Mesh(targetGeometry, targetMaterial);
+          const cap = new THREE.Mesh(
+            targetCapGeometry,
+            targetCaps[bank.player - 1],
+          );
+          cap.position.y = 0.019;
+          mesh.add(cap);
+          this.scene.add(mesh);
+          this.targets.push(mesh);
+        }
+      const bumperGeometry = new THREE.CylinderGeometry(0.035, 0.035, 0.05, 24);
+      const bumperMaterial = new THREE.MeshStandardMaterial({
+        color: 0xd9ad63,
+        metalness: 0.65,
+        roughness: 0.32,
+      });
+      if (this.environmentTarget) {
+        bumperMaterial.envMap = this.environmentTarget.texture;
+        bumperMaterial.envMapIntensity = 0.15;
+      }
+      this.geometries.push(bumperGeometry);
+      this.materials.push(bumperMaterial);
+      const capGeometry = new THREE.CircleGeometry(0.029, 32);
+      capGeometry.rotateX(-Math.PI / 2);
+      const capMaterial = new THREE.MeshStandardMaterial({
+        color: 0xf0dfb4,
+        roughness: 0.5,
+      });
+      this.geometries.push(capGeometry);
+      this.materials.push(capMaterial);
+      // Decorative hardware follows the fixed bumper body; it does not alter
+      // its collision envelope. The concentric rings suggest the steel skirt
+      // and red rubber below the printed cap when viewed from above.
+      const skirtGeometry = new THREE.TorusGeometry(0.0302, 0.0011, 8, 32);
+      skirtGeometry.rotateX(Math.PI / 2);
+      const rubberGeometry = new THREE.TorusGeometry(0.0328, 0.0022, 8, 32);
+      rubberGeometry.rotateX(Math.PI / 2);
+      const studGeometry = new THREE.CylinderGeometry(
+        0.0025,
+        0.0025,
+        0.002,
+        12,
+      );
+      const skirtMaterial = new THREE.MeshStandardMaterial({
+        color: 0xb7b5a9,
+        metalness: 0.85,
+        roughness: 0.28,
+      });
+      const bumperRubber = new THREE.MeshStandardMaterial({
+        color: 0x8e2020,
+        roughness: 0.6,
+      });
+      this.geometries.push(skirtGeometry, rubberGeometry, studGeometry);
+      this.materials.push(skirtMaterial, bumperRubber);
+      const loadingRubber = new THREE.TextureLoader().load(
+        `${import.meta.env.BASE_URL}assets/textures/red-rubber-v1.png`,
+        (texture) => {
+          if (this.disposed) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = Math.min(
+            8,
+            this.renderer.capabilities.getMaxAnisotropy(),
+          );
+          this.textures.push(texture);
+          for (const rubber of [flipperRubber, bumperRubber]) {
+            rubber.color.setHex(0xffffff);
+            rubber.map = texture;
+            rubber.needsUpdate = true;
+          }
+        },
+        undefined,
+        () => loadingRubber.dispose(),
+      );
+      const loadingCap = new THREE.TextureLoader().load(
+        `${import.meta.env.BASE_URL}assets/textures/bumper-cap-v2.png`,
+        (texture) => {
+          if (this.disposed) {
+            texture.dispose();
+            return;
+          }
+          texture.colorSpace = THREE.SRGBColorSpace;
+          this.textures.push(texture);
+          capMaterial.color.setHex(0xffffff);
+          capMaterial.map = texture;
+          capMaterial.needsUpdate = true;
+        },
+        undefined,
+        () => loadingCap.dispose(),
+      );
+      for (const [partGeometry, partMaterial, height] of [
+        [bumperGeometry, bumperMaterial, 0],
+        [capGeometry, capMaterial, 0.0255],
+        [skirtGeometry, skirtMaterial, 0.0255],
+        [rubberGeometry, bumperRubber, 0.024],
+        [studGeometry, skirtMaterial, 0.027],
+      ] as const) {
+        const instances = new THREE.InstancedMesh(
+          partGeometry,
+          partMaterial,
+          this.game.bumpers.length,
+        );
+        for (const [index, bumper] of this.game.bumpers.entries())
+          instances.setMatrixAt(
+            index,
+            new THREE.Matrix4().makeTranslation(
+              bumper.center.x,
+              bumper.center.y + height,
+              bumper.center.z,
+            ),
+          );
+        instances.instanceMatrix.needsUpdate = true;
+        this.instances.push(instances);
+        this.scene.add(instances);
+      }
+      const slingMaterial = new THREE.MeshStandardMaterial({
+        color: 0x8e2524,
+        metalness: 0.02,
+        roughness: 0.62,
+        side: THREE.DoubleSide,
+      });
+      const slingTrim = new THREE.MeshStandardMaterial({
+        color: 0xc7b78f,
+        metalness: 0.8,
+        roughness: 0.3,
+        side: THREE.DoubleSide,
+      });
+      const slingPlastics = colors.map(
+        (color) =>
+          new THREE.MeshStandardMaterial({
+            color,
+            metalness: 0.15,
+            roughness: 0.32,
+            side: THREE.DoubleSide,
+          }),
+      );
+      this.materials.push(slingMaterial, slingTrim, ...slingPlastics);
+      const slingScrews = new THREE.InstancedMesh(
+        screwGeometry,
+        flipperScrew,
+        this.game.slings.length * 3,
+      );
+      let slingScrewIndex = 0;
+      for (const [slingIndex, sling] of this.game.slings.entries()) {
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute(
+          "position",
+          new THREE.BufferAttribute(sling.vertices, 3),
+        );
+        geometry.setIndex([
+          0, 1, 2, 3, 5, 4, 0, 3, 4, 0, 4, 1, 1, 4, 5, 1, 5, 2, 2, 5, 3, 2, 3,
+          0,
+        ]);
+        geometry.computeVertexNormals();
+        this.geometries.push(geometry);
+        this.scene.add(new THREE.Mesh(geometry, slingMaterial));
+        // The inset plates follow the three actual top vertices, so the
+        // ornament remains registered to the physical triangular switch.
+        const top = [3, 4, 5].map((i) =>
+          new THREE.Vector3().fromArray(sling.vertices, i * 3),
+        );
+        const center = top[0]
+          .clone()
+          .add(top[1])
+          .add(top[2])
+          .multiplyScalar(1 / 3);
+        const plate = (
+          scale: number,
+          elevation: number,
+          material: THREE.Material,
+        ) => {
+          const positions = top.flatMap((vertex) => {
+            const p = center.clone().lerp(vertex, scale);
+            p.y += elevation;
+            return [p.x, p.y, p.z];
+          });
+          const plateGeometry = new THREE.BufferGeometry();
+          plateGeometry.setAttribute(
+            "position",
+            new THREE.Float32BufferAttribute(positions, 3),
+          );
+          plateGeometry.computeVertexNormals();
+          this.geometries.push(plateGeometry);
+          this.scene.add(new THREE.Mesh(plateGeometry, material));
+        };
+        plate(0.91, 0.0005, slingTrim);
+        plate(0.73, 0.001, slingPlastics[Math.floor(slingIndex / 2)]);
+        for (const vertex of top) {
+          const position = center.clone().lerp(vertex, 0.79);
+          position.y += 0.002;
+          slingScrews.setMatrixAt(
+            slingScrewIndex++,
+            new THREE.Matrix4().makeTranslation(
+              position.x,
+              position.y,
+              position.z,
+            ),
+          );
+        }
+      }
+      slingScrews.instanceMatrix.needsUpdate = true;
+      this.instances.push(slingScrews);
+      this.scene.add(slingScrews);
+      for (const [x, z, hx, hz] of [
+        [-1.21, 0, 0.01, 0.685],
+        [1.21, 0, 0.01, 0.685],
+        [0, -0.685, 1.2, 0.01],
+        [0, 0.685, 1.2, 0.01],
+      ]) {
+        const geometry = new THREE.BoxGeometry(hx * 2, 0.04, hz * 2),
+          mesh = new THREE.Mesh(geometry, railMaterial);
+        this.geometries.push(geometry);
+        mesh.position.set(x, 0.04, z);
+        this.scene.add(mesh);
+      }
+      root
+        .querySelector<HTMLButtonElement>("[data-pause]")!
+        .addEventListener("click", () => this.guardAction(() => this.pause()));
+      root
+        .querySelector<HTMLButtonElement>("[data-fullscreen]")!
+        .addEventListener("click", () => {
+          const shell = this.root.querySelector<HTMLElement>(".game-shell")!;
+          const status = this.root.querySelector<HTMLElement>(
+            "[data-fullscreen-status]",
+          )!;
+          status.hidden = true;
+          status.textContent = "";
+          const attempt = ++this.fullscreenAttempt;
+          const action = async () => {
+            if (document.fullscreenElement === shell)
+              await document.exitFullscreen();
+            else if (document.fullscreenElement)
+              throw new Error("Another element is fullscreen");
+            else await shell.requestFullscreen();
+          };
+          void action().catch(() => {
+            if (this.disposed || attempt !== this.fullscreenAttempt) return;
+            status.textContent =
+              "Fullscreen is unavailable. You can continue playing in the window.";
+            status.hidden = false;
+          });
+        });
+      root
+        .querySelector<HTMLButtonElement>("[data-exit]")!
+        .addEventListener("click", () => this.guardAction(() => this.exit()));
+      root
+        .querySelector<HTMLButtonElement>("[data-reset]")
+        ?.addEventListener("click", () =>
+          this.guardAction(() => this.restart()),
+        );
+      window.addEventListener("keydown", this.guardedKeyDown);
+      window.addEventListener("keyup", this.guardedKeyUp);
+      root.addEventListener("pointerdown", this.guardedPointerDown);
+      window.addEventListener("blur", this.guardedBlur);
+      window.addEventListener("gamepaddisconnected", this.guardedPadDisconnect);
+      document.addEventListener("visibilitychange", this.guardedVisibility);
+      document.addEventListener("fullscreenchange", this.onFullscreenChange);
+      this.current = this.capture();
+      this.previous = this.current;
+      if (import.meta.env.DEV) {
+        this.fixture = {
+          advance: (ticks) => {
+            if (
+              !Number.isSafeInteger(ticks) ||
+              ticks < 0 ||
+              ticks > MATCH_TICKS
+            )
+              throw new RangeError("Invalid fixture tick count");
+            for (
+              let i = 0;
+              i < ticks && this.game.rules.match.phase === "running";
+              i++
+            ) {
+              this.stepGame();
+              if (this.game.faultMessage) {
+                const fault = this.game.faultMessage;
+                this.pause();
+                throw new Error(`Simulation fault during fixture: ${fault}`);
+              }
+            }
+            this.scheduler.reset();
+            this.current = this.capture();
+            this.previous = this.current;
+            this.sync();
+            return {
+              tick: this.game.rules.match.tick,
+              phase: this.game.rules.match.phase,
+            };
+          },
+          setMissingElapsed: (ms) => {
+            if (
+              !this.paused ||
+              !this.hasMissingDevice() ||
+              !Number.isFinite(ms) ||
+              ms < 0
+            )
+              throw new Error("No missing device to time");
+            this.missingSince = performance.now() - ms;
+            this.updateAbandonAvailability(performance.now());
+          },
+          appliedCommands: () =>
+            this.fixtureCommands.map((command) => ({ ...command })),
+          markerProjection: () => {
+            this.camera.updateMatrixWorld();
+            return [...this.balls].flatMap(([id, mesh]) => {
+              const marker = this.markers.get(id);
+              if (!mesh.visible || !marker || marker.hidden) return [];
+              const point = mesh.position.clone().project(this.camera);
+              return [
+                {
+                  expectedX: (point.x * 0.5 + 0.5) * 100,
+                  expectedY: (0.5 - point.y * 0.5) * 100,
+                  actualX: Number.parseFloat(marker.style.left),
+                  actualY: Number.parseFloat(marker.style.top),
+                },
+              ];
+            });
+          },
+          renderStats: () => ({
+            drawCalls: this.renderer.info.render.calls,
+            triangles: this.renderer.info.render.triangles,
+            geometries: this.renderer.info.memory.geometries,
+            textures: this.renderer.info.memory.textures,
+          }),
+          frameTimings: () =>
+            this.fixtureFrames.map((sample) => ({ ...sample })),
+          mechanismAlignment: () => {
+            const error = (mesh: THREE.Object3D, pose: Pose) =>
+              mesh.position.distanceTo(pose.position) +
+              mesh.quaternion
+                .clone()
+                .normalize()
+                .angleTo(pose.rotation.clone().normalize());
+            return {
+              targetErrors: this.targets.map((mesh, i) =>
+                error(mesh, this.current.targets[i]),
+              ),
+              spinnerErrors: this.spinnerMeshes.map((mesh, i) =>
+                error(mesh, this.current.spinners[i]),
+              ),
+              railErrors: staticRailColliders.map((collider, i) => {
+                const matrix = new THREE.Matrix4();
+                staticRails.getMatrixAt(i, matrix);
+                const position = new THREE.Vector3(),
+                  rotation = new THREE.Quaternion(),
+                  scale = new THREE.Vector3(),
+                  p = collider.translation(),
+                  q = collider.rotation(),
+                  half = collider.halfExtents()!;
+                matrix.decompose(position, rotation, scale);
+                return (
+                  position.distanceTo(new THREE.Vector3(p.x, p.y, p.z)) +
+                  rotation
+                    .normalize()
+                    .angleTo(
+                      new THREE.Quaternion(q.x, q.y, q.z, q.w).normalize(),
+                    ) +
+                  scale.distanceTo(
+                    new THREE.Vector3(2 * half.x, 2 * half.y, 2 * half.z),
+                  )
+                );
+              }),
+            };
+          },
+        };
+        window.__quadricochetFixture = this.fixture;
+      }
+      this.resize();
+      window.addEventListener("resize", this.guardedResize);
+      this.animation = requestAnimationFrame(this.draw);
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
+  }
+  private readonly resize = (): void => {
+    const bounds = this.frame.getBoundingClientRect();
+    this.frameWidth = bounds.width;
+    this.frameHeight = bounds.height;
+    this.markerSizes.clear();
+    const cap =
+      this.preferences.quality === "low"
+        ? 1
+        : this.preferences.quality === "high"
+          ? 2
+          : 1.5;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, cap));
+    this.renderer.setSize(bounds.width, bounds.height, false);
+  };
+  private readonly draw = (now: number): void => {
+    if (this.disposed) return;
+    try {
+      this.drawFrame(now);
+    } catch (error) {
+      this.showFatalFrameError(error);
+    }
+  };
+  private showFatalFrameError(error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    try {
+      if (this.recording && !this.replayPublished) {
+        if (this.recording.replay) this.publishReplay();
+        else {
+          this.replayPublished = true;
+          this.onReplay(
+            null,
+            this.recording.error ?? "The session stopped unexpectedly",
+          );
+        }
+      }
+    } catch {
+      // A replay copy or callback can itself fail. It must not prevent the
+      // original error from being shown or final results from being retained.
+      this.replayPublished = true;
+      try {
+        this.onReplay(null, "The replay could not be saved");
+      } catch {
+        // Presentation of the game failure takes priority over replay status.
+      }
+    }
+    if (this.game.rules.match.phase === "results") {
+      if (this.resultsRecovery) {
+        // A second failure may arise inside the recovery frame itself, so no
+        // later callback is guaranteed. Stop any pending callback and leave
+        // the already rendered mouse/keyboard controls available.
+        cancelAnimationFrame(this.animation);
+        this.rematchReady.clear();
+        this.padIndices = [];
+        for (const player of players)
+          if (this.selection.devices[player - 1]?.kind === "gamepad")
+            this.selection.devices[player - 1] = null;
+        try {
+          this.renderResults();
+        } catch {
+          for (const button of this.overlay.querySelectorAll<HTMLButtonElement>(
+            "[data-ready-control], [data-rematch]",
+          ))
+            button.disabled = true;
+        }
+        const note = this.root.querySelector<HTMLElement>(".game-note");
+        if (note)
+          note.textContent = `Controller polling stopped: ${message}. Final results are preserved; use the on-screen controls.`;
+        return;
+      }
+      try {
+        this.audio.stop();
+      } catch {
+        // Final scores must remain available even if audio cleanup fails.
+      }
+      this.stopVibration();
+      try {
+        this.resultsRendered = true;
+        this.renderResults();
+        const note = this.root.querySelector<HTMLElement>(".game-note");
+        if (note)
+          note.textContent = `Presentation stopped: ${message}. Final results are preserved.`;
+        this.resultsRecovery = true;
+        // A guarded event can fail between frames, when the previous frame is
+        // still queued. Replace it instead of starting a second polling loop.
+        cancelAnimationFrame(this.animation);
+        this.animation = requestAnimationFrame(this.draw);
+        return;
+      } catch {
+        // Fall through to the recovery screen if results cannot be rendered.
+      }
+    }
+    this.dispose();
+    const section = document.createElement("section");
+    section.setAttribute("role", "alert");
+    const heading = document.createElement("h1");
+    heading.textContent = "Game stopped";
+    const detail = document.createElement("p");
+    detail.textContent = `The session could not continue: ${message}`;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Return to lobby";
+    button.addEventListener("click", () => this.onLobby());
+    section.append(heading, detail, button);
+    this.root.replaceChildren(section);
+    button.focus();
+  }
+  private readonly drawFrame = (now: number): void => {
+    if (this.disposed) return;
+    const frameStart = import.meta.env.DEV ? performance.now() : 0;
+    let simulationMs = 0,
+      ticks = 0,
+      performancePause = false;
+    let pads: { index: number; buttons: readonly GamepadButton[] }[] = [];
+    try {
+      pads = Array.from(navigator.getGamepads?.() ?? [])
+        .filter((pad): pad is Gamepad => !!pad)
+        .map((pad) => ({ index: pad.index, buttons: pad.buttons }));
+    } catch {
+      // Treat an unavailable Gamepad API as disconnected controllers.
+    }
+    for (const pad of pads) {
+      const pressed = !!pad.buttons[9]?.pressed;
+      const assigned = this.activePlayers().some((player) => {
+        const device = this.selection.devices[player - 1];
+        return device?.kind === "gamepad" && device.index === pad.index;
+      });
+      if (assigned && pressed && !this.padMenuHeld.get(pad.index)) this.pause();
+      this.padMenuHeld.set(pad.index, pressed);
+    }
+    for (const index of this.padMenuHeld.keys())
+      if (!pads.some((pad) => pad.index === index))
+        this.padMenuHeld.delete(index);
+    const indices = pads.map((p) => p.index).sort((a, b) => a - b);
+    for (const [player, index] of this.freshPadLaunchUnknown) {
+      const device = this.selection.devices[player - 1];
+      if (device?.kind !== "gamepad" || device.index !== index) {
+        this.freshPadLaunchUnknown.delete(player);
+        continue;
+      }
+      const pad = pads.find((candidate) => candidate.index === index);
+      if (!pad) continue;
+      if (
+        this.preferences.gamepads[player].launch.some((buttonIndex) => {
+          const button = pad.buttons[buttonIndex];
+          return gamepadButtonPressed(button, false);
+        })
+      )
+        this.freshPadLaunchHolds.set(player, index);
+      this.freshPadLaunchUnknown.delete(player);
+    }
+    for (const [player, index] of this.freshPadLaunchHolds) {
+      const device = this.selection.devices[player - 1];
+      if (device?.kind !== "gamepad" || device.index !== index) {
+        this.freshPadLaunchHolds.delete(player);
+        continue;
+      }
+      const pad = pads.find((candidate) => candidate.index === index);
+      if (
+        pad &&
+        this.preferences.gamepads[player].launch.every((buttonIndex) => {
+          const button = pad.buttons[buttonIndex];
+          return !gamepadButtonPressed(button, true);
+        })
+      )
+        this.freshPadLaunchHolds.delete(player);
+    }
+    const sampledPads = pads.map((pad) => {
+      const player = this.activePlayers().find(
+        (candidate) => this.freshPadLaunchHolds.get(candidate) === pad.index,
+      );
+      if (!player) return pad;
+      const buttons = [...pad.buttons];
+      for (const index of this.preferences.gamepads[player].launch)
+        buttons[index] = { pressed: false, touched: false, value: 0 };
+      return { index: pad.index, buttons };
+    });
+    const missing = this.input.samplePads(
+      sampledPads,
+      this.resultsRecovery ? now : performance.now(),
+    );
+    this.handleMissing(missing);
+    for (const player of this.launchNeedsRelease) {
+      const device = this.selection.devices[player - 1];
+      if (device?.kind !== "gamepad") continue;
+      const pad = pads.find((candidate) => candidate.index === device.index);
+      if (
+        pad &&
+        this.preferences.gamepads[player].launch.every((index) => {
+          const button = pad.buttons[index];
+          return !gamepadButtonPressed(button, true);
+        })
+      ) {
+        this.launchNeedsRelease.delete(player);
+        this.pauseLaunchHeld.set(player, false);
+        this.resultsLaunchHeld.set(player, false);
+      }
+    }
+    if (indices.join(",") !== this.padIndices.join(",")) {
+      this.padIndices = indices;
+      if (this.paused) this.renderPause();
+      else if (this.resultsRendered) this.renderResults();
+    }
+    if (this.paused) {
+      const snapshot = this.input.snapshot(this.game.rules.match.tick);
+      for (const player of this.activePlayers()) {
+        const held = !!snapshot.find(
+            (c) => c.player === player && c.action === "launch" && c.pressed,
+          ),
+          previous = this.pauseLaunchHeld.get(player) ?? false;
+        if (held && !previous && !this.launchNeedsRelease.has(player))
+          this.acknowledge(player);
+        this.pauseLaunchHeld.set(player, held);
+      }
+      this.updateAbandonAvailability(now);
+    }
+    if (this.resultsRendered && this.game.rules.match.phase === "results") {
+      const snapshot = this.input.snapshot(this.game.rules.match.tick);
+      for (const player of players) {
+        const held = !!snapshot.find(
+          (c) => c.player === player && c.action === "launch" && c.pressed,
+        );
+        if (
+          held &&
+          !this.resultsLaunchHeld.get(player) &&
+          !this.launchNeedsRelease.has(player)
+        )
+          this.readyRematch(player);
+        this.resultsLaunchHeld.set(player, held);
+      }
+    }
+    if (this.resultsRecovery) {
+      this.animation = requestAnimationFrame(this.draw);
+      return;
+    }
+    if (this.countdownMode) {
+      if (this.countdownStart === null) this.countdownStart = now;
+      const seconds = Math.ceil(3 - (now - this.countdownStart) / 1000);
+      this.overlay.textContent = seconds > 0 ? String(seconds) : "";
+      if (seconds <= 0) {
+        if (this.countdownMode === "start") {
+          if (this.recording) this.recording.start();
+          else this.game.start();
+        } else {
+          if (this.recording) this.recording.resume();
+          else this.game.resume();
+        }
+        this.countdownMode = null;
+        this.countdownStart = null;
+        if (this.game.rules.match.phase === "paused") {
+          this.paused = true;
+          this.pauseReady.clear();
+          this.renderPause();
+        }
+        this.input.discardPending();
+        this.restoreInput = this.input.snapshot(this.game.rules.match.tick);
+        this.scheduler.reset();
+      }
+    } else if (this.game.rules.match.phase === "running") {
+      const simulationStart = import.meta.env.DEV ? performance.now() : 0;
+      const result = this.scheduler.frame(now, () => {
+        const commands = this.input.consume(
+          this.game.rules.match.tick,
+          this.restoreInput ?? [],
+        );
+        this.restoreInput = null;
+        if (import.meta.env.DEV) {
+          this.fixtureCommands.push(...commands);
+          if (this.fixtureCommands.length > 256)
+            this.fixtureCommands.splice(0, this.fixtureCommands.length - 256);
+        }
+        this.previous = this.current;
+        const advanced = this.stepGame(commands);
+        this.current = this.capture();
+        if (!advanced) return "incomplete";
+        if (this.game.rules.match.phase !== "running") return "stop";
+      });
+      if (import.meta.env.DEV) {
+        simulationMs = performance.now() - simulationStart;
+        ticks = result.ticks;
+        performancePause = result.performancePause;
+      }
+      this.alpha =
+        this.selection.mode === "competitive" &&
+        this.game.rules.match.tick >= MATCH_TICKS
+          ? 1
+          : result.alpha;
+      if (result.performancePause || this.game.faultMessage)
+        this.pause(
+          result.performancePause
+            ? "The game paused because it could not keep up. Ready each seat to resume."
+            : null,
+        );
+    }
+    this.sync();
+    this.showRecordingError();
+    const cues = this.game.takeCues();
+    this.tryAudio(() => {
+      if (
+        !this.paused &&
+        !this.countdownMode &&
+        this.game.rules.match.phase === "running" &&
+        this.audio.needsRollingTelemetry
+      )
+        this.audio.updateRolling(this.game.surfaceMotion(), now);
+      else this.audio.stopRolling();
+      if (!this.paused) this.audio.play(cues);
+    });
+    if (!this.paused && this.preferences.vibration)
+      for (const cue of cues) {
+        if (cue.kind !== "flipper" || !cue.player) continue;
+        const device = this.selection.devices[cue.player - 1];
+        if (device?.kind !== "gamepad") continue;
+        try {
+          const actuator =
+            navigator.getGamepads?.()[device.index]?.vibrationActuator;
+          if (actuator) {
+            void actuator
+              .playEffect("dual-rumble", {
+                duration: 35,
+                weakMagnitude: 0.25,
+                strongMagnitude: 0.1,
+              })
+              .catch(() => {});
+          }
+        } catch {
+          // Unsupported haptics must not interrupt a match.
+        }
+      }
+    const renderStart = import.meta.env.DEV ? performance.now() : 0;
+    this.renderer.render(this.scene, this.camera);
+    if (import.meta.env.DEV) {
+      const end = performance.now();
+      this.fixtureFrames.push({
+        now,
+        frameMs: end - frameStart,
+        simulationMs,
+        renderMs: end - renderStart,
+        ticks,
+        performancePause,
+      });
+      if (this.fixtureFrames.length > 300) this.fixtureFrames.shift();
+    }
+    this.animation = requestAnimationFrame(this.draw);
+  };
+  private capture(): Snapshot {
+    const pose = (
+      body: {
+        translation(): { x: number; y: number; z: number };
+        rotation(): { x: number; y: number; z: number; w: number };
+      },
+      controller: PlayerId | null,
+    ): Pose => {
+      const p = body.translation(),
+        q = body.rotation();
+      return {
+        body,
+        position: new THREE.Vector3(p.x, p.y, p.z),
+        rotation: new THREE.Quaternion(q.x, q.y, q.z, q.w),
+        controller,
+      };
+    };
+    return {
+      flippers: this.game.flippers.map((f) => pose(f.physics.body, null)),
+      targets: this.game.banks.flatMap((bank) =>
+        bank.targets.map((target) => pose(target.body, null)),
+      ),
+      spinners: this.game.spinners.map((spinner) => pose(spinner.body, null)),
+      balls: new Map(
+        this.game
+          .getBallBodies()
+          .map((b) => [b.id, pose(b.body, b.controller)]),
+      ),
+    };
+  }
+  private stepGame(commands: readonly InputCommand[] = []): boolean {
+    if (this.recording) return this.recording.advance(commands);
+    for (const command of commands)
+      this.game.setAction(command.player, command.action, command.pressed);
+    return this.game.step();
+  }
+  private showRecordingError(): void {
+    const error = this.recording?.error;
+    if (!error || this.recordingErrorShown) return;
+    this.recordingErrorShown = true;
+    const note = this.root.querySelector<HTMLElement>(".game-note");
+    if (note) note.textContent = `Replay recording stopped: ${error}`;
+  }
+  private publishReplay(): ReplayV2 | null {
+    if (this.publishedReplay) return this.publishedReplay;
+    const replay = this.recording?.replay ?? null;
+    if (replay && !this.replayPublished) {
+      this.replayPublished = true;
+      this.publishedReplay = replay;
+      this.onReplay(replay, null);
+    } else if (this.recording?.error && !this.replayPublished) {
+      this.replayPublished = true;
+      this.onReplay(null, this.recording.error);
+    }
+    return replay;
+  }
+  private applyPose(
+    mesh: THREE.Object3D,
+    current: Pose,
+    previous: Pose | undefined,
+  ): void {
+    if (previous && previous.body === current.body) {
+      mesh.position.copy(previous.position).lerp(current.position, this.alpha);
+      mesh.quaternion
+        .copy(previous.rotation)
+        .slerp(current.rotation, this.alpha);
+    } else {
+      mesh.position.copy(current.position);
+      mesh.quaternion.copy(current.rotation);
+    }
+  }
+  private feedColliders() {
+    return [
+      ...this.game.feeds.flatMap((feed) => [
+        feed.gate.collider,
+        feed.pusher.collider,
+      ]),
+      ...this.game.serviceTrays.flatMap((tray) => [
+        tray.gate.collider,
+        tray.entryGate.collider,
+        tray.stop.collider,
+        tray.pusher.collider,
+      ]),
+      ...this.game.serviceOverflows.flatMap((pocket, index) => [
+        pocket.gate.collider,
+        pocket.pusher.collider,
+        this.game.serviceChutes[index].outerWall.collider,
+        ...this.game.serviceChutes[index].sideWalls.map(
+          (wall) => wall.collider,
+        ),
+      ]),
+    ];
+  }
+  private sync(): void {
+    const search = this.game.feederSearchSeats;
+    const searchStatus = this.root.querySelector<HTMLElement>(
+      "[data-search-status]",
+    )!;
+    const searchText = search.length
+      ? `Searching shooter ${search.join(", ")}.`
+      : "";
+    if (searchStatus.textContent !== searchText)
+      searchStatus.textContent = searchText;
+    searchStatus.hidden = !search.length;
+    this.feedColliders().forEach((collider, index) => {
+      const p = collider.translation(),
+        q = collider.rotation();
+      this.feedParts[index].position.set(p.x, p.y, p.z);
+      this.feedParts[index].quaternion.set(q.x, q.y, q.z, q.w);
+    });
+    this.game.lanes.forEach((lane, index) => {
+      const p = lane.plunger.body.translation(),
+        q = lane.plunger.body.rotation();
+      this.plungers[index].position.set(p.x, p.y, p.z);
+      this.plungers[index].quaternion.set(q.x, q.y, q.z, q.w);
+      const fp = lane.flap.body.translation(),
+        fq = lane.flap.body.rotation();
+      this.shooterFlaps[index].position.set(fp.x, fp.y, fp.z);
+      this.shooterFlaps[index].quaternion.set(fq.x, fq.y, fq.z, fq.w);
+    });
+    this.current.flippers.forEach((pose, i) =>
+      this.applyPose(this.flippers[i], pose, this.previous.flippers[i]),
+    );
+    this.current.targets.forEach((pose, i) =>
+      this.applyPose(this.targets[i], pose, this.previous.targets[i]),
+    );
+    this.current.spinners.forEach((pose, i) =>
+      this.applyPose(this.spinnerMeshes[i], pose, this.previous.spinners[i]),
+    );
+    for (const mesh of this.balls.values()) mesh.visible = false;
+    for (const shadow of this.ballShadows.values()) shadow.visible = false;
+    for (const marker of this.markers.values()) marker.hidden = true;
+    for (const [id, pose] of this.current.balls) {
+      let mesh = this.balls.get(id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(this.ballGeometry, this.ballMaterial);
+        this.scene.add(mesh);
+        this.balls.set(id, mesh);
+      }
+      this.applyPose(mesh, pose, this.previous.balls.get(id));
+      const p = mesh.position;
+      if (this.shadowTexture) {
+        let shadow = this.ballShadows.get(id);
+        if (!shadow) {
+          const material = new THREE.SpriteMaterial({
+            map: this.shadowTexture,
+            transparent: true,
+            depthWrite: false,
+            opacity: 0.45,
+          });
+          this.materials.push(material);
+          shadow = new THREE.Sprite(material);
+          this.scene.add(shadow);
+          this.ballShadows.set(id, shadow);
+        }
+        const ground = collaredHeight(p.x, p.z),
+          elevation = p.y - ground;
+        shadow.visible = elevation >= 0.012 && elevation < 0.22;
+        shadow.position.set(p.x, ground + 0.002, p.z);
+        const size = 0.04 + Math.max(0, elevation - 0.014) * 0.1;
+        shadow.scale.set(size, size, 1);
+        (shadow.material as THREE.SpriteMaterial).opacity =
+          0.45 * Math.max(0, 1 - Math.max(0, elevation - 0.014) / 0.21);
+      }
+      // Let the playfield's depth buffer hide a ball only when geometry
+      // actually covers it; it can remain visible through the drain opening.
+      mesh.visible = true;
+      let marker = this.markers.get(id);
+      if (!marker) {
+        marker = document.createElement("span");
+        marker.className = "ball-marker";
+        marker.setAttribute("aria-hidden", "true");
+        this.frame.append(marker);
+        this.markers.set(id, marker);
+        this.markerIds.set(marker, id);
+        if (!this.markerObserver && typeof ResizeObserver !== "undefined") {
+          this.markerObserver = new ResizeObserver((entries) => {
+            if (this.disposed) return;
+            for (const entry of entries) {
+              if (entry.target === this.frame) {
+                this.guardedResize();
+                continue;
+              }
+              const ballId = this.markerIds.get(entry.target);
+              if (ballId) this.markerSizes.delete(ballId);
+            }
+          });
+          this.markerObserver.observe(this.frame);
+        }
+        this.markerObserver?.observe(marker, { box: "border-box" });
+      }
+      marker.hidden =
+        this.game.isBallFeeding(id) ||
+        hiddenBelowPlayfield({ translation: () => p });
+      const label = pose.controller === null ? "–" : String(pose.controller);
+      if (marker.textContent !== label) {
+        marker.textContent = label;
+        this.markerSizes.delete(id);
+      }
+      const x = p.x / (2 * VIEW_HALF_WIDTH) + 0.5;
+      const y = p.z / (2 * VIEW_HALF_DEPTH) + 0.5;
+      marker.style.left = `${x * 100}%`;
+      marker.style.top = `${y * 100}%`;
+      if (!marker.hidden) {
+        let size = this.markerSizes.get(id);
+        if (!size) {
+          const rect = marker.getBoundingClientRect();
+          size = { width: rect.width, height: rect.height };
+          this.markerSizes.set(id, size);
+        }
+        const anchorX = x * this.frameWidth,
+          anchorY = y * this.frameHeight;
+        const preferredX =
+          anchorX + 9 + size.width > this.frameWidth ? -9 - size.width : 9;
+        const preferredY = anchorY - 18 < 0 ? 9 : -18;
+        const clampOffset = (
+          value: number,
+          anchor: number,
+          extent: number,
+          size: number,
+        ) => Math.max(-anchor, Math.min(value, extent - anchor - size));
+        marker.style.setProperty(
+          "--marker-x",
+          `${clampOffset(preferredX, anchorX, this.frameWidth, size.width)}px`,
+        );
+        marker.style.setProperty(
+          "--marker-y",
+          `${clampOffset(preferredY, anchorY, this.frameHeight, size.height)}px`,
+        );
+      }
+    }
+    const tick = this.game.rules.match.tick;
+    const time =
+      this.selection.mode === "practice"
+        ? Math.floor(tick / TICKS_PER_SECOND)
+        : Math.max(0, Math.ceil((MATCH_TICKS - tick) / TICKS_PER_SECOND));
+    const hud = `${players.map((p) => this.game.rules.ledger.score(p)).join(":")}:${time}`;
+    if (hud !== this.lastHud) {
+      const score = (player: PlayerId) => this.game.rules.ledger.score(player);
+      this.hud.innerHTML = `<span>▲ Player 1: ${score(1)}</span><span>${time}s</span><span>■ Player 2: ${score(2)}</span>`;
+      this.hudBottom.innerHTML = `<span>● Player 4: ${score(4)}</span><span></span><span>◆ Player 3: ${score(3)}</span>`;
+      this.lastHud = hud;
+    }
+    if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
+      this.publishReplay();
+      this.resultsRendered = true;
+      const snapshot = this.input.snapshot(this.game.rules.match.tick);
+      for (const player of players)
+        this.resultsLaunchHeld.set(
+          player,
+          !!snapshot.find(
+            (c) => c.player === player && c.action === "launch" && c.pressed,
+          ),
+        );
+      this.renderResults();
+    }
+  }
+  private readyRematch(player: PlayerId): void {
+    if (!this.selection.devices[player - 1] || this.rematchReady.has(player))
+      return;
+    this.rematchReady.add(player);
+    this.renderResults();
+  }
+  private renderResults(): void {
+    const focus = focusedKey(this.overlay);
+    this.root.querySelector<HTMLButtonElement>("[data-exit]")!.hidden = true;
+    const history = this.game.rules.ledger.history();
+    const scores = players
+      .map((player) => ({
+        player,
+        score: this.game.rules.ledger.score(player),
+      }))
+      .sort((a, b) => b.score - a.score || a.player - b.player);
+    const winners = scores
+      .filter((entry) => entry.score === scores[0].score)
+      .map((entry) => `Player ${entry.player}`)
+      .join(" and ");
+    const stats = (player: PlayerId, reason: string) =>
+      history.filter(
+        (entry) => entry.player === player && entry.reason === reason,
+      ).length;
+    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li>Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")} · ramps ${stats(player, "ramp")} · multiballs ${stats(player, "multiball")}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-rematch data-focus-key="rematch" ${this.rematchReady.size === 4 ? "" : "disabled"}>Rematch</button><button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
+    this.overlay
+      .querySelector<HTMLButtonElement>("[data-save-replay]")
+      ?.addEventListener("click", () => {
+        if (this.publishedReplay) downloadReplay(this.publishedReplay);
+      });
+    const seats = this.overlay.querySelector<HTMLElement>(
+      "[data-rematch-seats]",
+    )!;
+    for (const player of players) {
+      const row = document.createElement("div");
+      row.dataset.resultPlayer = String(player);
+      const label = document.createElement("label");
+      label.textContent = `Player ${player} device `;
+      const select = document.createElement("select");
+      select.dataset.focusKey = `result-device-${player}`;
+      select.add(new Option("Choose device", ""));
+      for (const p of players)
+        select.add(new Option(`Keyboard ${p}`, `keyboard:${p}`));
+      for (const index of this.padIndices)
+        select.add(new Option(`Gamepad ${index + 1}`, `gamepad:${index}`));
+      const current = this.selection.devices[player - 1];
+      select.value = current
+        ? `${current.kind}:${current.kind === "keyboard" ? current.layout : current.index}`
+        : "";
+      select.addEventListener("change", () =>
+        this.guardAction(() => {
+          const [kind, raw] = select.value.split(":"),
+            number = Number(raw);
+          const device: Device | null = !kind
+            ? null
+            : kind === "keyboard"
+              ? { kind: "keyboard", layout: number as PlayerId }
+              : { kind: "gamepad", index: number };
+          const key = (d: Device) =>
+            d.kind === "keyboard"
+              ? `keyboard:${d.layout}`
+              : `gamepad:${d.index}`;
+          if (
+            device &&
+            players.some(
+              (p) =>
+                p !== player &&
+                this.selection.devices[p - 1] &&
+                key(this.selection.devices[p - 1]!) === key(device),
+            )
+          ) {
+            select.value = current ? key(current) : "";
+            this.overlay.querySelector<HTMLElement>(
+              "[data-result-reason]",
+            )!.textContent = "That device is already assigned.";
+            return;
+          }
+          this.selection.devices[player - 1] = device;
+          this.rematchReady.clear();
+          this.resetInputForReassignment([player]);
+          this.renderResults();
+          this.overlay
+            .querySelector<HTMLSelectElement>(
+              `[data-result-player="${player}"] select`,
+            )
+            ?.focus();
+        }),
+      );
+      label.append(select);
+      row.append(label);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.focusKey = `result-ready-${player}`;
+      button.dataset.readyControl = "";
+      button.textContent = this.rematchReady.has(player)
+        ? `Player ${player} ready ✓`
+        : `Ready player ${player}`;
+      button.disabled =
+        this.rematchReady.has(player) || !this.selection.devices[player - 1];
+      button.addEventListener("click", () =>
+        this.guardAction(() => this.readyRematch(player)),
+      );
+      row.append(button);
+      seats.append(row);
+    }
+    this.overlay
+      .querySelector<HTMLButtonElement>("[data-result-lobby]")!
+      .addEventListener("click", () => this.guardAction(() => this.exit()));
+    this.overlay
+      .querySelector<HTMLButtonElement>("[data-rematch]")!
+      .addEventListener("click", () =>
+        this.guardAction(() => {
+          this.replaceView((this.rotation + 1) % 4);
+        }),
+      );
+    restoreFocus(
+      this.overlay,
+      focus,
+      "[data-ready-control]:not(:disabled), [data-rematch]:not(:disabled), [data-result-lobby]",
+    );
+  }
+  private activePlayers(): PlayerId[] {
+    return this.selection.mode === "practice" ? [this.selection.seat] : players;
+  }
+  private makeInput(): InputObserver {
+    return new InputObserver(
+      this.selection.mode === "practice"
+        ? this.selection.devices.map((device, index) =>
+            index === this.selection.seat - 1 ? device : null,
+          )
+        : this.selection.devices,
+      this.preferences.keys,
+      this.preferences.gamepads,
+      this.commandQueue,
+    );
+  }
+  private resetInputForReassignment(changed: readonly PlayerId[]): void {
+    this.input.discardPending();
+    const retained = this.activePlayers().flatMap((player) => {
+      const device = this.selection.devices[player - 1];
+      return device?.kind === "gamepad" && !changed.includes(player)
+        ? [[player, this.input.padHistory(player)] as const]
+        : [];
+    });
+    this.input = this.makeInput();
+    for (const [player, history] of retained)
+      this.input.seedPadHistory(player, history);
+    const now = performance.now();
+    for (const code of this.physicalKeys) this.input.key(code, true, now);
+    this.input.discardPending();
+    for (const player of this.activePlayers()) {
+      const device = this.selection.devices[player - 1];
+      if (
+        device?.kind === "gamepad" ||
+        (device?.kind === "keyboard" &&
+          this.physicalKeys.has(this.preferences.keys[device.layout].launch))
+      )
+        this.launchNeedsRelease.add(player);
+      else this.launchNeedsRelease.delete(player);
+    }
+  }
+  private handleMissing(missing: readonly PlayerId[]): void {
+    if (!missing.length) return;
+    for (const player of missing) this.selection.devices[player - 1] = null;
+    this.resetInputForReassignment(missing);
+    this.pauseReady.clear();
+    if (this.resultsRendered) {
+      this.rematchReady.clear();
+      this.renderResults();
+    } else if (!this.paused) this.pause();
+    else this.renderPause();
+    if (this.paused) this.updateAbandonAvailability(performance.now());
+  }
+  private updateAbandonAvailability(now: number): void {
+    const missing = this.hasMissingDevice();
+    if (missing) this.missingSince ??= now;
+    else this.missingSince = null;
+    if (
+      missing &&
+      this.missingSince !== null &&
+      now - this.missingSince >= 30000
+    )
+      this.abandonUnlocked = true;
+    const exit = this.root.querySelector<HTMLButtonElement>("[data-exit]");
+    if (exit)
+      exit.disabled =
+        this.selection.mode === "competitive" &&
+        missing &&
+        this.missingSince !== null &&
+        !this.abandonUnlocked;
+  }
+  private hasMissingDevice(): boolean {
+    return this.activePlayers().some(
+      (player) => !this.selection.devices[player - 1],
+    );
+  }
+  private stopVibration(): void {
+    for (const player of this.activePlayers()) {
+      const device = this.selection.devices[player - 1];
+      if (device?.kind !== "gamepad") continue;
+      try {
+        const actuator =
+          navigator.getGamepads?.()[device.index]?.vibrationActuator;
+        if (!actuator) continue;
+        void actuator.reset().catch(() => {});
+      } catch {
+        /* Unsupported haptics are optional. */
+      }
+    }
+  }
+  private acknowledge(player: PlayerId): void {
+    if (
+      !this.paused ||
+      !this.selection.devices[player - 1] ||
+      this.pauseReady.has(player)
+    )
+      return;
+    this.pauseReady.add(player);
+    this.renderPause();
+  }
+  private pause(reason: string | null = null): void {
+    if (
+      this.disposed ||
+      this.game.rules.match.phase === "results" ||
+      this.paused
+    )
+      return;
+    if (this.recording) this.recording.pause();
+    else this.game.pause();
+    this.tryAudio(() => this.audio.stop());
+    this.stopVibration();
+    this.paused = true;
+    this.pauseReason = reason;
+    this.input.discardPending();
+    this.scheduler.reset();
+    this.countdownMode = null;
+    this.countdownStart = null;
+    this.pauseReady.clear();
+    this.missingSince = null;
+    this.updateAbandonAvailability(performance.now());
+    for (const player of this.activePlayers())
+      this.pauseLaunchHeld.set(
+        player,
+        !!this.input
+          .snapshot(this.game.rules.match.tick)
+          .find(
+            (c) => c.player === player && c.action === "launch" && c.pressed,
+          ),
+      );
+    this.renderPause();
+  }
+  private renderPause(): void {
+    const focus = focusedKey(this.overlay);
+    const reason =
+      this.game.faultMessage ??
+      (this.hasMissingDevice()
+        ? "A controller disconnected. Reassign it and ready each seat."
+        : (this.pauseReason ?? "Each player: press launch or select Ready."));
+    this.overlay.innerHTML = `<div class="pause-panel"><strong>Paused</strong><p data-pause-reason></p><div data-pause-seats></div><button type="button" data-resume data-focus-key="resume" disabled>Resume countdown</button></div>`;
+    this.overlay.querySelector<HTMLElement>(
+      "[data-pause-reason]",
+    )!.textContent = reason;
+    const container =
+      this.overlay.querySelector<HTMLElement>("[data-pause-seats]")!;
+    for (const player of this.activePlayers()) {
+      const row = document.createElement("div");
+      const label = document.createElement("label");
+      label.textContent = `Player ${player} device `;
+      const select = document.createElement("select");
+      select.dataset.focusKey = `pause-device-${player}`;
+      const choices: { value: string; label: string }[] = [
+        { value: "", label: "Choose device" },
+        ...players.map((p) => ({
+          value: `keyboard:${p}`,
+          label: `Keyboard ${p}`,
+        })),
+        ...this.padIndices.map((i) => ({
+          value: `gamepad:${i}`,
+          label: `Gamepad ${i + 1}`,
+        })),
+      ];
+      for (const choice of choices) {
+        const option = document.createElement("option");
+        option.value = choice.value;
+        option.textContent = choice.label;
+        select.append(option);
+      }
+      const current = this.selection.devices[player - 1];
+      select.value = current
+        ? `${current.kind}:${current.kind === "keyboard" ? current.layout : current.index}`
+        : "";
+      select.addEventListener("change", () =>
+        this.guardAction(() => {
+          const [kind, raw] = select.value.split(":"),
+            number = Number(raw);
+          const device: Device | null = !kind
+            ? null
+            : kind === "keyboard"
+              ? { kind: "keyboard", layout: number as PlayerId }
+              : { kind: "gamepad", index: number };
+          const key = (d: Device) =>
+            d.kind === "keyboard"
+              ? `keyboard:${d.layout}`
+              : `gamepad:${d.index}`;
+          if (
+            device &&
+            this.activePlayers().some(
+              (p) =>
+                p !== player &&
+                this.selection.devices[p - 1] &&
+                key(this.selection.devices[p - 1]!) === key(device),
+            )
+          ) {
+            select.value = current ? key(current) : "";
+            this.overlay.querySelector<HTMLElement>(
+              "[data-pause-reason]",
+            )!.textContent = "That device is already assigned.";
+            return;
+          }
+          this.selection.devices[player - 1] = device;
+          if (
+            this.game.rules.match.phase === "ready" &&
+            device?.kind === "gamepad"
+          ) {
+            this.freshPadLaunchHolds.delete(player);
+            this.freshPadLaunchUnknown.set(player, device.index);
+          }
+          this.updateAbandonAvailability(performance.now());
+          if (device) this.recording?.reconnect();
+          this.pauseReady.clear();
+          this.resetInputForReassignment([player]);
+          this.renderPause();
+          this.overlay
+            .querySelector<HTMLSelectElement>(
+              `[data-pause-player="${player}"] select`,
+            )
+            ?.focus();
+        }),
+      );
+      label.append(select);
+      row.dataset.pausePlayer = String(player);
+      row.append(label);
+      const ready = document.createElement("button");
+      ready.type = "button";
+      ready.dataset.focusKey = `pause-ready-${player}`;
+      ready.dataset.readyControl = "";
+      ready.textContent = this.pauseReady.has(player)
+        ? "Ready ✓"
+        : `Ready player ${player}`;
+      ready.disabled = !current || this.pauseReady.has(player);
+      ready.addEventListener("click", () =>
+        this.guardAction(() => this.acknowledge(player)),
+      );
+      row.append(ready);
+      container.append(row);
+    }
+    const resume =
+      this.overlay.querySelector<HTMLButtonElement>("[data-resume]")!;
+    resume.disabled = this.activePlayers().some(
+      (player) => !this.pauseReady.has(player),
+    );
+    resume.addEventListener("click", () =>
+      this.guardAction(() => {
+        this.countdownMode =
+          this.game.rules.match.phase === "ready" ? "start" : "resume";
+        this.paused = false;
+        this.countdownStart = null;
+        this.overlay.textContent = "";
+        const exit = this.root.querySelector<HTMLButtonElement>("[data-exit]");
+        if (exit) exit.disabled = false;
+      }),
+    );
+    restoreFocus(
+      this.overlay,
+      focus,
+      "[data-ready-control]:not(:disabled), [data-resume]:not(:disabled), select",
+    );
+  }
+  private restart(): void {
+    this.replaceView(this.rotation);
+  }
+  private replaceView(rotation: number): void {
+    const selection = this.selection,
+      root = this.root,
+      onLobby = this.onLobby,
+      heldKeys = [...this.physicalKeys],
+      snapshot = this.input.snapshot(this.game.rules.match.tick),
+      padHistories = new Map(
+        this.activePlayers().flatMap((player) => {
+          const device = selection.devices[player - 1];
+          return device?.kind === "gamepad"
+            ? [[device.index, this.input.padHistory(player)] as const]
+            : [];
+        }),
+      ),
+      heldPadLaunches = this.activePlayers().flatMap((player) => {
+        const device = selection.devices[player - 1];
+        if (device?.kind !== "gamepad") return [];
+        const held =
+          this.freshPadLaunchHolds.has(player) ||
+          snapshot.some(
+            (command) =>
+              command.player === player &&
+              command.action === "launch" &&
+              command.pressed,
+          );
+        return held ? [device.index] : [];
+      });
+    if (this.selection.mode === "practice") this.recording?.end();
+    this.publishReplay();
+    this.dispose();
+    try {
+      new GameView(
+        root,
+        selection,
+        onLobby,
+        rotation,
+        this.preferences,
+        this.onReplay,
+        this.experimentalOverflow,
+        heldKeys,
+        heldPadLaunches,
+        padHistories,
+      );
+    } catch (error) {
+      const message = document.createElement("p");
+      message.textContent = `Unable to start Quadricochet: ${error instanceof Error ? error.message : String(error)}`;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Return to lobby";
+      button.addEventListener("click", () => onLobby());
+      root.replaceChildren(message, button);
+      button.focus();
+    }
+  }
+  private exit(): void {
+    const abandoned = this.recording
+      ? this.recording.end()
+      : this.game.abandon();
+    if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
+      this.paused = false;
+      this.countdownMode = null;
+      this.sync();
+      return;
+    }
+    this.publishReplay();
+    this.showRecordingError();
+    this.dispose();
+    this.onLobby(abandoned ?? undefined);
+  }
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.stopVibration();
+    if (
+      import.meta.env.DEV &&
+      this.fixture &&
+      window.__quadricochetFixture === this.fixture
+    )
+      delete window.__quadricochetFixture;
+    cancelAnimationFrame(this.animation);
+    window.removeEventListener("keydown", this.guardedKeyDown);
+    window.removeEventListener("keyup", this.guardedKeyUp);
+    this.root.removeEventListener("pointerdown", this.guardedPointerDown);
+    window.removeEventListener("blur", this.guardedBlur);
+    window.removeEventListener(
+      "gamepaddisconnected",
+      this.guardedPadDisconnect,
+    );
+    window.removeEventListener("resize", this.guardedResize);
+    document.removeEventListener("visibilitychange", this.guardedVisibility);
+    document.removeEventListener("fullscreenchange", this.onFullscreenChange);
+    const cleanup = [
+      () => this.markerObserver?.disconnect(),
+      () => this.game.dispose(),
+      () => this.audio.dispose(),
+      ...this.instances.map((instance) => () => instance.dispose()),
+      ...this.geometries.map((geometry) => () => geometry.dispose()),
+      ...this.materials.map((material) => () => material.dispose()),
+      ...this.textures.map((texture) => () => texture.dispose()),
+      () => this.environmentTarget?.dispose(),
+      () => this.renderer.dispose(),
+    ];
+    for (const release of cleanup) {
+      try {
+        release();
+      } catch (error) {
+        console.error("Game cleanup failed", error);
+      }
+    }
+    this.root.replaceChildren();
+  }
+}

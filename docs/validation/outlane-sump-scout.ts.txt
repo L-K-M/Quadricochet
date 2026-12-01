@@ -1,0 +1,165 @@
+/** Probe a lowered shared sump; the candidate is not installed in gameplay. */
+import RAPIER from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import { GameSimulation } from "../src/simulation/game";
+import { cornerFrame, cornerPoint } from "../src/table/corners";
+import { crownHeight } from "../src/table/crown";
+import { physicalOverlap } from "../tests/helpers/physical-overlap";
+await RAPIER.init();
+for (const microsteps of [2, 4])
+  for (const player of [1, 2, 3, 4] as const) {
+    const game = new GameSimulation(
+      player,
+      1,
+      144,
+      0,
+      microsteps,
+      process.env.OUTLANE_SERVICE === "1",
+      process.env.OUTLANE_SERVICE === "1",
+      false,
+      true,
+    );
+    try {
+      const newParts: RAPIER.Collider[] = [];
+      for (const seat of [1, 2, 3, 4] as const) {
+        const normal = new THREE.Vector3().copy(cornerFrame(seat).normal);
+        for (let index = 0; index < 6; index++) {
+          if (index === 4) continue;
+          const old = game.sumps[(seat - 1) * 6 + index],
+            half = old.halfExtents()!,
+            p = new THREE.Vector3().copy(old.translation()),
+            q = old.rotation();
+          let hy = half.y;
+          if (index === 0) p.y -= 0.08;
+          else if (index === 5) p.addScaledVector(normal, -0.08);
+          else {
+            hy += 0.04;
+            p.addScaledVector(normal, -0.04);
+          }
+          const desc = RAPIER.ColliderDesc.cuboid(half.x, hy, half.z)
+            .setTranslation(p.x, p.y, p.z)
+            .setRotation(q)
+            .setFriction(old.friction());
+          game.world.removeCollider(old, true);
+          game.sumps[(seat - 1) * 6 + index] = game.world.createCollider(desc);
+          newParts.push(game.sumps[(seat - 1) * 6 + index]);
+        }
+        const frame = cornerFrame(seat),
+          side = seat === 1 || seat === 3 ? 1 : -1;
+        for (const [u0, u1] of [
+          [-0.06, -0.025],
+          [0.146, 0.02],
+        ]) {
+          const a = new THREE.Vector3().copy(
+            cornerPoint(frame, u0, side * 0.25, -0.19),
+          );
+          const b = new THREE.Vector3().copy(
+            cornerPoint(frame, u1, side * 0.155, -0.19),
+          );
+          const axis = b.clone().sub(a),
+            length = axis.length();
+          axis.normalize();
+          const normal = new THREE.Vector3().copy(frame.normal);
+          const across = new THREE.Vector3()
+            .crossVectors(axis, normal)
+            .normalize();
+          const rotation = new THREE.Quaternion().setFromRotationMatrix(
+            new THREE.Matrix4().makeBasis(axis, normal, across),
+          );
+          const center = a.add(b).multiplyScalar(0.5);
+          newParts.push(
+            game.world.createCollider(
+              RAPIER.ColliderDesc.cuboid(length / 2, 0.065, 0.003)
+                .setTranslation(center.x, center.y, center.z)
+                .setRotation(rotation)
+                .setFriction(0.1),
+            ),
+          );
+        }
+      }
+      if (
+        process.env.OUTLANE_SUMP_PACKING &&
+        player === 1 &&
+        microsteps === 2
+      ) {
+        const hardware = [
+          ...game.barriers,
+          ...game.kickers.map((item) => item.collider),
+          ...game.lanes.flatMap((item) => item.colliders),
+          ...game.feeds.flatMap((item) => [
+            ...item.fixed,
+            item.gate.collider,
+            item.pusher.collider,
+          ]),
+          ...game.serviceTrays.flatMap((item) => [
+            ...item.fixed,
+            item.roof,
+            item.gate.collider,
+            item.entryGate.collider,
+            item.stop.collider,
+            item.pusher.collider,
+          ]),
+          ...game.serviceChutes.flatMap((item) => [...item.fixed, ...item.passage.tunnel]),
+          ...game.serviceEnclosures.flatMap((item) => item.colliders),
+          ...game.serviceOverflows.flatMap((item) => [...item.fixed, item.roof, item.gate.collider]),
+        ].filter((collider) => collider.isValid());
+        console.log(
+          JSON.stringify({
+            packing: newParts.flatMap((part, i) =>
+              hardware.flatMap((other, j) =>
+                physicalOverlap(part, other) ? [{ part: i, hardware: j }] : [],
+              ),
+            ),
+          }),
+        );
+      }
+      game.start();
+      for (
+        let i = 0;
+        i < 1200 &&
+        (game.rules.inventory.get("base-1").state !== "live" ||
+          game["balls"].get("base-1")!.lane !== null);
+        i++
+      )
+        game.step();
+      const body = game["balls"].get("base-1")!.physics.body,
+        feed = game.feeds[player - 1],
+        lease = {};
+      feed.claim(lease, "service");
+      const side = player === 1 || player === 3 ? 1 : -1,
+        frame = cornerFrame(player),
+        p = cornerPoint(frame, 0.12, side * 0.32);
+      p.y = crownHeight(p.x, p.z) + 0.014;
+      body.setTranslation(p, true);
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      for (let i = 0; i < 1800 && game.rules.match.phase === "running"; i++)
+        game.step();
+      const at = body.translation(),
+        d = {
+          x: at.x - frame.origin.x,
+          y: at.y - frame.origin.y,
+          z: at.z - frame.origin.z,
+        };
+      const s =
+          side *
+          (d.x * frame.right.x + d.y * frame.right.y + d.z * frame.right.z),
+        u = d.x * frame.inward.x + d.y * frame.inward.y + d.z * frame.inward.z,
+        h = d.x * frame.normal.x + d.y * frame.normal.y + d.z * frame.normal.z;
+      console.log(
+        JSON.stringify({
+          player,
+          microsteps,
+          state: game.rules.inventory.get("base-1").state,
+          u,
+          s,
+          h,
+          p: at,
+          hidden: game["returnHidden"](body),
+          fault: game.faultMessage,
+        }),
+      );
+    } finally {
+      game.dispose();
+    }
+  }

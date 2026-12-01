@@ -1,0 +1,10 @@
+Use case: product-mockup
+Asset type: material reference board for a premium electromechanical pinball machine; reference only, not loaded by the game.
+Primary request: a 16:9 board of six material swatches in a clean 3x2 grid: deep navy lacquer, brushed stainless steel, chromed steel, red rubber, cream phenolic plastic, antique brass. Each swatch is a flat evenly lit material sample with realistic texture and subtle age; no objects, no machine, no perspective.
+Lighting: neutral and even; no cast shadows or directional highlights.
+Constraints: no text, labels, logos or watermark.
+Composition: 16:9, swatches fill the frame edge to edge with thin dark gaps.
+
+Reference role: assets/source/concepts/concept-machine-v3.png — style-reference.
+Generator: Codex imagegen skill / built-in image-generation tool, 2026-11-29.
+Note: the generator returned 1672x941; the retained source is that native output.

@@ -1,0 +1,17 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import { GameSimulation } from "../src/simulation/game";
+(async () => {
+await RAPIER.init();
+const game = new GameSimulation(1, 4, 144);
+game.start();
+for (let tick = 0; tick < 43200; tick++) {
+  game.setAction(1, "left", tick % 211 < 31);
+  game.setAction(1, "right", (tick + 67) % 269 < 37);
+  if (!game.step()) { console.log("stop", tick, game.faultMessage); break; }
+  if (tick % 4320 === 0) {
+    const inv = game.rules.inventory.replayState().tokens;
+    console.log(tick, "tokens", inv.length, "live", inv.filter((t:any)=>t.state==="live").length, "locked", inv.filter((t:any)=>t.state==="locked").length, "capturing", inv.filter((t:any)=>t.state==="capturing").length);
+  }
+}
+game.dispose();
+})();
