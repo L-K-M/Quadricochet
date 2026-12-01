@@ -7,18 +7,19 @@ play, and a practice mode. This document consolidates the design reviews of
 remaining shovel-ready work. PLAN.md remains the specification. Line numbers
 refer to `main` at `bb7be50` unless noted and may drift.
 
-Status: the greybox is imported to `main`. Locally, typecheck,
-lint, format, unit, physics, browser (on a GPU), table validation and the
-baked drain check pass. **The table does not yet play as pinball:** every
-launched ball ends up trapped beside the shooter lanes and never reaches the
-flippers (§1). Ramps, the RETURN/CROSSFIRE diverter, the drop-bank lock,
-multiball and the eight-ball cap are not installed; production art and audio
-are still draft. CI on `main` is red (§1.3). A concurrent Codex pass opened
-UI, settings and frame-budget PRs (#20, #27, #31, #34); see "Open PRs from
-the Codex pass". A second Codex pass on the preserved baseline opened PRs #8,
-#12, #15, #24 and #36; see "Open PRs from the Codex greybox pass". A LongCat
-pass independently reproduced the §1 trap with its own 180 s trace and added
-six UI polish PRs; see "Open PRs from the LongCat pass".
+Status: the greybox is imported to `main` (`651a917`). The Codex pass adds the
+startup/render-contract fix, deterministic browser harnesses, third-party
+notices, an eight-ball pressure soak and the lobby/settings redesign (#3,
+#4, #7), plus the watchdog-test stabilization (#38). Typecheck, lint, format,
+unit, physics, development browser,
+production browser, table validation and the baked drain check pass.
+**The table does not yet play as pinball:** launched balls still collect
+beside the shooter lanes instead of reaching the flippers (§1). Ramps, the
+RETURN/CROSSFIRE diverter, the drop-bank lock, multiball and the eight-ball
+cap are not installed; production art and audio are still draft.
+Other concurrent Codex and LongCat PR sets remain documented below; their
+statuses are a snapshot from those passes and should be rechecked before
+merge.
 
 ## Read this first: the table does not play yet
 
@@ -28,9 +29,10 @@ pops. Opening launches knock down one of the launching player's own drop
 targets (+250, the only score anyone gets) and roll back into the pocket. A
 side kicker keeps re-kicking them, which also stops ball search from ever
 rescuing them. Section 1 has the measurements, the failed parameter fixes and
-a proposed redesign. Treat this as the highest priority: until it is fixed,
-the eight-ball soak cannot pass, ramps and multiball cannot be reached, and
-features such as attract mode would only show stuck balls.
+a proposed redesign. Treat this as the highest priority: the eight-ball soak
+can now exercise load, but it does not prove routing; ramps and multiball
+cannot be reached, and features such as attract mode would only show stuck
+balls.
 
 ## Completed and in-flight work
 
@@ -41,11 +43,35 @@ features such as attract mode would only show stuck balls.
   without importing the namespace, so `npm run typecheck` and `npm run build`
   failed; the baseline also carried temporary debug scripts and unformatted
   scaffolding. Main now contains the type fix and the formatting cleanup.
-  - Correction, verified at `1c839f9`: the manifest still records the old
-    digest for `src/ui/game-view.ts` (`ui.numbers`/`ui.arrows` sha256
-    `887d59e6…`, file `9d7f7d3e…`), so `npm run check` and CI fail in
-    `assets:validate`. `tmp-debug.mjs` and `tmp-shots.mjs` are still in the
-    repository root. #17 fixes the hashes.
+- Codex #3 fixes the normal game-start crash with a tested renderable-collider
+  contract, refreshes the stale code-built asset digests, emits
+  `dist/Third-Party-Notices.txt`, integrates the #4 eight-ball soak repair,
+  and makes development/production browser tests deterministic on software
+  WebGL while retaining a real-watchdog regression.
+- Codex #38 starts the real-watchdog test under the deterministic fixture,
+  waits for a live simulation, then switches to the real clock before the
+  deliberate stall. This removes SwiftShader startup compilation from the
+  assertion without weakening the production pause policy.
+- Codex #7 adds the lobby/settings visual system, quick practice, explicit
+  seat progress, compact settings tabs, a 720p no-scroll layout, favicon and
+  browser metadata. It is the main visual direction for those screens;
+  overlapping #14/#18 work should be reduced to distinct features.
+
+### Corrections to earlier notes
+
+- The normal startup crash was broader than the removed experimental overflow
+  roof: collider-free midpoint sensors and triangle-mesh shooter floors also
+  entered the cuboid-only rail/canopy path. #3 fixes the shared contract.
+- The old eight-ball soak failure was a harness limitation: one practice
+  shooter could not make eight extras live in 2,400 ticks. #4 uses all four
+  competitive shooters for short pressure samples. This does not disprove the
+  separate table-routing finding in §1.
+- The Linux browser failures were dominated by SwiftShader timing and test
+  races, not by a broken production watchdog. #3 makes the harness
+  deterministic and keeps a real-wall-clock watchdog test; #38 moves the
+  clock switch until after startup so that test is stable on slow runners.
+- The original 1280×720 lobby scroll is fixed by #7: the page height is 720 px
+  and both primary actions are fully in view.
 
 ### Open PRs from the Opus 5.5 pass (a stack; merge in order)
 
@@ -55,12 +81,15 @@ merging in order with branch deletion retargets the next PR automatically.
 1. **#17 Restore main's CI.** Refreshes the stale code-built asset hashes,
    adds `npm run assets:refresh-code`, and generates
    `dist/Third-Party-Notices.txt` (required by CI and the release workflow).
+   #3 already lands the hash refresh and notices; #17's refresh helper is the
+   remaining distinct piece.
 2. **#6 Fix the crash when a game starts.** `SideKicker.collider` was a
    type-cast `null` for collider-free kickers; the renderer dereferenced it
    and no game could start (32/43 browser tests failed on the imported
    snapshot). Replaces main's filter workaround: the field is honestly
    nullable, the rail list is a tested `staticRailColliders()`, and labs and
-   scouts that crashed the same way are fixed.
+   scouts that crashed the same way are fixed. #3 overlaps this fix; compare
+   the two contracts before merging additional lab/scout changes.
 3. **#9 Prewarm shaders before the start countdown.** PLAN §5.4: placeholder
    maps so late artwork never recompiles a shader, `compileAsync` before the
    countdown (3 s cap), split shared plain/instanced materials (−17%
@@ -109,11 +138,11 @@ Superseded: #5 (baseline import; `main` gained the implementation directly).
 - Cradle detection exists (`CradleWatch`) but is not surfaced. A held cradle is
   a legal strategy under PLAN §2.3 and deserves a small HUD indicator.
 
-**Overlap:** #18 and #26 restyle the same screens as #14 and #21
-(`src/ui/lobby.*`, `settings.ts`, `game.css`, `game-view.ts`). They will
-conflict textually; choose one visual direction per screen and port the other
-pass's distinct features. #26's points breakdown and legend, and #21's
-auto-resume and corner badges, are complementary.
+**Overlap:** #7 is now the main lobby/settings direction. #14 and #18 should
+be rebased and reduced to distinct features rather than replacing those
+screens. #26 and #21 still overlap `game.css`/`game-view.ts`; choose one
+direction per screen and port complementary features such as #26's points
+breakdown and legend or #21's auto-resume and corner badges.
 
 ### Open PRs from the Claude pass
 
@@ -304,29 +333,31 @@ gate; the human playtest. **Not working:** routing launched balls into play
 
 ## Measured baseline
 
-| Check                                               | Result                                                                                                                    |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `npm run typecheck`                                 | pass                                                                                                                      |
-| `npm run lint`                                      | pass                                                                                                                      |
-| `npm run format:check`                              | pass                                                                                                                      |
-| `npm run test:unit`                                 | 211 tests pass                                                                                                            |
-| `npm run test:physics`                              | 94 files, 1038 tests pass                                                                                                 |
-| `npm run test:browser`                              | 45 tests pass locally on a GPU (Metal) with the Codex greybox branches; 18 fail on the GPU-less CI runner (§1.3)          |
-| `npm run assets:validate`                           | fails on `main` (stale `game-view.ts` digest); passes with #17 and on the Codex greybox branches (#8, #12, #15, #24, #36) |
-| `npm run table:validate`                            | pass                                                                                                                      |
-| `npm run table:bake -- --check`                     | pass                                                                                                                      |
-| `npm run soak -- --seed 144 --ticks 2400 --balls 8` | fails: "Only 4 simultaneous live balls observed" (§1.1)                                                                   |
-| `npm run bench:physics -- --ticks 2400 --seed 144`  | 1828 ticks/s, p95 0.73 ms/tick, 4-tick group p95 2.85 ms, 4 balls                                                         |
-| Browser frame sample                                | frame 1.48 ms, simulation 0.95 ms, render 0.41 ms, 156 draw calls, 44.8k triangles, 78 geometries, 8 textures             |
+| Check                                               | Result                                                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`                                 | pass                                                                                                          |
+| `npm run lint`                                      | pass                                                                                                          |
+| `npm run format:check`                              | pass                                                                                                          |
+| `npm run test:unit`                                 | 216 tests pass                                                                                                |
+| `npm run test:physics`                              | 94 files, 1038 tests pass                                                                                     |
+| `npm run test:browser`                              | 44/44 development flows pass with software rendering; 47/47 after the UI branch                               |
+| `npm run test:production`                           | 11/11 production flows pass                                                                                   |
+| `npm run assets:validate`                           | pass after Codex #3 refreshed the code-built digests                                                          |
+| `npm run table:validate`                            | pass                                                                                                          |
+| `npm run table:bake -- --check`                     | pass                                                                                                          |
+| `npm run soak -- --seed 144 --ticks 2400 --balls 8` | pass: peakLive 8, zero recoveries; this is a load fixture, not routing proof (§1.1)                           |
+| `npm run bench:physics -- --ticks 2400 --seed 144`  | 1828 ticks/s, p95 0.73 ms/tick, 4-tick group p95 2.85 ms, 4 balls                                             |
+| Browser frame sample                                | frame 1.48 ms, simulation 0.95 ms, render 0.41 ms, 156 draw calls, 44.8k triangles, 78 geometries, 8 textures |
+| Production build                                    | 5.70 MB JS, 1.98 MB gzip; third-party notices emitted                                                         |
 
 Second sample under heavy concurrent load (several review agents on one host):
 756 ticks/s, p95 4.2 ms/tick, four-tick group p95 15.1 ms, 0 recoveries. Treat
 the table above as the clean-room number.
 
 The required eight-ball browser gate is not yet measured. CI runs an
-eight-ball soak; treat a red soak as a release blocker, not a CI nuisance. It
-currently fails because extra balls never go live (§1.1), not for performance
-reasons.
+eight-ball soak; treat a red soak as a release blocker, not a CI nuisance. The
+pressure soak is green, but real eight-ball browser performance and table
+routing remain open.
 
 ## 1. Make the table playable (highest priority)
 
@@ -397,20 +428,21 @@ reasons.
 - Done when: a fixture with balls loitering near the feed completes its serve
   or recovers without a session-ending fault.
 
-### 1.3 CI on `main` cannot go green yet
+### 1.3 CI on `main`
 
-- **Asset digests.** Fixed by #17 (see above).
-- **Browser flows on Linux.** With #17, `npm run check` passes on the GitHub
-  runner, but 18 of 43 browser flows fail there: "The game paused because it
-  could not keep up" and timing expectations that follow from it. The runner
-  has no GPU, so headless Chromium renders with SwiftShader, which cannot hold
-  the frame rate (Sol's `playwright.config.ts` already notes this for macOS),
-  and the game correctly takes its performance pause. The same suite passes
-  locally on Metal. Options: run browser flows on a GPU or macOS runner, run a
-  reduced smoke set on Linux at a small viewport and low quality, or make the
-  step non-blocking with a tracked issue.
-- **Eight-ball soak.** Fails until §1.1 is solved; consider marking it as an
-  expected failure with a linked issue rather than leaving CI red.
+Resolved by Codex #3/#4. The stale code-built asset digests are refreshed and
+the build emits `dist/Third-Party-Notices.txt`. Development browser tests use
+a fixed 60 Hz fixture clock, production smoke tests use a 50 ms rAF clock,
+and the budgets are 60 seconds for development and 120 seconds for production
+on software-rendered Linux runners. The real performance watchdog remains
+covered by a dedicated low-quality, small-viewport test that starts under
+the fixture clock and switches to real time only after the simulation is
+live. The eight-ball
+pressure smoke now reaches eight live balls across all four shooters.
+
+This makes CI deterministic; it does not establish real-time performance on
+a GPU-less runner or prove that balls route into play (§1.1). Keep a separate
+GPU/browser performance gate for release.
 
 ## 2. Rules and correctness
 
@@ -580,12 +612,11 @@ labels are consistent and browser tests pass.
 
 ### B11. Title screen and branding
 
-The lobby is the first screen; there is no wordmark treatment or start
-moment. Add a title panel using the retained wordmark direction (#14 adds an
-SVG app mark), with a clear start affordance. Risk: low to medium.
-Acceptance: the title screen renders, is keyboard-accessible and leads into
-the lobby. An attract mode (a muted unattended simulation behind it) is
-worthwhile only after §1.
+#7 adds the lobby wordmark, seat-color hierarchy, quick practice, favicon and
+a 720p fit with no scrolling. A separate title/start moment and an attract
+mode remain open. Risk: low to medium. Acceptance: the title screen renders,
+is keyboard-accessible and leads into the lobby. Attract mode is worthwhile
+only after §1.
 
 ### B12. Ready and join by pressing launch
 
@@ -633,6 +664,65 @@ let the HUD wrap on narrow screens, and reduce the reserve on short
 viewports. Risk: low. Acceptance: the shell fits the viewport at 390x844
 and 844x390 and the playfield is as large as the aspect ratio allows.
 
+### B17. Harden the render loop against out-of-envelope state
+
+`sync()` calls `collaredHeight()` for every visible ball shadow, but that
+helper throws outside the crown envelope. A future service route, escaped
+ball or geometry change can therefore turn a recoverable presentation state
+into a fatal frame error. `SpinnerRotor.sample()` also throws when one step
+would rotate through π or more. Clamp or skip shadow-height lookup outside
+the supported envelope, and make the spinner safety case explicit with a
+saturating fallback or a proven bound. Risk: low. Acceptance: fixtures with a
+ball outside the crown and an extreme spinner step render or recover without
+a fatal error, while normal alignment tests remain exact.
+
+### B18. Include the seat in drain event identity
+
+Drain event ids omit the seat. The reducer deduplicates by id, so a ball that
+crosses two corner drain planes in one microstep could lose the second
+event. Include the seat in the id and add a two-plane, one-microstep reducer
+fixture. Risk: low. Acceptance: both drain events are processed in stable
+order and replay hashes remain deterministic.
+
+### B19. Cancel every lobby polling loop
+
+`showLobby()` starts a `requestAnimationFrame` poll loop. Start and settings
+callbacks cancel it, but a second lobby shown from an error path can leave
+the previous loop polling a detached root. Tie the frame id to the lobby
+instance and cancel it in `dispose()`/every replacement path. Risk: low.
+Acceptance: repeated lobby-error-lobby cycles leave one active poll loop and
+do not retain detached roots.
+
+### B20. Remove production-facing placeholder copy and empty stats
+
+The game view always shows the development greybox disclaimer, the lobby
+hard-codes the missing-features note, and results print zero-value ramp and
+multiball counters for features that are not installed. Gate development copy
+on `import.meta.env.DEV`, describe current rules without promising future
+hardware, and omit stats for absent features. Risk: low. Acceptance:
+production DOM contains no greybox disclaimer or empty feature columns;
+development diagnostics remain available.
+
+### B21. Add canvas semantics and first-run control reminders
+
+The WebGL canvas has no accessible name or text alternative, and new players
+get no in-game reminder of their launch control after the lobby. Add a
+concise `aria-label`/offscreen summary for the shared table and a brief
+countdown hint per active seat, then fade it without blocking play. Risk:
+low. Acceptance: accessibility inspection names the canvas, the hint is
+keyboard/screen-reader safe, and it does not obscure the playfield.
+
+### B22. Split the startup bundle and prune unused runtime art
+
+The production build is a single 5.7 MB JavaScript chunk (about 2.0 MB
+gzipped), mostly Three.js and Rapier's inlined WASM. Seven shipped PNGs are
+never loaded. Move heavy renderer/physics imports behind a lazy game-start
+boundary where the static shell can paint first, and remove unused runtime
+textures only after updating the manifest. Risk: medium; replay identity and
+offline loading must remain intact. Acceptance: the initial JS payload drops
+measurably, the game starts without remote assets, `assets:validate` passes,
+and the production replay/browser suites stay green.
+
 ## Larger efforts
 
 - **L1. Ramps and the RETURN/CROSSFIRE diverter.** The laboratory route work
@@ -644,9 +734,9 @@ and 844x390 and the playfield is as large as the aspect ratio allows.
 - **L3. Production art and audio.** Replace draft textures and sounds,
   complete the asset manifest, and run the visual and listening review.
 - **L4. Eight-ball performance and soak.** Measure the browser at eight
-  balls, remove the per-microstep allocations (B1) and make the CI soak green.
-  The soak currently fails because extra balls never go live (§1.1), so §1
-  comes first.
+  balls and remove the per-microstep allocations (B1). The CI pressure soak
+  now reaches eight live balls, but it is a load fixture, not evidence that
+  the table routes balls correctly (§1.1).
 - **L5. Human playtest.** Use `docs/validation/control-sheet.md` and
   `docs/validation/human-playtest.md` with a release candidate.
 
@@ -668,13 +758,23 @@ and 844x390 and the playfield is as large as the aspect ratio allows.
 - Generative ambient music tied to match intensity, giving the music slider a
   purpose.
 - Screen shake on hard hits, gated by reduced effects.
+- A small RETURN/CROSSFIRE lamp above each spinner, wired to the real diverter
+  state, so the current route is legible before ramps arrive.
+- A brief center "GO" at match start and a soft winner-corner glow on results,
+  both suppressed by reduced effects.
+- An etched crown emblem at the playfield center that catches the light but
+  adds no collider or gameplay force.
+- Thin player-color rings around numbered ball markers, preserving the
+  number/shape ownership signal while improving scanability.
 
 ## Risks
 
 - The table does not route balls into play (§1); every gameplay feature
   downstream of the launch is untested in real play.
-- The eight-ball soak and browser performance gate are unverified; the current
-  frame budget is measured with four balls.
+- The eight-ball pressure harness now reaches eight live balls, but it does
+  not prove that balls route into play (§1); the eight-ball browser
+  performance gate is still unverified and the frame budget is measured with
+  four balls.
 - The experimental mechanism laboratories are large and mostly uninstalled. Do
   not let them drift into the shipped path without a route and defendability
   pass.
@@ -683,12 +783,12 @@ and 844x390 and the playfield is as large as the aspect ratio allows.
   `src/simulation/physics/crownWorld.ts`) by SHA-256 and byte budget. A source
   edit breaks `assets:validate` unless `npm run assets:refresh-code` (#17) is
   run. Longer term, prefer the build fingerprint for source identity.
-  Every UI PR that touches `game-view.ts` or `lobby.ts` must refresh those
-  entries; the Claude pass's seven PRs and the Codex pass's #20, #27 and #34
-  each carry the update, as do the Codex greybox pass's #8, #12, #15, #24 and
-  #36. #17 is the durable helper. PR #18 removes the
-  per-file pins for the two UI sources (`ui.wordmark`, `ui.numbers`,
-  `ui.arrows`); the physics pins remain.
+  run. Codex #3 refreshes the current entries directly; the #17 helper remains
+  useful. Longer term, prefer the build fingerprint for source identity.
+  Every UI PR that touches `game-view.ts` or `lobby.ts` must currently refresh
+  those entries. PR #18 proposes removing the per-file pins for the UI
+  sources (`ui.wordmark`, `ui.numbers`, `ui.arrows`) in favor of the build
+  fingerprint; the physics pins remain.
 - Determinism and replay identity are only as strong as the table, rules and
   asset fingerprints; keep them wired into the release build.
 
@@ -722,12 +822,19 @@ and 844x390 and the playfield is as large as the aspect ratio allows.
   - Run Playwright with a private copy of the config on a unique port when
     several checkouts run at once. Vite refuses a second dev server for the
     same directory unless started with `--bypass-lock`.
+  - The Codex browser harness opts development tests into a fixed 60 Hz
+    fixture clock through `localStorage["quadricochet:fixture"]`. The real
+    watchdog test uses low quality at a small viewport, then calls the
+    development-only `useRealClock()` fixture after startup.
+    Production smoke tests install a 50 ms rAF clock, exactly the simulator's
+    twelve-tick frame cap. These harnesses test behavior on software WebGL;
+    they do not weaken the production watchdog.
   - Headless screenshots at device scale factor 2 freeze
     `requestAnimationFrame` for 300–367 ms and trigger the intentional
     performance pause; take in-play screenshots at scale 1 or while paused.
-  - The dev fixture `advance(n)` must run in the same frame as the countdown
-    end (see `advanceFullMatch`/`advanceAfterCountdown` in the browser tests),
-    or the next frame sees a >250 ms gap and pauses.
+  - The dev fixture `state()` reads tick/phase without resetting the
+    accumulator. Use it for observations; `advance(0)` resets the scheduler
+    and is appropriate only when intentionally re-synchronizing the fixture.
 
 ## Appendix: review evidence
 
@@ -770,3 +877,8 @@ test:unit` 211, `npm run test:physics` 1038, `npm run bench:physics`
   ~1874 ticks/s, `npm run assets:validate` after refreshing the code-built
   entries, and a vision-model critique of the lobby, HUD, pause and results
   screens.
+- Codex pass: 44/44 development browser flows under software rendering and
+  47/47 after the UI branch,
+  11/11 production flows, 216 unit tests, 1,038 physics tests, the full
+  eight-ball pressure sample and exact match boundary, plus fresh 1280×720,
+  1440×1000 and 390×844 lobby measurements/screenshots.
