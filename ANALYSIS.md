@@ -16,7 +16,9 @@ multiball and the eight-ball cap are not installed; production art and audio
 are still draft. CI on `main` is red (§1.3). A concurrent Codex pass opened
 UI, settings and frame-budget PRs (#20, #27, #31, #34); see "Open PRs from
 the Codex pass". A second Codex pass on the preserved baseline opened PRs #8,
-#12, #15, #24 and #36; see "Open PRs from the Codex greybox pass".
+#12, #15, #24 and #36; see "Open PRs from the Codex greybox pass". A LongCat
+pass independently reproduced the §1 trap with its own 180 s trace and added
+six UI polish PRs; see "Open PRs from the LongCat pass".
 
 ## Read this first: the table does not play yet
 
@@ -239,6 +241,50 @@ runner (§1.3).
 - **The countdown overlay was rewritten every frame.** #34 fixed the marker
   and telemetry writes; #36 caches the countdown numeral so the overlay DOM
   changes only once per second.
+
+### Open PRs from the LongCat pass (this review)
+
+Independent of the stacks above, based on `main` (`651a917`), each carrying its
+own code-built asset-manifest refresh. They overlap the Opus/Codex/Claude UI
+passes; merge one visual direction per screen.
+
+1. **#16 Fit the lobby on 720p.** Compact responsive grid, sticky primary
+   actions and clearer ready/test states; the start button is on screen at
+   1280×720 (previously y≈948 in a 1013 px page). Addresses the measured
+   lobby-scroll finding around B11.
+2. **#29 Corner score plates.** Identity shape/color chips, player names and
+   tabular scores in the top/bottom HUD, a centered timer, a bottom wordmark,
+   and a development-only greybox footer. Overlaps #21/#11.
+3. **#32 Results polish.** Winner-first results with chips and a primary
+   Rematch action; drains/attacks always shown, ramps/multiballs only when
+   non-zero. Overlaps #21/#23/#26.
+4. **#33 Pause polish.** Solid dimmed backdrop, full-width primary Resume and
+   aligned device rows. Overlaps #21/#18.
+5. **#35 Remove no-op settings.** Removes the music slider and reduced-effects
+   checkbox (both were never read); keeps the stored preference fields for
+   compatibility. Same ground as #27.
+6. **#37 Launch power meter.** Per-seat corner meter filling from the 65%
+   automatic minimum while launch is held. Complements #19.
+
+**Distinct findings from the LongCat pass.**
+
+- **Render-loop height lookup can throw.** `game-view.ts` computes ball-shadow
+  ground height with `collaredHeight`, which throws outside the crown envelope
+  (`src/table/crown.ts`). A ball that escapes the envelope would kill the
+  session through the fatal-frame path. Guard or clamp it.
+- **Spinner sample can throw.** `SpinnerRotor.sample()` throws when
+  `|ω|·dt ≥ π`; Rapier currently clamps the extreme spins, but a hard hit that
+  exceeded the bound would surface as a fatal frame error. Consider saturating.
+- **Drain event id omits the seat.** `game.ts` builds the drain `eventId` from
+  ball/tick/microstep and `EventReducer` dedupes on it, so a ball crossing two
+  corner planes in one microstep would process only one. Include `seat`.
+- **Lobby rAF poll loop can leak.** `showLobby()` starts a
+  `requestAnimationFrame` poll per call; only the start/settings transitions
+  cancel it. A second `showLobby` without an intervening transition leaves the
+  old loop running against a detached root.
+- **Vision critique.** A vision model reviewed the lobby, HUD, pause and
+  results screens and asked for larger corner scores, a solid pause backdrop,
+  winner emphasis and plainer rollover text; #16/#29/#32/#33 address these.
 
 ## Current capabilities
 
@@ -519,12 +565,12 @@ identity colors and contrast checks pass.
 
 ### B9. Settings cleanup: music and reduced effects
 
-Done in #27: the music slider and reduced-effects toggle are removed from the
-settings UI and the preferences schema, so every visible setting now has an
-effect. A future generative ambient loop can reintroduce a music control, and
-the trail work in B2 can reintroduce reduced effects with real behavior. #12
-is the narrower alternative: it removes only the music control and implements
-reduced effects, leaving the toggle in place.
+Done in #27 and #35: the music slider and reduced-effects toggle are removed
+from the settings UI and the preferences schema, so every visible setting now
+has an effect. A future generative ambient loop can reintroduce a music
+control, and the trail work in B2 can reintroduce reduced effects with real
+behavior. #12 is the narrower alternative: it removes only the music control
+and implements reduced effects, leaving the toggle in place.
 
 ### B10. Terminology consistency
 
@@ -608,8 +654,8 @@ and 844x390 and the playfield is as large as the aspect ratio allows.
 
 - Corner mascots that celebrate scores and flinch on drains.
 - A shot power gauge in the shooter while charging (implemented for the
-  scoreboard by the Claude pass's #19; a world-anchored version at the
-  shooter remains open).
+  scoreboard by the Claude pass's #19 and at the screen corner by the LongCat
+  pass's #37; a world-anchored version at the shooter remains open).
 - An auto-launch countdown in the HUD, and a live lobby control diagram that
   lights the held flippers for ghosting diagnosis.
 - An attack-incoming edge glow when an opponent's attributed ball is projected
@@ -669,6 +715,9 @@ and 844x390 and the playfield is as large as the aspect ratio allows.
   opened five PRs; another process briefly checked a different branch into
   its checkout, so confirm `git status` and the current branch before
   committing in a shared repository.
+  The LongCat pass worked in an isolated worktree off the same baseline, ran
+  its own 180 s trap trace and 43/43 browser suite, and opened six independent
+  UI PRs (#16, #29, #32, #33, #35, #37) that overlap the other UI passes.
 - **Testing tips.**
   - Run Playwright with a private copy of the config on a unique port when
     several checkouts run at once. Vite refuses a second dev server for the
@@ -714,3 +763,10 @@ Evidence gathered:
   per-region pixel averages at 1280x720, 1440x900, 1920x1080, 1024x768,
   768x1024, 844x390 and 390x844, sampled FPS and frame timings in Chromium,
   and ran the full `npm run check` and 45 browser tests on Metal.
+- A concurrent LongCat pass: an independent 180 s unattended trace (2–3 of 4
+  balls in the wall pocket at every sample, zero drains, scores only from
+  drop targets), `npm run test:browser` 43/43 locally (Metal), `npm run
+test:unit` 211, `npm run test:physics` 1038, `npm run bench:physics`
+  ~1874 ticks/s, `npm run assets:validate` after refreshing the code-built
+  entries, and a vision-model critique of the lobby, HUD, pause and results
+  screens.
