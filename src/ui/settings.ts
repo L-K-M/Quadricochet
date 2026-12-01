@@ -98,6 +98,7 @@ export class SettingsView {
       { player: PlayerId; action: keyof Actions } | "reset" | "reset-pads",
   ): void {
     this.root.innerHTML = `<section class="lobby" aria-labelledby="settings-title"><h1 id="settings-title">Settings</h1><p role="status" data-status></p><fieldset><legend>Audio and display</legend><label>Master volume <input type="range" min="0" max="1" step="0.05" data-volume="master"></label><label>Music volume (no track in this build) <input type="range" min="0" max="1" step="0.05" data-volume="music"></label><label>Mechanical volume <input type="range" min="0" max="1" step="0.05" data-volume="mechanical"></label><label><input type="checkbox" data-toggle="muted"> Mute</label><label><input type="checkbox" data-toggle="reducedEffects"> Reduce flashes and trails</label><label><input type="checkbox" data-toggle="vibration"> Gamepad vibration</label><label>Quality <select data-quality><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></fieldset><fieldset><legend>Keyboard mappings</legend><p>Select an action and press a physical key. Escape cancels.</p><div data-bindings></div><button type="button" data-reset>Reset mappings</button></fieldset><fieldset><legend>Gamepad mappings</legend><p>Choose button numbers for each seat, then test them in the lobby. Each action can have an alternate button.</p><div data-pad-bindings></div><button type="button" data-reset-pads>Reset gamepad mappings</button></fieldset><button type="button" data-done>Back to lobby</button></section>`;
+    this.root.querySelector<HTMLElement>("section")!.classList.add("settings");
     this.root.querySelector<HTMLElement>("[data-status]")!.textContent = status;
     for (const name of ["master", "music", "mechanical"] as const) {
       const input = this.root.querySelector<HTMLInputElement>(
@@ -239,14 +240,14 @@ export class SettingsView {
           "reset",
         );
       });
-    this.root
-      .querySelector<HTMLButtonElement>("[data-done]")!
-      .addEventListener("click", () => {
-        this.cancelCapture();
-        window.removeEventListener("keydown", this.onKey, true);
-        this.root.removeEventListener("pointerdown", this.onPointerDown, true);
-        this.done();
-      });
+    const done = this.root.querySelector<HTMLButtonElement>("[data-done]")!;
+    done.classList.add("primary");
+    done.addEventListener("click", () => {
+      this.cancelCapture();
+      window.removeEventListener("keydown", this.onKey, true);
+      this.root.removeEventListener("pointerdown", this.onPointerDown, true);
+      this.done();
+    });
     if (typeof restore === "string")
       this.root.querySelector<HTMLButtonElement>(`[data-${restore}]`)?.focus();
     else if (restore)
