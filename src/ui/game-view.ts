@@ -50,6 +50,7 @@ const colors = [0xe8aa43, 0x49c8dc, 0xe15ca3, 0x74cb81];
 const VIEW_HALF_WIDTH = 1.27;
 const VIEW_HALF_DEPTH = 0.714375;
 interface DevelopmentFixture {
+  state(): { tick: number; phase: string };
   advance(ticks: number): { tick: number; phase: string };
   setMissingElapsed(ms: number): void;
   appliedCommands(): InputCommand[];
@@ -1445,6 +1446,10 @@ export class GameView {
       this.previous = this.current;
       if (import.meta.env.DEV) {
         this.fixture = {
+          state: () => ({
+            tick: this.game.rules.match.tick,
+            phase: this.game.rules.match.phase,
+          }),
           advance: (ticks) => {
             if (
               !Number.isSafeInteger(ticks) ||

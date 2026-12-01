@@ -176,8 +176,14 @@ test("the integration fixture keeps advancing through a slow rendered frame", as
       ),
     )
     .toBeGreaterThan(0);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   const before = await page.evaluate(
-    () => window.__quadricochetFixture!.advance(0).tick,
+    () => window.__quadricochetFixture!.state().tick,
   );
   await page.evaluate(() => {
     const until = performance.now() + 350;
@@ -186,9 +192,7 @@ test("the integration fixture keeps advancing through a slow rendered frame", as
     }
   });
   await expect
-    .poll(() =>
-      page.evaluate(() => window.__quadricochetFixture!.advance(0).tick),
-    )
+    .poll(() => page.evaluate(() => window.__quadricochetFixture!.state().tick))
     .toBeGreaterThan(before);
   await expect(page.locator("[data-pause-reason]")).toBeHidden();
 });
@@ -442,7 +446,7 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
             clearTimeout(timeout);
             reject(new Error(`The match paused before the fixture: ${text}`));
           } else if (
-            window.__quadricochetFixture!.advance(0).phase === "running"
+            window.__quadricochetFixture!.state().phase === "running"
           ) {
             finished = true;
             clearTimeout(timeout);
