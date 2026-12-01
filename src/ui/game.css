@@ -1,6 +1,6 @@
 .game-shell {
   box-sizing: border-box;
-  width: min(100%, calc((100dvh - 11rem) * 16 / 9 + 1rem));
+  width: min(100%, max(22rem, calc((100dvh - 11rem) * 16 / 9 + 1rem)));
   max-width: 110rem;
   margin: auto;
   padding: 0.5rem;

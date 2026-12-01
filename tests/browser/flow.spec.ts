@@ -265,6 +265,10 @@ for (const viewport of ["narrow", "short"] as const) {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           ),
       );
+      const frameWidth = await page
+        .locator("[data-frame]")
+        .evaluate((frame) => frame.getBoundingClientRect().width);
+      expect(frameWidth).toBeGreaterThanOrEqual(320);
     }
     const result = await page.evaluate(() => {
       const frame = document.querySelector<HTMLElement>("[data-frame]")!;
@@ -727,11 +731,59 @@ test("keyboard practice lobby, pause and exit", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("quick practice starts the selected corner without a control diagnostic", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("combobox", { name: "Corner", exact: true })
+    .selectOption("2");
+  await page.getByRole("button", { name: "Quick practice" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  await expect(page.locator("[data-overlay]")).toHaveText(/^[123]$/);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Ready player 2" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Ready player 1" }),
+  ).toHaveCount(0);
+});
+
+test("settings categories are compact, keyboard navigable, and preserve controls", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByLabel("Quality")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Player 1 left: KeyQ" }),
+  ).toBeHidden();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
+  await expect(
+    page.getByRole("button", { name: "Player 1 left: KeyQ" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Quality")).toBeHidden();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Gamepads" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(
+    page.getByLabel("Player 1 left primary", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+});
+
 test("keyboard remapping persists and is used by the lobby", async ({
   page,
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
   await page.getByRole("button", { name: "Player 1 left: KeyQ" }).click();
   await page.keyboard.press("z");
   await expect(
@@ -751,6 +803,7 @@ test("keyboard remapping keeps focus and identifies its seat", async ({
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
   const binding = page.getByRole("button", { name: "Player 1 left: KeyQ" });
   await binding.focus();
   await page.keyboard.press("Enter");
@@ -772,7 +825,9 @@ test("keyboard remapping keeps focus and identifies its seat", async ({
     page.getByRole("button", { name: "Reset mappings" }),
   ).toBeFocused();
   await page.getByRole("button", { name: "Player 1 left: KeyQ" }).click();
+  await page.getByRole("tab", { name: "Gamepads" }).click();
   await page.getByRole("button", { name: "Reset gamepad mappings" }).click();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
   await page.keyboard.press("z");
   await expect(
     page.getByRole("button", { name: "Player 1 left: KeyQ" }),
@@ -784,19 +839,23 @@ test("remapping cancels when the player selects another setting", async ({
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
   const binding = page.getByRole("button", { name: "Player 1 left: KeyQ" });
   await binding.click();
+  await page.getByRole("tab", { name: "Audio & Display" }).click();
   const quality = page.getByLabel("Quality");
   await quality.click();
   await expect(page.getByRole("status")).toContainText("Remapping cancelled");
   await quality.selectOption("low");
   await page.keyboard.press("z");
+  await page.getByRole("tab", { name: "Keyboard" }).click();
   await expect(binding).toBeVisible();
   await binding.click();
   await page.keyboard.press("z");
   await expect(
     page.getByRole("button", { name: "Player 1 left: KeyZ" }),
   ).toBeFocused();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
   await page.getByRole("button", { name: "Back to lobby" }).click();
   await expect(page.locator('[data-player="1"]')).toContainText("left (Z)");
 });
@@ -806,15 +865,16 @@ test("remapping activated without a pointer cancels on focus change", async ({
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
   const binding = page.getByRole("button", { name: "Player 1 left: KeyQ" });
-  await page.getByLabel("Mute", { exact: true }).focus();
+  const other = page.getByRole("button", { name: "Back to lobby" });
+  await other.focus();
   await binding.evaluate((button: HTMLButtonElement) => button.click());
   await expect(binding).toBeFocused();
-  const quality = page.getByLabel("Quality");
-  await quality.focus();
+  await other.focus();
   await expect(page.getByRole("status")).toContainText("Remapping cancelled");
   await page.keyboard.press("z");
-  await expect(quality).toBeFocused();
+  await expect(other).toBeFocused();
   await expect(binding).toBeVisible();
   await page.getByRole("button", { name: "Back to lobby" }).click();
   await page.reload();
@@ -826,6 +886,7 @@ test("a remapped space launch does not activate a focused game button", async ({
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
   await page.getByRole("button", { name: "Player 1 launch: KeyE" }).click();
   await page.keyboard.press("Space");
   await expect(
@@ -1467,6 +1528,7 @@ test("a held remapped flipper from a pause picker resumes without acknowledging"
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
   await page.getByRole("button", { name: "Player 1 left: KeyQ" }).click();
   await page.keyboard.press("ArrowDown");
   await page.getByRole("button", { name: "Back to lobby" }).click();
@@ -1578,6 +1640,7 @@ test("arrow navigation in a device picker does not ready a remapped player", asy
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
   await page.getByRole("button", { name: "Player 1 launch: KeyE" }).click();
   await page.keyboard.press("ArrowDown");
   await page.getByRole("button", { name: "Back to lobby" }).click();
@@ -2246,6 +2309,7 @@ test("gamepad mappings persist and the lobby tests the remapped button", async (
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Gamepads" }).click();
   await page
     .getByLabel("Player 1 left primary", { exact: true })
     .selectOption("2");
@@ -2298,6 +2362,7 @@ test("gamepad mappings persist and the lobby tests the remapped button", async (
   await expect(seat.locator('[data-diagram="left"].active')).toHaveCount(0);
   await page.reload();
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Gamepads" }).click();
   await expect(
     page.getByLabel("Player 1 left primary", { exact: true }),
   ).toHaveValue("2");

@@ -8,10 +8,17 @@ import {
 
 const players: PlayerId[] = [1, 2, 3, 4];
 const actions: (keyof Actions)[] = ["left", "right", "launch"];
+type SettingsTab = "audio" | "keyboard" | "gamepads";
+const tabs: { id: SettingsTab; label: string }[] = [
+  { id: "audio", label: "Audio & Display" },
+  { id: "keyboard", label: "Keyboard" },
+  { id: "gamepads", label: "Gamepads" },
+];
 
 /** Settings are presentation and input preferences; the running simulation never reads storage. */
 export class SettingsView {
   private capturing: { player: PlayerId; action: keyof Actions } | null = null;
+  private tab: SettingsTab = "audio";
   private cancelCapture(): void {
     if (!this.capturing) return;
     this.capturing = null;
@@ -97,8 +104,79 @@ export class SettingsView {
     restore?:
       { player: PlayerId; action: keyof Actions } | "reset" | "reset-pads",
   ): void {
-    this.root.innerHTML = `<section class="lobby" aria-labelledby="settings-title"><h1 id="settings-title">Settings</h1><p role="status" data-status></p><fieldset><legend>Audio and display</legend><label>Master volume <input type="range" min="0" max="1" step="0.05" data-volume="master"></label><label>Music volume (no track in this build) <input type="range" min="0" max="1" step="0.05" data-volume="music"></label><label>Mechanical volume <input type="range" min="0" max="1" step="0.05" data-volume="mechanical"></label><label><input type="checkbox" data-toggle="muted"> Mute</label><label><input type="checkbox" data-toggle="reducedEffects"> Reduce flashes and trails</label><label><input type="checkbox" data-toggle="vibration"> Gamepad vibration</label><label>Quality <select data-quality><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></fieldset><fieldset><legend>Keyboard mappings</legend><p>Select an action and press a physical key. Escape cancels.</p><div data-bindings></div><button type="button" data-reset>Reset mappings</button></fieldset><fieldset><legend>Gamepad mappings</legend><p>Choose button numbers for each seat, then test them in the lobby. Each action can have an alternate button.</p><div data-pad-bindings></div><button type="button" data-reset-pads>Reset gamepad mappings</button></fieldset><button type="button" data-done>Back to lobby</button></section>`;
+    this.root.innerHTML = `
+      <section class="lobby settings" aria-labelledby="settings-title">
+        <h1 id="settings-title">Settings</h1>
+        <p role="status" data-status></p>
+        <div class="settings-nav" role="tablist" aria-label="Settings categories">
+          ${tabs.map((tab) => `<button type="button" role="tab" id="settings-tab-${tab.id}" aria-controls="settings-panel-${tab.id}" aria-selected="${this.tab === tab.id}" tabindex="${this.tab === tab.id ? "0" : "-1"}" data-settings-tab="${tab.id}" data-focus-key="settings-tab-${tab.id}">${tab.label}</button>`).join("")}
+        </div>
+        <section class="settings-panel" id="settings-panel-audio" role="tabpanel" aria-labelledby="settings-tab-audio" data-settings-panel="audio" ${this.tab === "audio" ? "" : "hidden"}>
+          <fieldset>
+            <legend>Audio and display</legend>
+            <label>Master volume <input type="range" min="0" max="1" step="0.05" data-volume="master"></label>
+            <label>Music volume (no track in this build) <input type="range" min="0" max="1" step="0.05" data-volume="music"></label>
+            <label>Mechanical volume <input type="range" min="0" max="1" step="0.05" data-volume="mechanical"></label>
+            <label><input type="checkbox" data-toggle="muted"> Mute</label>
+            <label><input type="checkbox" data-toggle="reducedEffects"> Reduce flashes and trails</label>
+            <label><input type="checkbox" data-toggle="vibration"> Gamepad vibration</label>
+            <label>Quality <select data-quality><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+          </fieldset>
+        </section>
+        <section class="settings-panel" id="settings-panel-keyboard" role="tabpanel" aria-labelledby="settings-tab-keyboard" data-settings-panel="keyboard" ${this.tab === "keyboard" ? "" : "hidden"}>
+          <fieldset>
+            <legend>Keyboard mappings</legend>
+            <p>Select an action and press a physical key. Escape cancels.</p>
+            <div class="key-grid" data-bindings></div>
+            <button type="button" data-reset>Reset mappings</button>
+          </fieldset>
+        </section>
+        <section class="settings-panel" id="settings-panel-gamepads" role="tabpanel" aria-labelledby="settings-tab-gamepads" data-settings-panel="gamepads" ${this.tab === "gamepads" ? "" : "hidden"}>
+          <fieldset>
+            <legend>Gamepad mappings</legend>
+            <p>Choose button numbers for each seat, then test them in the lobby. Each action can have an alternate button.</p>
+            <div class="pad-grid" data-pad-bindings></div>
+            <button type="button" data-reset-pads>Reset gamepad mappings</button>
+          </fieldset>
+        </section>
+        <button type="button" data-done>Back to lobby</button>
+      </section>`;
     this.root.querySelector<HTMLElement>("[data-status]")!.textContent = status;
+    const settingsNav = this.root.querySelector<HTMLElement>(
+      "[data-settings-tab]",
+    )!.parentElement!;
+    const selectTab = (tab: SettingsTab) => {
+      const status =
+        this.capturing ||
+        this.root.querySelector<HTMLElement>("[data-status]")?.textContent ===
+          "Remapping cancelled."
+          ? "Remapping cancelled."
+          : "";
+      this.capturing = null;
+      this.tab = tab;
+      this.render(status);
+      this.root
+        .querySelector<HTMLButtonElement>(`[data-settings-tab="${tab}"]`)!
+        .focus();
+    };
+    for (const tab of tabs)
+      this.root
+        .querySelector<HTMLButtonElement>(`[data-settings-tab="${tab.id}"]`)!
+        .addEventListener("click", () => selectTab(tab.id));
+    settingsNav.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
+        return;
+      event.preventDefault();
+      const index = tabs.findIndex((tab) => tab.id === this.tab);
+      const next =
+        event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? tabs.length - 1
+            : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) %
+              tabs.length;
+      selectTab(tabs[next].id);
+    });
     for (const name of ["master", "music", "mechanical"] as const) {
       const input = this.root.querySelector<HTMLInputElement>(
         `[data-volume="${name}"]`,

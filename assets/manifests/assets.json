@@ -966,18 +966,18 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "title wordmark and seat identity",
-      "byteBudget": 14881,
+      "byteBudget": 16904,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 1,
-      "sha256": "3c09393aa8a908dc6ca0e667eb80820d3a0963ab2791fa6346a6119cd44cb9c8",
+      "revision": 2,
+      "sha256": "8b8f3480b8b99b724f39090f20cc4dc481275978d3683ac4df9c19d66c7a3a18",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-11-29",
-        "notes": "Deterministic typography and DOM reviewed."
+        "date": "2026-12-01",
+        "notes": "Updated for the lobby hierarchy, quick practice, and seat progress UI."
       }
     },
     {

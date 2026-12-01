@@ -1,7 +1,9 @@
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  background: #080d13;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  background:
+    radial-gradient(circle at 50% -20%, #243943 0%, transparent 42rem), #080d13;
   color: #edf3f7;
 }
 body {
@@ -11,7 +13,7 @@ body {
   place-items: center;
 }
 #app {
-  width: min(100vw, 160vh);
+  width: 100%;
 }
 .frame {
   position: relative;
