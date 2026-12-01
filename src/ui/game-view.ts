@@ -1,3 +1,4 @@
+import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GameSimulation } from "../simulation/game";

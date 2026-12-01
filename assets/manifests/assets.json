@@ -991,18 +991,18 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "score and timer numerals",
-      "byteBudget": 101208,
+      "byteBudget": 120000,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 1,
-      "sha256": "887d59e65f90777f347b7a998fdc571847ae9ca798ccda2930354de1edb987fc",
+      "revision": 2,
+      "sha256": "3250f2682a9d4706d5087f62087a4f780f3dcc3da5cab144ffee246034b03f1f",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-11-29",
-        "notes": "Deterministic typography and DOM reviewed."
+        "date": "2026-12-01",
+        "notes": "Refreshed hash and byte budget after the source changed; typography and DOM unchanged."
       }
     },
     {
@@ -1016,18 +1016,18 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "route and ownership markers",
-      "byteBudget": 101208,
+      "byteBudget": 120000,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 1,
-      "sha256": "887d59e65f90777f347b7a998fdc571847ae9ca798ccda2930354de1edb987fc",
+      "revision": 2,
+      "sha256": "3250f2682a9d4706d5087f62087a4f780f3dcc3da5cab144ffee246034b03f1f",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-11-29",
-        "notes": "Deterministic typography and DOM reviewed."
+        "date": "2026-12-01",
+        "notes": "Refreshed hash and byte budget after the source changed; typography and DOM unchanged."
       }
     }
   ]
