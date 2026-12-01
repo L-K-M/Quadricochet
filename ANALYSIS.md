@@ -2,154 +2,430 @@
 
 Quadricochet is a browser-delivered, four-player shared-table pinball game:
 one landscape 16:9 machine, real 3D rigid-body physics, simultaneous local
-play, and a practice mode. This document consolidates the design review, records
-what the current pass completed, and lists the remaining shovel-ready work.
+play, and a practice mode. This document consolidates the design reviews of
+2026-12-01, records what those passes completed or proposed, and lists the
+remaining shovel-ready work. PLAN.md remains the specification. Line numbers
+refer to `main` at `651a917` unless noted and may drift.
 
-Status: the playable greybox is imported to `main` (`651a917`). Typecheck, lint,
-format, unit, physics, browser, table validation and the baked drain check pass.
-Ramps, the RETURN/CROSSFIRE diverter, the drop-bank lock, multiball and the
-eight-ball cap are not installed; production art and audio are still draft.
+Status: the greybox is imported to `main` (`651a917`). Locally, typecheck,
+lint, format, unit, physics, browser (on a GPU), table validation and the
+baked drain check pass. **The table does not yet play as pinball:** every
+launched ball ends up trapped beside the shooter lanes and never reaches the
+flippers (§1). Ramps, the RETURN/CROSSFIRE diverter, the drop-bank lock,
+multiball and the eight-ball cap are not installed; production art and audio
+are still draft. CI on `main` is red (§1.3).
 
-## Completed in this pass
+## Read this first: the table does not play yet
 
-- Imported the playable baseline and repaired the release gate. The preserved
-  collider filter used a `RAPIER.Collider` type predicate without importing the
-  namespace, so `npm run typecheck` and `npm run build` failed; the baseline also
-  carried temporary debug scripts and unformatted scaffolding. Main now contains
-  the type fix, the formatting cleanup and refreshed code-built asset hashes.
-- PR #18, "Polish lobby, settings and overlays": responsive four-up/two-up seat
-  grid; the control-test line no longer orphans a key; two-column settings with a
-  sticky footer and compact gamepad grid; readable key labels; explicit button and
-  select styles; a solid overlay backdrop; a development-only greybox disclaimer.
-- PR #26, "Show score breakdown and identity legend": per-player points breakdown
-  on results; identity legend on pause and results; screen-reader group and timer
-  labels; identity and ball-count tooltips.
+In a 180 s unattended match, 98% of ball samples sit in the wall-side pocket
+between the two shooter lanes of each long side, with zero drains and zero
+pops. Opening launches knock down one of the launching player's own drop
+targets (+250, the only score anyone gets) and roll back into the pocket. A
+side kicker keeps re-kicking them, which also stops ball search from ever
+rescuing them. Section 1 has the measurements, the failed parameter fixes and
+a proposed redesign. Treat this as the highest priority: until it is fixed,
+the eight-ball soak cannot pass, ramps and multiball cannot be reached, and
+features such as attract mode would only show stuck balls.
+
+## Completed and in-flight work
+
+### On `main`
+
+- Imported the playable baseline and repaired the release gate (other pass).
+  The preserved collider filter used a `RAPIER.Collider` type predicate
+  without importing the namespace, so `npm run typecheck` and `npm run build`
+  failed; the baseline also carried temporary debug scripts and unformatted
+  scaffolding. Main now contains the type fix and the formatting cleanup.
+  - Correction, verified at `1c839f9`: the manifest still records the old
+    digest for `src/ui/game-view.ts` (`ui.numbers`/`ui.arrows` sha256
+    `887d59e6…`, file `9d7f7d3e…`), so `npm run check` and CI fail in
+    `assets:validate`. `tmp-debug.mjs` and `tmp-shots.mjs` are still in the
+    repository root. #17 fixes the hashes.
+
+### Open PRs from the Opus 5.5 pass (a stack; merge in order)
+
+Each PR is based on the previous one, so each diff shows only its own change;
+merging in order with branch deletion retargets the next PR automatically.
+
+1. **#17 Restore main's CI.** Refreshes the stale code-built asset hashes,
+   adds `npm run assets:refresh-code`, and generates
+   `dist/Third-Party-Notices.txt` (required by CI and the release workflow).
+2. **#6 Fix the crash when a game starts.** `SideKicker.collider` was a
+   type-cast `null` for collider-free kickers; the renderer dereferenced it
+   and no game could start (32/43 browser tests failed on the imported
+   snapshot). Replaces main's filter workaround: the field is honestly
+   nullable, the rail list is a tested `staticRailColliders()`, and labs and
+   scouts that crashed the same way are fixed.
+3. **#9 Prewarm shaders before the start countdown.** PLAN §5.4: placeholder
+   maps so late artwork never recompiles a shader, `compileAsync` before the
+   countdown (3 s cap), split shared plain/instanced materials (−17%
+   `render()` CPU). Also cut CI browser failures under software rendering from
+   18 to 11.
+4. **#14 Give the lobby and settings a native app look.** Design system in
+   `src/style.css`, lobby with seat cards in their screen corners around a
+   live miniature of the table, preferences-style settings with keycaps, SVG
+   app mark and favicon.
+5. **#21 Redesign the HUD, pause and results.** Countdown and rematch start
+   when every seat is ready (controller-only players could not resume or
+   rematch before), identity-colored corner score badges, m:ss clock,
+   practice-only HUD, frosted pause sheet, ranked results, owner-colored ball
+   markers. Reads `preferences.reducedEffects` for its animations.
+6. **#22 Float score changes where they happen.** "+250", "−1000 DRAIN",
+   "+2000 ATTACK" at the ball or corner in the scorer's color;
+   `ScoreLedger.entriesSince()`.
+
+Superseded: #5 (baseline import; `main` gained the implementation directly).
+
+### Open PRs from the other pass
+
+- PR #18, "Polish lobby, settings and overlays": responsive four-up/two-up
+  seat grid; the control-test line no longer orphans a key; two-column
+  settings with a sticky footer and compact gamepad grid; readable key labels;
+  explicit button and select styles; a solid overlay backdrop; a
+  development-only greybox disclaimer.
+- PR #26, "Show score breakdown and identity legend": per-player points
+  breakdown on results; identity legend on pause and results; screen-reader
+  group and timer labels; identity and ball-count tooltips.
+
+**Overlap:** #18 and #26 restyle the same screens as #14 and #21
+(`src/ui/lobby.*`, `settings.ts`, `game.css`, `game-view.ts`). They will
+conflict textually; choose one visual direction per screen and port the other
+pass's distinct features. #26's points breakdown and legend, and #21's
+auto-resume and corner badges, are complementary.
 
 ## Current capabilities
 
 Implemented and tested: the shared four-corner crowned table; 16 flippers (two
 sides, upper and lower, per corner); shooter lanes, plungers and flaps; pop
-bumpers; slingshots; drop-target banks; spinner rotors; side kickers; the hidden
-return sump; practice and competitive flows; a lobby with device assignment,
-control testing and remapping; persistent settings; a diagnostic replay recorder
-and verifier; fixed-tick physics with determinism and replay fixtures.
+bumpers; slingshots; drop-target banks; spinner rotors; side kickers; the
+hidden return sump; practice and competitive flows; a lobby with device
+assignment, control testing and remapping; persistent settings; a diagnostic
+replay recorder and verifier; fixed-tick physics with determinism and replay
+fixtures.
 
 Not implemented: ramps and the RETURN/CROSSFIRE diverter; the spinner route
-toggle; the drop-bank lock and two-lock multiball; the eight-ball cap; production
-art and audio; a replay playback UI; the eight-ball performance gate; the human
-playtest.
+toggle; the drop-bank lock and two-lock multiball; the eight-ball cap;
+production art and audio; a replay playback UI; the eight-ball performance
+gate; the human playtest. **Not working:** routing launched balls into play
+(§1).
 
 ## Measured baseline
 
-| Check                                              | Result                                                                                                        |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `npm run typecheck`                                | pass                                                                                                          |
-| `npm run lint`                                     | pass                                                                                                          |
-| `npm run format:check`                             | pass                                                                                                          |
-| `npm run test:unit`                                | 211 tests pass                                                                                                |
-| `npm run test:physics`                             | 94 files, 1038 tests pass                                                                                     |
-| `npm run test:browser`                             | 43 tests pass                                                                                                 |
-| `npm run table:validate`                           | pass                                                                                                          |
-| `npm run table:bake -- --check`                    | pass                                                                                                          |
-| `npm run bench:physics -- --ticks 2400 --seed 144` | 1828 ticks/s, p95 0.73 ms/tick, 4-tick group p95 2.85 ms, 4 balls                                             |
-| Browser frame sample                               | frame 1.48 ms, simulation 0.95 ms, render 0.41 ms, 156 draw calls, 44.8k triangles, 78 geometries, 8 textures |
+| Check                                               | Result                                                                                                        |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`                                 | pass                                                                                                          |
+| `npm run lint`                                      | pass                                                                                                          |
+| `npm run format:check`                              | pass                                                                                                          |
+| `npm run test:unit`                                 | 211 tests pass                                                                                                |
+| `npm run test:physics`                              | 94 files, 1038 tests pass                                                                                     |
+| `npm run test:browser`                              | 43 tests pass locally on a GPU (Metal); 18 fail on the GPU-less CI runner (§1.3)                              |
+| `npm run assets:validate`                           | fails on `main` (stale `game-view.ts` digest); passes with #17                                                |
+| `npm run table:validate`                            | pass                                                                                                          |
+| `npm run table:bake -- --check`                     | pass                                                                                                          |
+| `npm run soak -- --seed 144 --ticks 2400 --balls 8` | fails: "Only 4 simultaneous live balls observed" (§1.1)                                                       |
+| `npm run bench:physics -- --ticks 2400 --seed 144`  | 1828 ticks/s, p95 0.73 ms/tick, 4-tick group p95 2.85 ms, 4 balls                                             |
+| Browser frame sample                                | frame 1.48 ms, simulation 0.95 ms, render 0.41 ms, 156 draw calls, 44.8k triangles, 78 geometries, 8 textures |
 
-The required eight-ball browser gate is not yet measured. CI runs an eight-ball
-soak; treat a red soak as a release blocker, not a CI nuisance.
+The required eight-ball browser gate is not yet measured. CI runs an
+eight-ball soak; treat a red soak as a release blocker, not a CI nuisance. It
+currently fails because extra balls never go live (§1.1), not for performance
+reasons.
 
-## Shovel-ready backlog
+## 1. Make the table playable (highest priority)
 
-Each item is independent, bounded and testable. Order is rough priority.
+### 1.1 Launched balls are trapped beside the shooter lanes
+
+- **Evidence.** In a 180 s unattended match (`GameSimulation(null, 4, 144)`),
+  98% of ball samples sit in the wall pocket at x≈±1.175, |z|<0.11; zero
+  drains, zero pops; scores come only from each opening ball knocking one of
+  its own drop targets. The ownership markers in the browser show the same.
+- **Mechanism.** Opening serves always auto-launch at 65% compression
+  (`src/core/shooter.ts`, charge ignored for `reason: "opening"`). The ball
+  hits target 2 of its own bank at ~0.46 s (banks at u=0.49, s=0.15–0.24 in
+  `src/physics/drop-bank.ts:27`, lane axis at s=0.26), rebounds and rolls
+  through the 52 mm throat between the two lane ends into the pocket. Near the
+  side midpoints the crown slopes ≈9.6% toward the wall but only ≈1.4% toward
+  the corners; lanes, feeds and plunger housings enclose the pocket.
+- **Lane exit.** A full-charge ball reaches 2.23 m/s on the lane floor, is
+  thrown upward by the floor-end/exit-lip seam at u≈0.39 (1.39 m/s), then
+  hits the underside of the _open_ flap at u≈0.41 and leaves at
+  0.38–0.48 m/s (`src/physics/shooter-lane.ts:139-160`). Ablation by
+  disabling colliders: no flap → 0.87 m/s; no lip or flap → 1.63 m/s; no lip,
+  flap or targets → even the auto launch leaves. **But in no variant did a
+  launched ball reach the table center; it went from the lane to a drain.** So
+  fixing the lane exit alone is not enough.
+- **Experiments that did not work** (seed 144, unattended):
+
+  | Change                              | Pocket share | Drains | Outcome                                                                |
+  | ----------------------------------- | -----------: | -----: | ---------------------------------------------------------------------- |
+  | side kicker 0.12 N·s (shipped)      |          98% |      0 | permanent trap                                                         |
+  | side kicker 0.20 N·s                |          86% |      8 | mostly trapped                                                         |
+  | side kicker 0.28 / 0.36 N·s         |    82% / 45% |  1 / 5 | fatal "Shooter N feed stopped" (§1.2)                                  |
+  | passive 20–30 mm post in the throat |        0–13% |     10 | balls wedge between post and lane stop; live search pauses every ~15 s |
+  | auto-launch at 80–100%              |       92–93% |    2–3 | ball hits the lane canopy, falls back to the plunger                   |
+  | targets disabled                    |            — |      — | 65% launch still rolls back into the pocket                            |
+
+- **Why search never rescues it.** Each midpoint-kicker pulse raises speed
+  above 0.03 m/s and adds path length, resetting the 5 s no-progress window
+  (`src/core/ball-search.ts:56,67-71`). Do not "fix" this alone: a working
+  search would pause the whole match with a fault every few seconds.
+- **Approach.** Treat it as table design, in a branch with its own fixtures:
+  (a) clear the lane exit (lip top strictly below the floor or merged into the
+  floor mesh; real clearance for the open flap), (b) move each drop bank off
+  the launch line, (c) re-contour or guard the side-midpoint region so it
+  drains toward the corner basins with no concave corner facing up-slope,
+  (d) recalibrate the auto-launch so a ball clears the crest, then (e) make
+  search use net displacement. Keep PLAN's physical-hardware rules: no
+  invisible forces.
+- **Done when.** A new fixture runs an unattended 180 s match on all four
+  rotations and asserts that launched balls leave the lanes, spend most of
+  the match outside the pocket, reach every corner's flipper zone, and drain.
+  `tests/match-lifecycle-physical.test.ts` and `match-batch-physical.test.ts`
+  gain drain and launch-count assertions (today they pass _because_ nothing
+  happens). The existing lane, clearance, backflow and guide-trap fixtures
+  still pass, and `npm run soak -- --balls 8` reaches eight live balls.
+- The review's scripts were throwaway: trace one ball every 0.25 s, sweep the
+  kicker impulse through an environment override, and disable lane colliders
+  at runtime (`collider.setEnabled(false)`). They are quick to recreate from
+  the numbers here.
+
+### 1.2 A stuck feed ends the session
+
+- Once drains happen (seen with a 0.28–0.36 N·s side kicker), the service
+  feed can stop with "Shooter N feed stopped: Feed did not make progress.
+  Return to the lobby for service." and the match cannot continue. Likely a
+  pocket ball interfering with the feed hardware inside the pocket.
+- Approach: reproduce with the kicker override and seed 144, then make the
+  feed recover (retry or re-serve) instead of blocking resume.
+- Done when: a fixture with balls loitering near the feed completes its serve
+  or recovers without a session-ending fault.
+
+### 1.3 CI on `main` cannot go green yet
+
+- **Asset digests.** Fixed by #17 (see above).
+- **Browser flows on Linux.** With #17, `npm run check` passes on the GitHub
+  runner, but 18 of 43 browser flows fail there: "The game paused because it
+  could not keep up" and timing expectations that follow from it. The runner
+  has no GPU, so headless Chromium renders with SwiftShader, which cannot hold
+  the frame rate (Sol's `playwright.config.ts` already notes this for macOS),
+  and the game correctly takes its performance pause. The same suite passes
+  locally on Metal. Options: run browser flows on a GPU or macOS runner, run a
+  reduced smoke set on Linux at a small viewport and low quality, or make the
+  step non-blocking with a tracked issue.
+- **Eight-ball soak.** Fails until §1.1 is solved; consider marking it as an
+  expected failure with a linked issue rather than leaving CI red.
+
+## 2. Rules and correctness
+
+- **Top/bottom midpoint kickers can never fire.** The collider-free z-axis
+  kickers (`src/simulation/game.ts:336-351`) sense around y=0.06; a ball
+  resting against those rails has its center near y=0.090, always >0.03 m from
+  the line (sense radius 0.02). A ball stalled there (seen at rotation 3:
+  (−0.124, 0.089, 0.6615)) triggers a live-search recovery that pauses all
+  players. Fix: sense at `crownHeight(x, z) + BALL_RADIUS` and widen the span,
+  or give them a real collider. Test with the rotation-3 stall.
+- **Practice recoveries relaunch from an unattended corner.** Live-search
+  recoveries requeue at the quadrant seat (`game.ts:2117-2118`); in practice
+  they should go to `practiceSeat`. One-line fix; needs a deterministic
+  stuck-ball fixture.
+- **Recovery can revive a drained ball's attacker.** `recoverShooter` and
+  `recoverTrough` (`src/core/session-rules.ts:137-142, 170-175`) reuse the
+  pre-drain attribution for `normal-drain-return` serves, so a recovered ball
+  can relaunch untouched and earn its old attacker another +2000.
+  `tests/session-rules.test.ts:49` encodes this. PLAN §2.4 says recovery
+  preserves its saved value but also that an untouched launch cannot earn an
+  attack bonus: needs an owner ruling before changing.
+- **Free +250 on every serve.** The lane exit aims at the player's own drop
+  target, so each launch scores without skill (farmable in practice). Resolve
+  together with §1.1(b).
+- **Launch latency 100–310 ms.** The shooter flap closes after every launch
+  and reopens only on release (`game.ts:1306, 2266-2267`); release-to-fire is
+  ≥24 ticks, measured 74 ticks when another ball rolls nearby
+  (`shooterPathClear` looks 0.25 s ahead). Players will feel an unresponsive
+  plunger.
+- **Pop/sling contacts during coil cooldown score nothing.** Scoring is
+  first-contact only (`pop-bumper.ts:79-84`, `game.ts:442-454`).
+- **Replay recording silently stops after ~86 min of practice.** One attempt
+  event per tick, each `structuredClone`d and JSON-encoded, hits the 64 MB
+  cap; only a note appears.
+- **Locks, ramps and the diverter are logic only.** A completed bank lights a
+  lock nothing can enter; `Diverter.step()` is never called; ramp, multiball
+  and the 8-ball cap are reachable only through `debugExtra`.
+
+## 3. Performance and frame pacing
+
+Measured in Chromium (Metal) on an M4 Max: a frame costs ~2 ms of JS
+(simulation 1.3, render 0.4) and draw calls are 156–162 of a 200 budget, so
+there is headroom on a GPU.
 
 ### B1. Reduce per-microstep allocations
 
 `src/simulation/game.ts` allocates two ball-state `Map`s, a `sweeps` array, a
 `feedBalls` array, a fresh translation array per drop bank and a
-`serviceOverflowWaiting` scan for every microstep (four per tick, four ticks per
-frame). Reuse maps and arrays across microsteps. Risk: medium. Acceptance:
-`npm run test:physics` and the determinism tests pass; `bench:physics` does not
-regress and improves with eight balls.
+`serviceOverflowWaiting` scan for every microstep (four per tick, four ticks
+per frame). Drop banks, flaps and flippers also allocate THREE temporaries
+every microstep, and `cornerFrame()` (pure; memoize) is recomputed 16× per
+microstep in `drainPlane()`. Allocation totals ~65 MiB/s in practice and
+102 MiB/s with four seats, 86–90% inside `game.step` (Rapier callbacks,
+flipper `pose`, `collectFlipperImpulses`). In Node a tick is still fast (p50
+0.50 ms, p99.9 0.94 ms, max 5.9 ms with four balls). Reuse maps and arrays
+across microsteps. Risk: medium. Acceptance: `npm run test:physics` and the
+determinism tests pass; `bench:physics` does not regress and improves with
+eight balls.
+
+### Other frame-pacing items
+
+- **Pause policy needs a ruling.** Any single frame gap >250 ms forces every
+  seat to re-ready (PLAN timing decision). Suspension gaps already pause via
+  `blur`/`visibilitychange`; compositor or GPU stalls still say "could not
+  keep up". Options: label suspension gaps separately; or let an isolated
+  single-gap pause with all devices present resume through the countdown,
+  keeping acknowledgement for the debt and 90% triggers.
+- `capture()` allocates ~66 vectors per tick (reuse two snapshots). `sync()`
+  writes marker `left/top` plus two custom properties per ball per frame (use
+  `transform`, write on change) and re-queries the DOM. `surfaceMotion`
+  recomputes contacts instead of reading manifolds. The countdown overlay
+  text is rewritten every frame.
+- PMREM environment rebuilt on every practice reset/rematch (100–117 ms gap);
+  PNG decode on the main thread (use `ImageBitmapLoader`).
+- The first frame of play costs about 6× a normal frame because the JIT is
+  cold; at 8× CPU throttling the 250 ms debt cap trips 0.4 s into play.
+  Consider warming the step path during the prewarm.
+- Cheaper shaders: the playfield uses `MeshPhysicalMaterial` (the most
+  expensive program to compile); `MeshStandardMaterial` may be enough. Create
+  the WebGL context with `alpha: false`.
+- 7 of 12 PNG textures in `public/assets/textures` (~14 MB: apron,
+  cabinet-panel, corner-identity, cream-phenolic, slingshot-face,
+  target-face, bumper-cap-v1) are never loaded but ship in `dist/`. Removing
+  them requires updating their manifest entries. The JS bundle is 5.7 MB
+  (2.0 MB gzip), mostly Rapier's inlined WASM.
+
+## 4. Shovel-ready backlog (features and UX)
+
+Each item is independent, bounded and testable. Order is rough priority.
+Items that need balls in play are marked "after §1".
 
 ### B2. Make reduced effects real and add ball trails
 
-`preferences.reducedEffects` is stored and rendered but never read. Implement it
-and add the trails it gates: a short controller-colored trail per ball, disabled
-when the preference is on. Risk: low to medium. Acceptance: a browser test toggles
-the preference and asserts the trail is absent; reduced-motion users get no
-transitions.
+`preferences.reducedEffects` is stored and rendered but never read on `main`.
+#21 and #22 read it for their HUD, countdown and score-pop animations. Still
+to do: the trails it gates, a short controller-colored trail per ball,
+disabled when the preference is on. Risk: low to medium. Acceptance: a
+browser test toggles the preference and asserts the trail is absent;
+reduced-motion users get no transitions.
 
 ### B3. Add score callouts
 
-Big events (bank complete, attack drain, multiball, ramp) currently produce only
-audio. Show a brief, non-interactive callout so players can read what happened
-without watching the score. Risk: low. Acceptance: a browser test triggers a
-score event and asserts the callout text; the callout never blocks input.
+Big events (bank complete, attack drain, multiball, ramp) currently produce
+only audio. Show a brief, non-interactive callout so players can read what
+happened without watching the score. #22 floats every score change at its
+location with "DRAIN", "ATTACK" and "BANK" captions; a larger, centered
+callout for multiball and ramp (after §1) remains. Risk: low. Acceptance: a
+browser test triggers a score event and asserts the callout text; the
+callout never blocks input.
 
 ### B4. Practice statistics
 
-PLAN §2.1 asks practice to show training points and statistics. Add per-feature
-hits, shots, drains and saves to the practice HUD or a practice summary. Practice
-drains are deliberately absent from the competitive ledger, so count them in the
-simulation or a practice-only accumulator. Risk: medium. Acceptance: a practice
-session shows the counters and they match the physical events.
+PLAN §2.1 asks practice to show training points and statistics. Add
+per-feature hits, shots, drains and saves to the practice HUD or a practice
+summary. Practice drains are deliberately absent from the competitive ledger,
+so count them in the simulation or a practice-only accumulator. Risk: medium.
+Acceptance: a practice session shows the counters and they match the physical
+events. Related: persist best scores and a head-to-head record across
+sessions.
 
 ### B5. In-game help overlay
 
-The rules live in a lobby `<details>`. Add a pause-menu or keyboard-triggered help
-panel that shows the controls, ownership rules and scoring table without leaving
-the match. Risk: low. Acceptance: the panel opens and closes, traps focus
-correctly and does not advance the simulation.
+The rules live in a lobby `<details>` (a popover in #14). Add a pause-menu or
+keyboard-triggered help panel that shows the controls, ownership rules and
+scoring table without leaving the match. Risk: low. Acceptance: the panel
+opens and closes, traps focus correctly and does not advance the simulation.
 
 ### B6. Gamepad button prompts
 
-The lobby test line always shows keyboard codes. When a gamepad is assigned, show
-its button labels instead. Risk: low. Acceptance: assigning a gamepad changes the
-prompt; the keyboard prompt remains for keyboard seats.
+The lobby test line always shows keyboard codes. When a gamepad is assigned,
+show its button labels instead. Risk: low. Acceptance: assigning a gamepad
+changes the prompt; the keyboard prompt remains for keyboard seats.
 
-### B7. Replay theater
+### B7. Replay theater and shot of the match
 
 The recorder and verifier exist, but there is no playback flow. Add a local
-playback view that drives a recording through a fresh simulation and renders it
-from the overhead camera, with play/pause and a timeline. Risk: high. Acceptance:
-the production browser replay fixture plays a recording to the same final state.
+playback view that drives a recording through a fresh simulation and renders
+it from the overhead camera, with play/pause and a timeline. Once that exists,
+replay the 3 s around the biggest score swing on Results ("shot of the
+match"). Risk: high. Acceptance: the production browser replay fixture plays
+a recording to the same final state.
 
 ### B8. Accessibility: colorblind palette and high contrast
 
-Identity uses color plus shape, which is good, but there is no colorblind-safe
-palette and no high-contrast mode. Add a palette preference and verify contrast.
-Risk: medium. Acceptance: a palette toggle changes the identity colors and
-contrast checks pass.
+Identity uses color plus shape, which is good, but there is no
+colorblind-safe palette and no high-contrast mode. Add a palette preference
+and verify contrast. Risk: medium. Acceptance: a palette toggle changes the
+identity colors and contrast checks pass.
 
 ### B9. Settings cleanup: music and reduced effects
 
-The music slider has no track and the reduced-effects toggle does nothing (see
-B2). Either implement a generative ambient loop and the reduced-effects path, or
-remove both controls and their preferences. Risk: low. Acceptance: every visible
-setting has an effect.
+The music slider has no track and the reduced-effects toggle does nothing on
+`main` (see B2). Either implement a generative ambient loop and the
+reduced-effects path, or remove both controls and their preferences. Risk:
+low. Acceptance: every visible setting has an effect.
 
 ### B10. Terminology consistency
 
 The app mixes "Exit to lobby", "Abandon match", "Return to lobby" and "Reset
-practice". Pick one vocabulary and update tests. Risk: low. Acceptance: labels are
-consistent and browser tests pass.
+practice". Pick one vocabulary and update tests. Risk: low. Acceptance:
+labels are consistent and browser tests pass.
 
 ### B11. Title screen and branding
 
-The lobby is the first screen; there is no wordmark treatment or start moment.
-Add a title panel using the retained wordmark direction, with a clear start
-affordance. Risk: low to medium. Acceptance: the title screen renders, is
-keyboard-accessible and leads into the lobby.
+The lobby is the first screen; there is no wordmark treatment or start
+moment. Add a title panel using the retained wordmark direction (#14 adds an
+SVG app mark), with a clear start affordance. Risk: low to medium.
+Acceptance: the title screen renders, is keyboard-accessible and leads into
+the lobby. An attract mode (a muted unattended simulation behind it) is
+worthwhile only after §1.
+
+### B12. Ready and join by pressing launch
+
+In the lobby a seat must test left, right and launch and then click Ready, and
+gamepads are assigned with a select. Treat a launch press after both flippers
+were seen as Ready, and let an unassigned keyboard layout's launch key or a
+gamepad's south button claim the next free seat, so gamepad-only groups need
+no pointer. Keep the buttons for mouse users. Risk: low to medium.
+Acceptance: browser tests ready and assign seats with key and pad presses
+only (tests that press q/w/e then click Ready need adjusting).
+
+### B13. Results insights
+
+A rivalry matrix (who drained whom, from the attack ledger) and a photo
+finish highlight when the top two are within one feature's value in the
+final 5 s. Complements #26's points breakdown and #21's ranked results.
+Risk: low. Acceptance: browser tests with a seeded ledger show the matrix and
+the highlight.
+
+### B14. Presentation polish
+
+Tone mapping (ACES or AgX) and output color checks; subtle bloom on lit
+inserts; contact shadows; real models or textures for the shooter lanes and
+feeds, which still render as grey boxes; a drain flash at the defending
+corner; toolbar icons for Pause, Fullscreen and Exit with keyboard shortcuts
+in tooltips. Risk: medium (performance on low-end GPUs). Acceptance: frame
+budget and draw-call budget hold; screenshots reviewed.
 
 ## Larger efforts
 
-- **L1. Ramps and the RETURN/CROSSFIRE diverter.** The laboratory route work is
-  extensive but not integrated. Needs a route, defendability and energy pass.
-- **L2. Locks and multiball.** Drop-bank lock, two-lock multiball, reservoir feed
-  and the free-ball cap. The core state machine and laboratory hardware exist.
-- **L3. Production art and audio.** Replace draft textures and sounds, complete
-  the asset manifest, and run the visual and listening review.
-- **L4. Eight-ball performance and soak.** Measure the browser at eight balls,
-  remove the per-microstep allocations (B1) and make the CI soak green.
+- **L1. Ramps and the RETURN/CROSSFIRE diverter.** The laboratory route work
+  is extensive but not integrated. Needs a route, defendability and energy
+  pass. Depends on §1.
+- **L2. Locks and multiball.** Drop-bank lock, two-lock multiball, reservoir
+  feed and the free-ball cap. The core state machine and laboratory hardware
+  exist. Depends on §1.
+- **L3. Production art and audio.** Replace draft textures and sounds,
+  complete the asset manifest, and run the visual and listening review.
+- **L4. Eight-ball performance and soak.** Measure the browser at eight
+  balls, remove the per-microstep allocations (B1) and make the CI soak green.
+  The soak currently fails because extra balls never go live (§1.1), so §1
+  comes first.
 - **L5. Human playtest.** Use `docs/validation/control-sheet.md` and
   `docs/validation/human-playtest.md` with a release candidate.
 
@@ -159,7 +435,8 @@ keyboard-accessible and leads into the lobby.
 - A shot power gauge in the shooter while charging.
 - An attack-incoming edge glow when an opponent's attributed ball is projected
   toward your drain.
-- A results podium with medals and a points breakdown.
+- A results podium with medals and a points breakdown (#21 ranks players and
+  highlights the winner; #26 adds a breakdown).
 - Dynamic table lighting that sweeps with the ball.
 - Haptic patterns for score, drain and attack.
 - Practice drills with highlighted targets and a shot counter.
@@ -169,25 +446,51 @@ keyboard-accessible and leads into the lobby.
 
 ## Risks
 
+- The table does not route balls into play (§1); every gameplay feature
+  downstream of the launch is untested in real play.
 - The eight-ball soak and browser performance gate are unverified; the current
   frame budget is measured with four balls.
-- The experimental mechanism laboratories are large and mostly uninstalled. Do not
-  let them drift into the shipped path without a route and defendability pass.
-- The asset manifest has historically hash-pinned UI source files; a source edit
-  can break `assets:validate`. Prefer the build fingerprint for source identity.
-- Determinism and replay identity are only as strong as the table, rules and asset
-  fingerprints; keep them wired into the release build.
+- The experimental mechanism laboratories are large and mostly uninstalled. Do
+  not let them drift into the shipped path without a route and defendability
+  pass.
+- The asset manifest hash-pins code-built assets: `src/ui/lobby.ts`,
+  `src/ui/game-view.ts` and eight physics sources (`src/physics/*` and
+  `src/simulation/physics/crownWorld.ts`) by SHA-256 and byte budget. A source
+  edit breaks `assets:validate` unless `npm run assets:refresh-code` (#17) is
+  run. Longer term, prefer the build fingerprint for source identity.
+- Determinism and replay identity are only as strong as the table, rules and
+  asset fingerprints; keep them wired into the release build.
 
 ## Non-goals
 
 - Changing the physical rules or scoring table; PLAN.md is the contract.
-- Replacing the draft art and audio in this pass; that is a production pipeline.
+- Replacing the draft art and audio in this pass; that is a production
+  pipeline.
 - Online play, accounts, matchmaking, AI opponents and mobile touch controls.
+- Two- and three-player competitive balance (PLAN lists it as later work).
+
+## Process notes
+
+- **The GLM reviewer does not run.** The review job skips with "ZAI_API_KEY
+  is not configured", so PRs get no automated review until the secret exists.
+- **Concurrent agents.** Several review passes ran concurrently on
+  2026-12-01; at least one pushed directly to `main`, and their PR sets
+  overlap (see above).
+- **Testing tips.**
+  - Run Playwright with a private copy of the config on a unique port when
+    several checkouts run at once. Vite refuses a second dev server for the
+    same directory unless started with `--bypass-lock`.
+  - Headless screenshots at device scale factor 2 freeze
+    `requestAnimationFrame` for 300–367 ms and trigger the intentional
+    performance pause; take in-play screenshots at scale 1 or while paused.
+  - The dev fixture `advance(n)` must run in the same frame as the countdown
+    end (see `advanceFullMatch`/`advanceAfterCountdown` in the browser tests),
+    or the next frame sees a >250 ms gap and pauses.
 
 ## Appendix: review evidence
 
-The review inspected the full source, tests, scripts and validation docs, and ran
-the checks listed above. Key source locations:
+The reviews inspected the full source, tests, scripts and validation docs, and
+ran the checks listed above. Key source locations:
 
 - Render loop, HUD, results, pause and input: `src/ui/game-view.ts`.
 - Lobby and device assignment: `src/ui/lobby.ts`.
@@ -198,6 +501,14 @@ the checks listed above. Key source locations:
 - Asset gate: `scripts/validate-assets.ts`, `assets/manifests/assets.json`.
 - Browser fixtures: `tests/browser/flow.spec.ts`.
 
-The review also used headless Chromium captures at 1280×720, 1024×768 and
-390×844, plus an independent vision-model critique of the lobby, settings,
-gameplay, pause and results screens.
+Evidence gathered:
+
+- Headless Chromium captures at 1280×720, 1024×768 and 390×844, plus an
+  independent vision-model critique of the lobby, settings, gameplay, pause
+  and results screens.
+- Headless simulations of unattended matches that traced ball positions over
+  time, and runtime collider ablation of the shooter lanes.
+- An independent render-loop profile in Chromium (Metal): rAF gaps, shader
+  program counts, allocation rates.
+- An independent rules review of the default game path (scoring, inventory,
+  results boundary, determinism, recovery).
