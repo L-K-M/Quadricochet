@@ -586,7 +586,10 @@ export function validateAssets(
       error("creationDate must be YYYY-MM-DD");
     if (!Number.isSafeInteger(a.revision) || (a.revision as number) < 1)
       error("revision must be positive");
-    if (!Number.isSafeInteger(a.byteBudget) || (a.byteBudget as number) <= 0)
+    if (
+      a.kind !== "ui-code" &&
+      (!Number.isSafeInteger(a.byteBudget) || (a.byteBudget as number) <= 0)
+    )
       error("byteBudget must be positive");
     if (!Array.isArray(a.sourcePaths) || !a.sourcePaths.length)
       error("sourcePaths must identify retained sources");
@@ -619,6 +622,9 @@ export function validateAssets(
       a.kind === "parametric" ||
       a.kind === "ui-code" ||
       (allowDraft && a.status === "draft" && a.runtimePath === null);
+    // UI code identity is covered by the build fingerprint, which hashes every
+    // source file. A per-file budget or digest here breaks on every UI edit.
+    const sourceCode = a.kind === "ui-code";
     let file: string | null;
     if (
       sourceOnly &&
@@ -636,10 +642,12 @@ export function validateAssets(
       registerRuntime(file);
     }
     const bytes = readFileSync(file);
-    if (typeof a.byteBudget === "number" && bytes.length > a.byteBudget)
-      error("byte budget exceeded");
-    const digest = createHash("sha256").update(bytes).digest("hex");
-    if (a.sha256 !== digest) error("sha256 does not match file contents");
+    if (!sourceCode) {
+      if (typeof a.byteBudget === "number" && bytes.length > a.byteBudget)
+        error("byte budget exceeded");
+      const digest = createHash("sha256").update(bytes).digest("hex");
+      if (a.sha256 !== digest) error("sha256 does not match file contents");
+    }
     const extension = extname(file).toLowerCase();
     if (id.startsWith("audio.")) {
       const compressed = extension === ".opus" || extension === ".ogg";
