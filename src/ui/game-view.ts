@@ -928,7 +928,7 @@ export class GameView {
       const staticRailColliders = [
         ...this.game.kickers
           .map((kicker) => kicker.collider)
-          .filter((collider): collider is RAPIER.Collider => !!collider),
+          .filter((collider) => collider !== null),
         ...this.game.lanes.flatMap((lane) =>
           lane.colliders.filter(
             (collider) =>
