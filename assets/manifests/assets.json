@@ -970,8 +970,8 @@
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 2,
-      "sha256": "f4c5b2eb867f4d093652174bfd2eecb685ee772316fbe908cee34fd941268bc7",
+      "revision": 3,
+      "sha256": "2d958d8bd393e2ce276a98191c5844d755b317cb080ca5793be5ba0ebc1f316a",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",

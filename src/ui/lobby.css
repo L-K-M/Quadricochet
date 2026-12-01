@@ -1,32 +1,70 @@
 .lobby {
   color: #edf3f4;
-  background: #14232b;
-  padding: 1.5rem;
-  max-width: 72rem;
+  background: radial-gradient(120% 80% at 50% 0%, #1b303a 0%, #14232b 55%);
+  padding: 0.6rem 1.25rem 0.5rem;
+  max-width: 76rem;
   margin: auto;
   font:
-    1rem/1.5 system-ui,
+    1rem/1.45 system-ui,
     sans-serif;
+}
+.lobby-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid #2c4350;
+}
+.lobby-header h1 {
+  margin: 0;
+  font-size: 1.9rem;
+}
+.lobby .tagline {
+  margin: 0.15rem 0 0;
+  color: #a9c0c7;
+  font-size: 0.9rem;
+}
+.identity-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: #c6d6da;
 }
 .lobby .seat-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.5rem;
+}
+.lobby-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.5rem;
 }
 .lobby fieldset {
-  border: 1px solid #92a8ae;
-  border-radius: 0.4rem;
-  margin: 0.5rem 0;
-  padding: 1rem;
+  border: 1px solid #33505d;
+  border-radius: 0.6rem;
+  margin: 0;
+  padding: 0.65rem;
+  background: #182a33;
 }
 .lobby label {
   display: block;
-  margin: 0.5rem 0;
+  margin: 0.35rem 0;
+  font-size: 0.9rem;
 }
 .lobby button,
 .lobby select {
   font: inherit;
-  padding: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.4rem;
 }
 .lobby :focus-visible {
   outline: 3px solid #ffe184;
@@ -41,9 +79,9 @@
 }
 .control-diagram {
   display: block;
-  width: min(100%, 10rem);
+  width: min(100%, 7.5rem);
   height: auto;
-  margin: 0.25rem auto 0.75rem;
+  margin: 0.15rem auto 0.4rem;
 }
 .control-outline {
   fill: none;
@@ -94,16 +132,16 @@
   }
 }
 .lobby fieldset.player-1 {
-  border-color: #e8aa43;
+  border-top: 3px solid #e8aa43;
 }
 .lobby fieldset.player-2 {
-  border-color: #49c8dc;
+  border-top: 3px solid #49c8dc;
 }
 .lobby fieldset.player-3 {
-  border-color: #e15ca3;
+  border-top: 3px solid #e15ca3;
 }
 .lobby fieldset.player-4 {
-  border-color: #74cb81;
+  border-top: 3px solid #74cb81;
 }
 .lobby fieldset.player-1 legend {
   color: #e8aa43;
@@ -116,4 +154,28 @@
 }
 .lobby fieldset.player-4 legend {
   color: #74cb81;
+}
+.lobby-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.lobby-start [data-start] {
+  background: #ffe184;
+  color: #102028;
+  border-color: #ffe184;
+  font-weight: 700;
+}
+.lobby-start [data-start]:disabled {
+  background: #33505d;
+  color: #8fa6ad;
+  border-color: #33505d;
+  font-weight: 400;
+}
+.build-version {
+  margin: 0.35rem 0 0;
+  text-align: center;
+  color: #7f979f;
+  font-size: 0.75rem;
 }
