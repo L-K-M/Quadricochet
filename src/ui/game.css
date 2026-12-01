@@ -19,6 +19,48 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.score-plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid #2b4250;
+  border-radius: 0.4rem;
+  background: #102029cc;
+}
+.score-plate b {
+  font-size: 1.15rem;
+}
+.hud .brand {
+  align-self: center;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #92a8ae;
+}
+}
+.chip {
+  width: 0.65em;
+  height: 0.65em;
+  display: inline-block;
+  flex: none;
+}
+.p1 .chip {
+  background: #e8aa43;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.p2 .chip {
+  background: #49c8dc;
+  border-radius: 1px;
+}
+.p3 .chip {
+  background: #e15ca3;
+  transform: rotate(45deg);
+}
+.p4 .chip {
+  background: #74cb81;
+  border-radius: 50%;
+}
 .hud > :first-child {
   text-align: left;
 }

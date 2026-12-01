@@ -418,7 +418,7 @@ export class GameView {
         this.input.key(code, true, performance.now());
       }
       this.input.discardPending();
-      root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud" data-hud></div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud" data-hud-bottom></div><div class="game-actions"><button type="button" data-pause>Pause</button><button type="button" data-fullscreen>Enter fullscreen</button><button type="button" data-exit>${selection.mode === "practice" ? "Exit to lobby" : "Abandon match"}</button>${selection.mode === "practice" ? '<button type="button" data-reset>Reset practice</button>' : ""}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
+      root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud" data-hud></div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud" data-hud-bottom></div><div class="game-actions"><button type="button" data-pause>Pause</button><button type="button" data-fullscreen>Enter fullscreen</button><button type="button" data-exit>${selection.mode === "practice" ? "Exit to lobby" : "Abandon match"}</button>${selection.mode === "practice" ? '<button type="button" data-reset>Reset practice</button>' : ""}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">${import.meta.env.DEV ? "Development greybox: mechanical features and production presentation are incomplete." : ""}</p></section>`;
       window.scrollTo(0, 0);
       this.frame = root.querySelector<HTMLElement>("[data-frame]")!;
       this.overlay = root.querySelector<HTMLElement>("[data-overlay]")!;
@@ -2138,8 +2138,8 @@ export class GameView {
     const hud = `${players.map((p) => this.game.rules.ledger.score(p)).join(":")}:${time}`;
     if (hud !== this.lastHud) {
       const score = (player: PlayerId) => this.game.rules.ledger.score(player);
-      this.hud.innerHTML = `<span>▲ Player 1: ${score(1)}</span><span>${time}s</span><span>■ Player 2: ${score(2)}</span>`;
-      this.hudBottom.innerHTML = `<span>● Player 4: ${score(4)}</span><span></span><span>◆ Player 3: ${score(3)}</span>`;
+      this.hud.innerHTML = `<span class="score-plate p1"><span class="chip"></span>Player 1 <b>${score(1)}</b></span><span class="timer">${time}s</span><span class="score-plate p2"><span class="chip"></span>Player 2 <b>${score(2)}</b></span>`;
+      this.hudBottom.innerHTML = `<span class="score-plate p4"><span class="chip"></span>Player 4 <b>${score(4)}</b></span><span class="brand">Quadricochet</span><span class="score-plate p3"><span class="chip"></span>Player 3 <b>${score(3)}</b></span>`;
       this.lastHud = hud;
     }
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
