@@ -1,0 +1,66 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import { GameSimulation } from "../src/simulation/game";
+import { spawnSteelBall } from "../src/simulation/physics/crownWorld";
+import { searchSwitchContact } from "../src/physics/contact-switch";
+
+await RAPIER.init();
+const microsteps = Number(process.env.MIDPOINT_TRACE_MICROSTEPS ?? 4);
+const game = new GameSimulation(null, 4, 144, 0, microsteps, false, false, true);
+for (const old of game.getBallBodies()) game.world.removeRigidBody(old.body);
+const balls = ([-1, 1] as const).flatMap((side) =>
+  ([-1, 1] as const).map((end) => ({
+    id: `midpoint-${side}-${end}`,
+    ...spawnSteelBall(game.world, {
+      x: side * 1.1745257,
+      y: 0.0583,
+      z: end * 0.0631455,
+    }),
+  })),
+);
+game.world.propagateModifiedBodyPositionsToColliders();
+const nearby = (p: { x: number; y: number; z: number }) => {
+  const found: object[] = [];
+  game.world.forEachCollider((other) => {
+    const contact = other.contactShape(
+      new RAPIER.Ball(0.0135),
+      p,
+      { x: 0, y: 0, z: 0, w: 1 },
+      0,
+    );
+    if (contact && contact.distance < 0.01)
+      found.push({
+        handle: other.handle,
+        distance: contact.distance,
+        type: other.shape.type,
+        translation: other.translation(),
+        parent: other.parent()?.handle ?? null,
+      });
+  });
+  return found;
+};
+for (let step = 0; step < 7200 * microsteps; step++) {
+  game.world.step();
+  for (const kicker of game.kickers)
+    kicker.step(game.world, Math.floor(step / microsteps), balls);
+  if (step % (240 * microsteps) === 0) {
+    const contacts = game.kickers.map((kicker) =>
+      balls.map((ball) => {
+        const c = searchSwitchContact(game.world, kicker.collider, ball);
+        return c ? `${ball.id}:${c.distance.toFixed(5)}` : null;
+      }).filter(Boolean),
+    );
+    process.stdout.write(
+        JSON.stringify({
+          step,
+          contacts,
+          nearby: nearby(balls[0].body.translation()).slice(0, 8),
+          balls: balls.map((b) => ({
+            id: b.id,
+            p: b.body.translation(),
+            v: b.body.linvel(),
+          })),
+        }) + "\n",
+      );
+  }
+}
+game.dispose();

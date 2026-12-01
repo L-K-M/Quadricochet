@@ -1,0 +1,6 @@
+Use case: product-mockup
+Asset type: style/reference board for a four-player pinball video game, not a construction diagram.
+Primary request: Show a premium electromechanical pinball machine in an overhead study with a separate compact material board. The table has four equivalent player corners around one shared open central surface. Treat all geometry as illustrative and do not imply mechanically validated placement.
+Style: believable physical machine, refined and restrained. Dark navy lacquered playfield, thin cream linework, brushed and chromed steel, red rubber, translucent inserts and plastics, subtle clearcoat wear, visible screws and brackets. Four distinguishable corner accents in blue, red, green and gold, each with a simple unique geometric marker.
+Composition: overhead machine study plus close material samples; avoid perspective distortion in the study. Mechanical openings must remain visually legible.
+Constraints: no brand logos, copied graphics, readable invented text, fantasy energy, floating machinery, or painted fake holes. Neutral studio lighting; plausible physical components.

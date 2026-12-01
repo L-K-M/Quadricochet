@@ -1,0 +1,13 @@
+Use case: stylized-concept
+Asset type: production raster atlas of four drop-target face decals for a pinball machine, one 2048x2048 PNG in a precise 2x2 grid.
+Quadrant order: top-left amber triangle with numeral 1; top-right cyan square with numeral 2; bottom-right magenta diamond with numeral 3; bottom-left green circle with numeral 4.
+Each quadrant is a flat cream phenolic rectangular target face with rounded corners, a thin antique-brass border, a large corner-color geometric shape centered, and a clearly legible cream numeral.
+Style/medium: authentic vintage electromechanical silkscreen print, subtle aged ink variation, crisp registration.
+Composition/framing: camera exactly perpendicular, no perspective.
+Lighting: flat, diffuse, neutral and even like a scanned screen print: no cast shadows, highlights, shine, bevels, 3D depth, hardware, holes or reflections.
+Text (verbatim): "1" "2" "3" "4" only, each appearing once in its specified quadrant.
+Avoid: extra text, logos, watermark.
+
+Reference role: assets/source/concepts/concept-machine-v3.png — style-reference.
+Generator: Codex imagegen skill / built-in image-generation tool, 2026-11-29.
+Note: the generator returned 1254x1254; the retained source is that native output.

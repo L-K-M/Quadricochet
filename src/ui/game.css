@@ -1,0 +1,110 @@
+.game-shell {
+  box-sizing: border-box;
+  width: min(100%, calc((100dvh - 11rem) * 16 / 9 + 1rem));
+  max-width: 110rem;
+  margin: auto;
+  padding: 0.5rem;
+  color: #eef5f5;
+  font:
+    1rem/1.4 system-ui,
+    sans-serif;
+}
+.hud {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2rem;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.hud > :first-child {
+  text-align: left;
+}
+.hud > :last-child {
+  text-align: right;
+}
+.game-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #0d171d;
+  overflow: hidden;
+}
+.game-shell:fullscreen {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #101c24;
+}
+.game-shell:fullscreen .game-frame {
+  width: min(100%, calc((100vh - 9rem) * 16 / 9));
+  flex: none;
+}
+.game-frame canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.game-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: white;
+  text-align: center;
+  font-size: clamp(1rem, 3vw, 2.5rem);
+  text-shadow: 0 2px 8px #000;
+}
+.game-overlay > div {
+  pointer-events: auto;
+  padding: 1rem;
+  background: #102029e8;
+  border: 1px solid #adc2c8;
+  border-radius: 0.5rem;
+}
+.results-panel {
+  max-width: 95%;
+  max-height: 95%;
+  overflow: auto;
+  font-size: clamp(0.85rem, 1.4vw, 1.15rem);
+}
+.game-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.game-actions button,
+.game-overlay button {
+  font: inherit;
+  padding: 0.4rem 0.8rem;
+}
+.game-shell :focus-visible {
+  outline: 3px solid #ffe184;
+  outline-offset: 3px;
+}
+.game-note {
+  font-size: 0.85rem;
+  color: #c1d1d3;
+}
+.ball-marker {
+  position: absolute;
+  --marker-x: 9px;
+  --marker-y: -18px;
+  transform: translate(var(--marker-x), var(--marker-y));
+  font:
+    700 12px/1 system-ui,
+    sans-serif;
+  color: white;
+  background: #17242b;
+  border: 1px solid white;
+  border-radius: 50%;
+  padding: 2px 4px;
+  pointer-events: none;
+}

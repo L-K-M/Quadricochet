@@ -1,0 +1,12 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import { GameSimulation } from "../src/simulation/game";
+(async () => {
+await RAPIER.init();
+for (const pads of [true, false]) {
+  const game = new GameSimulation(null, 4, 144, 0, 4, false, false, false, false, pads);
+  const shapes: string[] = [];
+  game.world.forEachCollider((c) => { if (shapes.length < 6) shapes.push(String((c as any).shape?.type ?? (c as any).shape)); });
+  console.log("pads", pads, "first6", shapes.join(","));
+  game.dispose();
+}
+})();

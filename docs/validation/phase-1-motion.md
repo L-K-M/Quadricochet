@@ -1,0 +1,17 @@
+# Phase 1 motion increment
+
+The flipper motion sampler is an isolated laboratory primitive, not a game or a completed physics gate. It samples a 55-degree smoothstep rise over 70 ms and return over 90 ms at a configurable fixed microstep count. Reversals preserve position but restart the smoothstep at zero velocity; the resulting acceleration discontinuity needs physical contact testing. Tests check the stroke, sampled speed, reversal and microstep timing. The solver, contact forces, attribution, CCD and all acceptance fixtures remain outstanding.
+
+Opus 5.5 and GPT-6.2 Sol reviewed this increment independently. Both identified the original fixed 480 Hz sampling as incompatible with a higher microstep count and identified insufficient speed and timing assertions. The sampler and tests were updated. Their review did not certify the game or the complete physics gate.
+
+Further laboratory work added a position-based corner flipper, per-pair impulse collection, reflected drain cutouts, provisional barriers and sumps, and fixed-step input experiments. Controlled fixtures cover all eight lower flipper orientations, center-gap drains, a passive energy sample, ball-to-ball and rail contacts. These are narrow tests, not the 10,000-shot gate or a playable match. A headless Chromium visit rendered the lab without page errors; it is not a gameplay or release test.
+
+Sol 6.2 and Opus 5.5 reviewed the corner flipper. They identified the missing physical collar, incomplete contact proof and missing drain fixture. A subsequent Sol geometry review found cutout symmetry and connectivity issues and a collar fall-line reversal. The mesh was changed to reflected quadrant construction with a connectivity fixture, and the failed collar experiment was withdrawn; final geometry still needs complete clearance, release-grid and mirrored-shot validation. A later Opus geometry review did not finish.
+
+A preliminary spring-plunger fixture uses 600 N/m, 0.15 kg effective mass, 0.08 N·s/m damping and 40 mm maximum compression. At 65% compression the ideal stored spring energy is 0.2028 J. A guarded 8° laboratory lane measured approximately 1.0424 m/s at 0.35 m; the earlier 150 N/m starting value failed that fixture. The kinematic plunger transfers energy through collision. Its speed and energy accounting, reproducibility across four actual table lanes, and minimum reliable charge are not yet calibrated; these figures are not release sign-off.
+
+`npx tsx scripts/flipper-shots.ts 10000` produced zero missed contacts for seed 144 in a deliberately narrow stationary flat-flipper fixture, with centered normal shots at 0.5–12 m/s. This is not the phase 1 adversarial gate: it does not cover zero-speed starts, moving flippers, tip/root grazing, height extremes, opposing contacts or two moving balls.
+
+`npx tsx scripts/moving-flipper-shots.ts 10000` produced zero missed contacts for seed 145 in another narrow fixture: a rising flat flipper, mid-shaft shots at 2–12 m/s and varied stroke phases. This too is not the full adversarial gate; low-speed catches, returning flippers, tip/root grazes, sloped full assemblies, two moving balls and event attribution remain open.
+
+The provisional bare-table 24-point, five-second release grid initially ended with four slow balls near corner barriers. Angling those barriers toward each drain changed the same diagnostic to 24 drained, zero slow or escaped. This is a small geometry diagnostic, not the required full release grid: it excludes completed hardware, powered mechanisms and controlled shot fixtures.

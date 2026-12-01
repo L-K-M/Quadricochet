@@ -1,0 +1,25 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import { GameSimulation } from "../src/simulation/game";
+import { spawnSteelBall } from "../src/simulation/physics/crownWorld";
+
+await RAPIER.init();
+const microsteps = 4;
+const game = new GameSimulation(null, 4, 144, 0, microsteps, false, false, true);
+for (const old of game.getBallBodies()) game.world.removeRigidBody(old.body);
+const ball = {
+  id: "midpoint--1--1",
+  ...spawnSteelBall(game.world, { x: -1.1745257, y: 0.0583, z: -0.0631455 }),
+};
+game.world.propagateModifiedBodyPositionsToColliders();
+for (let step = 0; step < 400 * microsteps; step++) {
+  game.world.step();
+  for (const kicker of game.kickers)
+    kicker.step(game.world, Math.floor(step / microsteps), [ball]);
+  if (step % (20 * microsteps) === 0) {
+    const p = ball.body.translation(), v = ball.body.linvel();
+    process.stdout.write(
+      JSON.stringify({ step, x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z }) + "\n",
+    );
+  }
+}
+game.dispose();

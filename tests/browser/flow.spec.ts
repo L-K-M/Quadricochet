@@ -1,0 +1,2432 @@
+import { test, expect, type Page } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+for (const outcome of ["ok", "missing", "corrupt"] as const) {
+  test(`playfield artwork ${outcome} leaves a usable game surface`, async ({
+    page,
+  }) => {
+    const artUrl = /\/assets\/textures\/playfield-base-v\d+\.png$/;
+    if (outcome !== "ok")
+      await page.route(artUrl, (route) =>
+        outcome === "missing"
+          ? route.abort()
+          : route.fulfill({
+              status: 200,
+              contentType: "image/png",
+              body: "invalid image",
+            }),
+      );
+    await page.goto("/");
+    const ready = page
+      .locator('[data-player="1"]')
+      .getByRole("button", { name: "Ready" });
+    await expect(ready).toBeVisible();
+    for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+      for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+    await expect(ready).toBeEnabled();
+    await ready.click();
+    const loaded =
+      outcome !== "ok"
+        ? null
+        : page.waitForResponse((response) => artUrl.test(response.url()));
+    await page.getByRole("button", { name: "Start practice" }).click();
+    const canvas = page.locator("canvas");
+    await expect(canvas).toBeVisible();
+    const status = page.locator("[data-art-status]");
+    if (outcome !== "ok") {
+      await expect(status).toHaveText(/plain surface/);
+      await expect(canvas).toHaveAttribute("data-playfield-art", "fallback");
+    } else {
+      expect((await loaded!)!.status()).toBe(200);
+      await expect(status).toBeHidden();
+      await expect(canvas).toHaveAttribute("data-playfield-art", "ready");
+    }
+    await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+    await page.keyboard.press("q");
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() =>
+            window
+              .__quadricochetFixture!.appliedCommands()
+              .some(
+                (command) =>
+                  command.player === 1 &&
+                  command.action === "left" &&
+                  command.pressed,
+              ),
+          ),
+        { timeout: 10000 },
+      )
+      .toBe(true);
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  });
+}
+
+test("target, spinner and fixed rail renders follow their physical bodies", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  await expect(ready).toBeVisible();
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await ready.click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  const alignment = await page.evaluate(() => {
+    window.__quadricochetFixture!.advance(0);
+    return window.__quadricochetFixture!.mechanismAlignment();
+  });
+  expect(alignment.targetErrors).toHaveLength(12);
+  expect(alignment.spinnerErrors).toHaveLength(4);
+  for (const error of [...alignment.targetErrors, ...alignment.spinnerErrors])
+    expect(error).toBeLessThan(0.00001);
+  expect(alignment.railErrors.length).toBeGreaterThan(20);
+  for (const error of alignment.railErrors) expect(error).toBeLessThan(0.001);
+});
+
+test("a stalled frame explains the performance pause and freezes the clock", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__quadricochetFixture!.appliedCommands().length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  await page.evaluate(() => {
+    const until = performance.now() + 350;
+    while (performance.now() < until) {
+      // Block one frame deliberately; the game must pause rather than skip ticks.
+    }
+  });
+  await expect(page.locator("[data-pause-reason]")).toContainText(
+    "could not keep up",
+  );
+  const tick = await page.evaluate(
+    () => window.__quadricochetFixture!.advance(0).tick,
+  );
+  await page.waitForTimeout(200);
+  expect(
+    await page.evaluate(() => window.__quadricochetFixture!.advance(0).tick),
+  ).toBe(tick);
+  const commandsBeforeResume = await page.evaluate(
+    () => window.__quadricochetFixture!.appliedCommands().length,
+  );
+  await page.getByRole("button", { name: "Ready player 1" }).click();
+  await page.getByRole("button", { name: "Resume countdown" }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__quadricochetFixture!.appliedCommands().length,
+        ),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(commandsBeforeResume);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.locator("[data-pause-reason]")).toContainText(
+    "press launch or select Ready",
+  );
+});
+
+test("ball ownership markers follow the rendered camera projection", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  await expect(ready).toBeVisible();
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await ready.click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const positions = window.__quadricochetFixture!.markerProjection();
+        return positions.length
+          ? Math.max(
+              ...positions.map((p) =>
+                Math.max(
+                  Math.abs(p.expectedX - p.actualX),
+                  Math.abs(p.expectedY - p.actualY),
+                ),
+              ),
+            )
+          : Infinity;
+      }),
+    )
+    .toBeLessThan(0.001);
+});
+
+for (const viewport of ["narrow", "short"] as const) {
+  test(`ownership badges remain inside a ${viewport} game frame`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page
+      .getByRole("combobox", { name: "Corner", exact: true })
+      .selectOption("2");
+    const ready = page
+      .locator('[data-player="2"]')
+      .getByRole("button", { name: "Ready" });
+    await expect(ready).toBeVisible();
+    for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+      for (const key of ["u", "i", "o"]) await page.keyboard.press(key);
+    await ready.click();
+    await page.getByRole("button", { name: "Start practice" }).click();
+    await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+    if (viewport === "short") {
+      await page.setViewportSize({ width: 1280, height: 210 });
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+    }
+    const result = await page.evaluate(() => {
+      const frame = document.querySelector<HTMLElement>("[data-frame]")!;
+      let foundEdge = false;
+      let clipped = false;
+      for (let i = 0; i < 130; i++) {
+        window.__quadricochetFixture!.advance(8);
+        const marker = frame.querySelector<HTMLElement>(
+          ".ball-marker:not([hidden])",
+        );
+        if (!marker || Number.parseFloat(marker.style.left) < 94) continue;
+        foundEdge = true;
+        const box = marker.getBoundingClientRect(),
+          bounds = frame.getBoundingClientRect();
+        if (
+          box.left < bounds.left - 0.5 ||
+          box.right > bounds.right + 0.5 ||
+          box.top < bounds.top - 0.5 ||
+          box.bottom > bounds.bottom + 0.5
+        )
+          clipped = true;
+      }
+      return { foundEdge, clipped };
+    });
+    expect(result).toEqual({ foundEdge: true, clipped: false });
+    if (viewport === "short") {
+      const marker = page.locator(".ball-marker:visible").first();
+      await marker.evaluate((element) => {
+        (element as HTMLElement).style.fontSize = "20px";
+      });
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      await page.evaluate(() => window.__quadricochetFixture!.advance(0));
+      const boxes = await marker.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const frame = element.closest("[data-frame]")!.getBoundingClientRect();
+        return {
+          height: box.height,
+          clipped:
+            box.left < frame.left - 0.5 ||
+            box.right > frame.right + 0.5 ||
+            box.top < frame.top - 0.5 ||
+            box.bottom > frame.bottom + 0.5,
+        };
+      });
+      expect(boxes.height).toBeGreaterThan(20);
+      expect(boxes.clipped).toBe(false);
+      await marker.evaluate((element) => {
+        (element as HTMLElement).style.paddingBottom = "7px";
+      });
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      await page.evaluate(() => window.__quadricochetFixture!.advance(0));
+      const padded = await marker.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const frame = element.closest("[data-frame]")!.getBoundingClientRect();
+        return { height: box.height, bottom: box.bottom - frame.bottom };
+      });
+      expect(padded.height).toBeGreaterThan(boxes.height);
+      expect(padded.bottom).toBeLessThanOrEqual(0.5);
+    }
+  });
+}
+
+test("a delayed art load cannot affect a later practice session", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  let release!: () => void;
+  let requested!: () => void;
+  let finished!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const firstRequest = new Promise<void>((resolve) => {
+    requested = resolve;
+  });
+  const firstFinished = new Promise<void>((resolve) => {
+    finished = resolve;
+  });
+  await page.addInitScript(() => {
+    const descriptor = Object.getOwnPropertyDescriptor(
+      HTMLImageElement.prototype,
+      "src",
+    )!;
+    let imageNumber = 0;
+    Object.defineProperty(HTMLImageElement.prototype, "src", {
+      ...descriptor,
+      set(value: string) {
+        descriptor.set!.call(
+          this,
+          /playfield-base-v\d+\.png$/.test(value)
+            ? `${value}?art-session=${++imageNumber}`
+            : value,
+        );
+      },
+    });
+  });
+  let first = true;
+  await page.route(
+    /\/assets\/textures\/playfield-base-v\d+\.png\?art-session=\d+$/,
+    async (route) => {
+      if (first) {
+        first = false;
+        requested();
+        await held;
+        await route
+          .fulfill({
+            status: 200,
+            contentType: "image/png",
+            body: "invalid old image",
+          })
+          .catch(() => {});
+        finished();
+        return;
+      }
+      await route.continue().catch(() => {});
+    },
+  );
+  try {
+    await page.goto("/");
+    const ready = page
+      .locator('[data-player="1"]')
+      .getByRole("button", { name: "Ready" });
+    await expect(ready).toBeVisible();
+    for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+      for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+    await ready.click();
+    await page.getByRole("button", { name: "Start practice" }).click();
+    await firstRequest;
+    await page.getByRole("button", { name: "Exit to lobby" }).click();
+    await expect(ready).toBeVisible();
+    for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+      for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+    await ready.click();
+    await page.getByRole("button", { name: "Start practice" }).click();
+    await expect(page.locator("canvas")).toHaveAttribute(
+      "data-playfield-art",
+      "ready",
+    );
+    release();
+    await firstFinished;
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    await expect(page.locator("canvas")).toHaveAttribute(
+      "data-playfield-art",
+      "ready",
+    );
+    await expect(page.locator("[data-art-status]")).toBeHidden();
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    release();
+  }
+});
+
+// Start the accelerated match on the same animation frame as the end of the
+// real countdown. A fixed sleep can leave the game running in software WebGL
+// long enough to trigger the intentional performance pause before the fixture.
+async function advanceFullMatch(page: Page, heldCode?: string) {
+  return page.evaluate(
+    (heldCode) =>
+      new Promise<{ tick: number; phase: string }>((resolve, reject) => {
+        let sawCountdown = false;
+        let finished = false;
+        const timeout = setTimeout(() => {
+          finished = true;
+          reject(new Error("The match countdown did not finish in time"));
+        }, 10000);
+        const wait = () => {
+          if (finished) return;
+          const overlay = document.querySelector("[data-overlay]");
+          const text = overlay?.textContent?.trim() ?? "";
+          if (/^[123]$/.test(text)) sawCountdown = true;
+          if (text.includes("Paused")) {
+            finished = true;
+            clearTimeout(timeout);
+            reject(new Error(`The match paused before the fixture: ${text}`));
+          } else if (sawCountdown && text === "") {
+            finished = true;
+            clearTimeout(timeout);
+            try {
+              if (heldCode)
+                window.dispatchEvent(
+                  new KeyboardEvent("keydown", {
+                    code: heldCode,
+                    bubbles: true,
+                  }),
+                );
+              resolve(window.__quadricochetFixture!.advance(43200));
+            } catch (error) {
+              reject(error);
+            }
+          } else {
+            requestAnimationFrame(wait);
+          }
+        };
+        requestAnimationFrame(wait);
+      }),
+    heldCode,
+  );
+}
+
+test("browser decodes the synthetic Opus release-format fixture", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const decoded = await page.evaluate(async () => {
+    const response = await fetch("/tests/fixtures/synthetic-tone.opus");
+    if (!response.ok) throw new Error(`Opus fixture HTTP ${response.status}`);
+    const context = new AudioContext();
+    try {
+      const audio = await context.decodeAudioData(await response.arrayBuffer());
+      return { channels: audio.numberOfChannels, duration: audio.duration };
+    } finally {
+      await context.close();
+    }
+  });
+  expect(decoded.channels).toBe(1);
+  expect(decoded.duration).toBeGreaterThan(0.05);
+  expect(decoded.duration).toBeLessThan(0.2);
+});
+
+test("browser decodes the compressed draft sound candidates", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const decoded = await page.evaluate(async () => {
+    const context = new AudioContext();
+    try {
+      return await Promise.all(
+        [
+          "mech-click",
+          "flipper-recording",
+          "metal-clank",
+          "ratchet",
+          "launch-click",
+          "target-tap",
+          "drain-drop",
+          "bank-chime",
+          "rolling-noise",
+        ].map(async (name) => {
+          const response = await fetch(`/assets/draft-audio/${name}.opus`);
+          if (!response.ok)
+            throw new Error(`Sound ${name}: HTTP ${response.status}`);
+          const audio = await context.decodeAudioData(
+            await response.arrayBuffer(),
+          );
+          return { channels: audio.numberOfChannels, duration: audio.duration };
+        }),
+      );
+    } finally {
+      await context.close();
+    }
+  });
+  expect(decoded).toHaveLength(9);
+  for (const sound of decoded) {
+    expect([1, 2]).toContain(sound.channels);
+    expect(sound.duration).toBeGreaterThan(0);
+  }
+});
+
+test("draft sounds fall back to WAV when compressed decoding fails", async ({
+  page,
+}) => {
+  const names = [
+    "mech-click",
+    "flipper-recording",
+    "metal-clank",
+    "ratchet",
+    "launch-click",
+    "target-tap",
+    "drain-drop",
+    "bank-chime",
+    "rolling-noise",
+  ];
+  const wavRequests: string[] = [],
+    opusRequests: string[] = [],
+    wavHashes: string[] = [];
+  const expectedHashes = names.map((name) =>
+    createHash("sha256")
+      .update(
+        readFileSync(
+          new URL(`../../public/assets/audio/${name}.wav`, import.meta.url),
+        ),
+      )
+      .digest("hex"),
+  );
+  await page.addInitScript(() => {
+    const create = AudioContext.prototype.createBuffer;
+    AudioContext.prototype.createBuffer = function (...args) {
+      const buffer = create.apply(this, args);
+      const state = window as unknown as { pcmBuffers?: number };
+      state.pcmBuffers = (state.pcmBuffers ?? 0) + 1;
+      return buffer;
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const state = window as unknown as { startedSoundLengths?: number[] };
+      (state.startedSoundLengths ??= []).push(this.buffer?.length ?? 0);
+      return start.apply(this, args);
+    };
+  });
+  page.on("request", (request) => {
+    if (
+      request.resourceType() === "fetch" &&
+      /\.wav(?:\?|$)/.test(request.url())
+    )
+      wavRequests.push(request.url());
+  });
+  page.on("response", (response) => {
+    if (
+      response.request().resourceType() === "fetch" &&
+      /\.wav(?:\?|$)/.test(response.url())
+    )
+      void response.body().then((bytes) => {
+        wavHashes.push(createHash("sha256").update(bytes).digest("hex"));
+      });
+  });
+  await page.route(/\.opus(?:\?|$)/, (route) => {
+    if (route.request().resourceType() === "fetch") {
+      opusRequests.push(route.request().url());
+      return route.fulfill({
+        status: 200,
+        contentType: "audio/ogg",
+        body: "invalid opus",
+      });
+    }
+    return route.continue();
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect
+    .poll(() =>
+      names.every((name) =>
+        opusRequests.some((url) => url.includes(`${name}.opus`)),
+      ),
+    )
+    .toBe(true);
+  await expect
+    .poll(() =>
+      names.every((name) =>
+        wavRequests.some((url) => url.includes(`${name}.wav`)),
+      ),
+    )
+    .toBe(true);
+  await expect
+    .poll(() => wavHashes)
+    .toEqual(expect.arrayContaining(expectedHashes));
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window as unknown as { pcmBuffers?: number }).pcmBuffers ?? 0,
+      ),
+    )
+    .toBeGreaterThanOrEqual(names.length);
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  const flipperSamples = 19404; // 0.44 seconds at the retained 44.1 kHz WAV rate.
+  const before = await page.evaluate(
+    (length) =>
+      (
+        (window as unknown as { startedSoundLengths?: number[] })
+          .startedSoundLengths ?? []
+      ).filter((value) => value === length).length,
+    flipperSamples,
+  );
+  await page.keyboard.down("q");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (length) =>
+          (
+            (window as unknown as { startedSoundLengths?: number[] })
+              .startedSoundLengths ?? []
+          ).filter((value) => value === length).length,
+        flipperSamples,
+      ),
+    )
+    .toBeGreaterThan(before);
+  await page.keyboard.up("q");
+});
+test("keyboard practice lobby, pause and exit", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  const seat = page.locator('[data-player="1"]');
+  await expect(seat.getByRole("button", { name: "Ready" })).toBeDisabled();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await seat.getByRole("button", { name: "Ready" }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  const bounds = await page.evaluate(() => {
+    const frame = document
+      .querySelector("[data-frame]")!
+      .getBoundingClientRect();
+    const topHud = document
+      .querySelector("[data-hud]")!
+      .getBoundingClientRect();
+    const bottomHud = document
+      .querySelector("[data-hud-bottom]")!
+      .getBoundingClientRect();
+    const actions = document
+      .querySelector(".game-actions")!
+      .getBoundingClientRect();
+    return {
+      scrollY: window.scrollY,
+      frameTop: frame.top,
+      topHudTop: topHud.top,
+      bottomHudBottom: bottomHud.bottom,
+      actionsBottom: actions.bottom,
+      viewport: window.innerHeight,
+    };
+  });
+  expect(bounds.scrollY).toBe(0);
+  expect(bounds.frameTop).toBeGreaterThanOrEqual(0);
+  expect(bounds.topHudTop).toBeGreaterThanOrEqual(0);
+  expect(bounds.bottomHudBottom).toBeLessThanOrEqual(bounds.viewport);
+  expect(bounds.actionsBottom).toBeLessThanOrEqual(bounds.viewport);
+  await page.waitForTimeout(3500);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  const resume = page.getByRole("button", { name: "Resume countdown" });
+  await expect(resume).toBeDisabled();
+  await page.getByRole("button", { name: "Ready player 1" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(resume).toBeEnabled();
+  await expect(resume).toBeFocused();
+  await resume.click();
+  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
+  await page.getByRole("button", { name: "Exit to lobby" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("keyboard remapping persists and is used by the lobby", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Player 1 left: KeyQ" }).click();
+  await page.keyboard.press("z");
+  await expect(
+    page.getByRole("button", { name: "Player 1 left: KeyZ" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+  const seat = page.locator('[data-player="1"]');
+  await expect(seat).toContainText("left (Z)");
+  for (const key of ["z", "w", "e"]) await page.keyboard.press(key);
+  await expect(seat.getByRole("button", { name: "Ready" })).toBeEnabled();
+  await page.reload();
+  await expect(page.locator('[data-player="1"]')).toContainText("left (Z)");
+});
+
+test("keyboard remapping keeps focus and identifies its seat", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const binding = page.getByRole("button", { name: "Player 1 left: KeyQ" });
+  await binding.focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("status")).toContainText(
+    "reserved for menu navigation",
+  );
+  await expect(binding).toBeFocused();
+  await page.keyboard.press("w");
+  await expect(page.getByRole("status")).toContainText("already assigned");
+  await expect(binding).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Player 1 left: KeyQ" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Reset mappings" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Reset mappings" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Player 1 left: KeyQ" }).click();
+  await page.getByRole("button", { name: "Reset gamepad mappings" }).click();
+  await page.keyboard.press("z");
+  await expect(
+    page.getByRole("button", { name: "Player 1 left: KeyQ" }),
+  ).toBeVisible();
+});
+
+test("remapping cancels when the player selects another setting", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const binding = page.getByRole("button", { name: "Player 1 left: KeyQ" });
+  await binding.click();
+  const quality = page.getByLabel("Quality");
+  await quality.click();
+  await expect(page.getByRole("status")).toContainText("Remapping cancelled");
+  await quality.selectOption("low");
+  await page.keyboard.press("z");
+  await expect(binding).toBeVisible();
+  await binding.click();
+  await page.keyboard.press("z");
+  await expect(
+    page.getByRole("button", { name: "Player 1 left: KeyZ" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+  await expect(page.locator('[data-player="1"]')).toContainText("left (Z)");
+});
+
+test("remapping activated without a pointer cancels on focus change", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const binding = page.getByRole("button", { name: "Player 1 left: KeyQ" });
+  await page.getByLabel("Mute", { exact: true }).focus();
+  await binding.evaluate((button: HTMLButtonElement) => button.click());
+  await expect(binding).toBeFocused();
+  const quality = page.getByLabel("Quality");
+  await quality.focus();
+  await expect(page.getByRole("status")).toContainText("Remapping cancelled");
+  await page.keyboard.press("z");
+  await expect(quality).toBeFocused();
+  await expect(binding).toBeVisible();
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+  await page.reload();
+  await expect(page.locator('[data-player="1"]')).toContainText("left (Q)");
+});
+
+test("a remapped space launch does not activate a focused game button", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Player 1 launch: KeyE" }).click();
+  await page.keyboard.press("Space");
+  await expect(
+    page.getByRole("button", { name: "Player 1 launch: Space" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+  for (const key of ["q", "w", "Space"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await page
+    .locator("[data-frame] canvas")
+    .evaluate((canvas) => canvas.setAttribute("data-original", "yes"));
+  await page.getByRole("button", { name: "Reset practice" }).focus();
+  await page.keyboard.press("Space");
+  await expect(
+    page.locator('[data-frame] canvas[data-original="yes"]'),
+  ).toHaveCount(1);
+});
+
+test("a repeated held launch after blur does not acknowledge a paused seat", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("blur"));
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "e",
+        code: "KeyE",
+        repeat: true,
+        bubbles: true,
+      }),
+    );
+  });
+  await page.waitForTimeout(100);
+  await expect(
+    page.getByRole("button", { name: "Ready player 1" }),
+  ).toBeEnabled();
+  await page.keyboard.press("e");
+  await expect(
+    page.getByRole("button", { name: "Resume countdown" }),
+  ).toBeEnabled();
+});
+
+test("a tap after countdown is applied on the first simulation tick", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await page.evaluate(() => {
+    const overlay = document.querySelector("[data-overlay]")!;
+    let sawCountdown = /^[123]$/.test(overlay.textContent?.trim() ?? "");
+    const observer = new MutationObserver(() => {
+      const value = overlay.textContent?.trim() ?? "";
+      if (/^[123]$/.test(value)) sawCountdown = true;
+      if (sawCountdown && value === "") {
+        observer.disconnect();
+        window.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "q",
+            code: "KeyQ",
+            bubbles: true,
+          }),
+        );
+        window.dispatchEvent(
+          new KeyboardEvent("keyup", { key: "q", code: "KeyQ", bubbles: true }),
+        );
+      }
+    });
+    observer.observe(overlay, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          window
+            .__quadricochetFixture!.appliedCommands()
+            .some(
+              (command) =>
+                command.player === 1 &&
+                command.action === "left" &&
+                command.pressed,
+            ),
+        ),
+      { timeout: 10000 },
+    )
+    .toBe(true);
+  const edges = await page.evaluate(() =>
+    window
+      .__quadricochetFixture!.appliedCommands()
+      .filter((command) => command.player === 1 && command.action === "left"),
+  );
+  expect(edges.map(({ tick, pressed }) => [tick, pressed])).toEqual([
+    [0, false],
+    [0, true],
+    [0, false],
+  ]);
+});
+
+test("held flipper survives lobby start and practice reset", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator('[data-player="1"] [data-device]')).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.keyboard.down("q");
+  await page.keyboard.down("e");
+  await page.getByRole("button", { name: "Start practice" }).click();
+  const firstCommand = () =>
+    page.evaluate(
+      () =>
+        window
+          .__quadricochetFixture!.appliedCommands()
+          .find(
+            (command) => command.player === 1 && command.action === "left",
+          ) ?? null,
+    );
+  await expect
+    .poll(firstCommand, { timeout: 10000 })
+    .toMatchObject({ tick: 0, pressed: true });
+  const initialLaunch = () =>
+    page.evaluate(() =>
+      window
+        .__quadricochetFixture!.appliedCommands()
+        .find((command) => command.player === 1 && command.action === "launch"),
+    );
+  expect(await initialLaunch()).toMatchObject({ tick: 0, pressed: false });
+  await page.keyboard.up("e");
+  await page.keyboard.down("e");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window
+            .__quadricochetFixture!.appliedCommands()
+            .filter(
+              (command) => command.player === 1 && command.action === "launch",
+            )
+            .at(-1)?.pressed,
+      ),
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "Reset practice" }).click();
+  await expect
+    .poll(firstCommand, { timeout: 10000 })
+    .toMatchObject({ tick: 0, pressed: true });
+  expect(await initialLaunch()).toMatchObject({ tick: 0, pressed: false });
+  await page.keyboard.up("q");
+  await page.keyboard.up("e");
+});
+
+test("fresh games carry a held gamepad flipper but require launch to be released", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const state = {
+      failNext: false,
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    (window as unknown as { testPad: typeof state }).testPad = state;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () => {
+        if (state.failNext) {
+          state.failNext = false;
+          throw new Error("temporarily unavailable");
+        }
+        return [{ index: 0, buttons: state.buttons }];
+      },
+    });
+  });
+  await page.goto("/");
+  const seat = page.locator('[data-player="1"]');
+  await expect(
+    seat.locator('[data-device] option[value="gamepad:0"]'),
+  ).toHaveCount(1);
+  await seat.locator("[data-device]").selectOption("gamepad:0");
+  const setButton = (index: number, pressed: boolean) =>
+    page.evaluate(
+      ({ index, pressed }) => {
+        const button = (
+          window as unknown as {
+            testPad: { buttons: { pressed: boolean; value: number }[] };
+          }
+        ).testPad.buttons[index];
+        button.pressed = pressed;
+        button.value = pressed ? 1 : 0;
+      },
+      { index, pressed },
+    );
+  for (const [index, action] of [
+    [4, "left"],
+    [5, "right"],
+    [0, "launch"],
+  ] as const) {
+    await setButton(index, true);
+    await expect(seat.locator(`[data-check="${action}"]`)).toHaveClass(
+      /tested/,
+    );
+    await setButton(index, false);
+    await expect(seat.locator(`[data-check="${action}"]`)).not.toHaveClass(
+      /active/,
+    );
+  }
+  await seat.getByRole("button", { name: "Ready" }).click();
+  await page.evaluate(() => {
+    const button = (
+      window as unknown as {
+        testPad: { buttons: { pressed: boolean; value: number }[] };
+      }
+    ).testPad.buttons[6];
+    button.pressed = false;
+    button.value = 0.6;
+  });
+  await expect(seat.locator('[data-check="left"]')).toHaveClass(/active/);
+  await page.evaluate(() => {
+    (
+      window as unknown as { testPad: { buttons: { value: number }[] } }
+    ).testPad.buttons[6].value = 0.45;
+  });
+  await page.waitForTimeout(100);
+  await expect(seat.locator('[data-check="left"]')).toHaveClass(/active/);
+  await setButton(0, true);
+  await expect(seat.locator('[data-check="launch"]')).toHaveClass(/active/);
+  const setLaunchValue = (value: number, pressed = false) =>
+    page.evaluate(
+      ({ value, pressed }) => {
+        const button = (
+          window as unknown as {
+            testPad: { buttons: { pressed: boolean; value: number }[] };
+          }
+        ).testPad.buttons[0];
+        button.pressed = pressed;
+        button.value = value;
+      },
+      { value, pressed },
+    );
+  await setLaunchValue(0.45);
+  await page.waitForTimeout(100);
+  await expect(seat.locator('[data-check="launch"]')).toHaveClass(/active/);
+  await page.evaluate(() => {
+    (window as unknown as { testPad: { failNext: boolean } }).testPad.failNext =
+      true;
+    document.querySelector<HTMLButtonElement>("[data-practice]")!.click();
+  });
+  const first = (action: "left" | "launch") =>
+    page.evaluate(
+      (action) =>
+        window
+          .__quadricochetFixture!.appliedCommands()
+          .find(
+            (command) => command.player === 1 && command.action === action,
+          ) ?? null,
+      action,
+    );
+  await expect
+    .poll(() => first("left"), { timeout: 10000 })
+    .toMatchObject({ tick: 0, pressed: true });
+  expect(await first("launch")).toMatchObject({ tick: 0, pressed: false });
+  await setButton(0, false);
+  await page.waitForTimeout(100);
+  await setButton(0, true);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window
+            .__quadricochetFixture!.appliedCommands()
+            .filter(
+              (command) => command.player === 1 && command.action === "launch",
+            )
+            .at(-1)?.pressed,
+      ),
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "Reset practice" }).click();
+  await expect
+    .poll(() => first("left"), { timeout: 10000 })
+    .toMatchObject({ tick: 0, pressed: true });
+  expect(await first("launch")).toMatchObject({ tick: 0, pressed: false });
+  await setButton(0, false);
+  await page.waitForTimeout(100);
+  await setLaunchValue(0.5, true);
+  await page.waitForTimeout(100);
+  await page.getByRole("button", { name: "Reset practice" }).click();
+  await setLaunchValue(0.6);
+  await expect
+    .poll(() => first("launch"), { timeout: 10000 })
+    .toMatchObject({ tick: 0, pressed: true });
+  await setButton(0, false);
+  await page.waitForTimeout(100);
+  await page.evaluate(() => {
+    const state = (
+      window as unknown as {
+        testPad: {
+          failNext: boolean;
+          buttons: { pressed: boolean; value: number }[];
+        };
+      }
+    ).testPad;
+    state.buttons[0] = { pressed: true, value: 1 };
+    state.failNext = true;
+    document.querySelector<HTMLButtonElement>("[data-reset]")!.click();
+  });
+  await expect
+    .poll(() => first("launch"), { timeout: 10000 })
+    .toMatchObject({ tick: 0, pressed: false });
+});
+
+test("a gamepad reconnected before the first launch still releases an inherited hold", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const state = {
+      failures: 0,
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    (window as unknown as { testPad: typeof state }).testPad = state;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () => {
+        if (state.failures > 0) {
+          state.failures--;
+          throw new Error("temporarily unavailable");
+        }
+        return [{ index: 0, buttons: state.buttons }];
+      },
+    });
+  });
+  await page.goto("/");
+  const seat = page.locator('[data-player="1"]');
+  await expect(
+    seat.locator('[data-device] option[value="gamepad:0"]'),
+  ).toHaveCount(1);
+  await seat.locator("[data-device]").selectOption("gamepad:0");
+  for (const [index, action] of [
+    [4, "left"],
+    [5, "right"],
+    [0, "launch"],
+  ] as const) {
+    await page.evaluate((index) => {
+      const b = (
+        window as unknown as {
+          testPad: { buttons: { pressed: boolean; value: number }[] };
+        }
+      ).testPad.buttons[index];
+      b.pressed = true;
+      b.value = 1;
+    }, index);
+    await expect(seat.locator(`[data-check="${action}"]`)).toHaveClass(
+      /tested/,
+    );
+    await page.evaluate((index) => {
+      const b = (
+        window as unknown as {
+          testPad: { buttons: { pressed: boolean; value: number }[] };
+        }
+      ).testPad.buttons[index];
+      b.pressed = false;
+      b.value = 0;
+    }, index);
+    await expect(seat.locator(`[data-check="${action}"]`)).not.toHaveClass(
+      /active/,
+    );
+  }
+  await seat.getByRole("button", { name: "Ready" }).click();
+  await page.evaluate(() => {
+    const state = (
+      window as unknown as {
+        testPad: {
+          failures: number;
+          buttons: { pressed: boolean; value: number }[];
+        };
+      }
+    ).testPad;
+    state.buttons[0] = { pressed: true, value: 1 };
+    state.failures = 2;
+    document.querySelector<HTMLButtonElement>("[data-practice]")!.click();
+  });
+  await expect(page.getByText(/controller disconnected/i)).toBeVisible();
+  const picker = page.locator('[data-pause-player="1"] select');
+  await expect(picker.locator('option[value="gamepad:0"]')).toHaveCount(1);
+  await picker.selectOption("gamepad:0");
+  await page.getByRole("button", { name: "Ready player 1" }).click();
+  await page.getByRole("button", { name: "Resume countdown" }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            window
+              .__quadricochetFixture!.appliedCommands()
+              .find(
+                (command) =>
+                  command.player === 1 && command.action === "launch",
+              ) ?? null,
+        ),
+      { timeout: 10000 },
+    )
+    .toMatchObject({ tick: 0, pressed: false });
+});
+
+test("disconnecting one seat preserves another seat's held analog flipper", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const state = {
+      connected: [true, true],
+      buttons: Array.from({ length: 2 }, () =>
+        Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+      ),
+    };
+    (window as unknown as { twoPads: typeof state }).twoPads = state;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () =>
+        state.connected.map((connected, index) =>
+          connected ? { index, buttons: state.buttons[index] } : null,
+        ),
+    });
+  });
+  await page.goto("/");
+  const seats = [1, 2, 3, 4].map((player) =>
+    page.locator(`[data-player="${player}"]`),
+  );
+  await expect(
+    seats[0].locator('[data-device] option[value="gamepad:0"]'),
+  ).toHaveCount(1);
+  await seats[0].locator("[data-device]").selectOption("gamepad:0");
+  await seats[1].locator("[data-device]").selectOption("gamepad:1");
+  for (let pad = 0; pad < 2; pad++)
+    for (const [index, action] of [
+      [4, "left"],
+      [5, "right"],
+      [0, "launch"],
+    ] as const) {
+      await page.evaluate(
+        ({ pad, index, pressed }) => {
+          const button = (
+            window as unknown as {
+              twoPads: { buttons: { pressed: boolean; value: number }[][] };
+            }
+          ).twoPads.buttons[pad][index];
+          button.pressed = pressed;
+          button.value = pressed ? 1 : 0;
+        },
+        { pad, index, pressed: true },
+      );
+      await expect(seats[pad].locator(`[data-check="${action}"]`)).toHaveClass(
+        /tested/,
+      );
+      await page.evaluate(
+        ({ pad, index }) => {
+          const button = (
+            window as unknown as {
+              twoPads: { buttons: { pressed: boolean; value: number }[][] };
+            }
+          ).twoPads.buttons[pad][index];
+          button.pressed = false;
+          button.value = 0;
+        },
+        { pad, index },
+      );
+      await expect(
+        seats[pad].locator(`[data-check="${action}"]`),
+      ).not.toHaveClass(/active/);
+    }
+  for (const key of ["j", "k", "l", "a", "s", "d"])
+    await page.keyboard.press(key);
+  for (const seat of seats)
+    await seat.getByRole("button", { name: "Ready" }).click();
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__quadricochetFixture!.appliedCommands().length,
+        ),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(0);
+  await page.evaluate(() => {
+    (
+      window as unknown as { twoPads: { buttons: { value: number }[][] } }
+    ).twoPads.buttons[1][6].value = 0.6;
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window
+          .__quadricochetFixture!.appliedCommands()
+          .some(
+            (command) =>
+              command.player === 2 &&
+              command.action === "left" &&
+              command.pressed,
+          ),
+      ),
+    )
+    .toBe(true);
+  await page.evaluate(() => {
+    (
+      window as unknown as { twoPads: { buttons: { value: number }[][] } }
+    ).twoPads.buttons[1][6].value = 0.45;
+  });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => {
+    (
+      window as unknown as { twoPads: { connected: boolean[] } }
+    ).twoPads.connected[0] = false;
+    const event = new Event("gamepaddisconnected");
+    Object.defineProperty(event, "gamepad", { value: { index: 0 } });
+    window.dispatchEvent(event);
+  });
+  await expect(page.getByText(/controller disconnected/i)).toBeVisible();
+  await page
+    .locator('[data-pause-player="1"] select')
+    .selectOption("keyboard:1");
+  for (const player of [1, 2, 3, 4])
+    await page.getByRole("button", { name: `Ready player ${player}` }).click();
+  const before = await page.evaluate(
+    () => window.__quadricochetFixture!.appliedCommands().length,
+  );
+  await page.getByRole("button", { name: "Resume countdown" }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          (before) =>
+            window
+              .__quadricochetFixture!.appliedCommands()
+              .slice(before)
+              .some(
+                (command) =>
+                  command.player === 2 &&
+                  command.action === "left" &&
+                  command.pressed,
+              ),
+          before,
+        ),
+      { timeout: 10000 },
+    )
+    .toBe(true);
+});
+
+test("a repeat after lobby blur does not restore a held flipper", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator('[data-player="1"] [data-device]')).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("blur"));
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "q",
+        code: "KeyQ",
+        repeat: true,
+        bubbles: true,
+      }),
+    );
+  });
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            window
+              .__quadricochetFixture!.appliedCommands()
+              .find(
+                (command) => command.player === 1 && command.action === "left",
+              ) ?? null,
+        ),
+      { timeout: 10000 },
+    )
+    .toMatchObject({ tick: 0, pressed: false });
+});
+
+test("a held remapped flipper from a pause picker resumes without acknowledging", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Player 1 left: KeyQ" }).click();
+  await page.keyboard.press("ArrowDown");
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+  for (const key of ["ArrowDown", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__quadricochetFixture!.appliedCommands().length,
+        ),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const picker = page.locator('[data-pause-player="1"] select');
+  await picker.dispatchEvent("keydown", {
+    key: "ArrowDown",
+    code: "ArrowDown",
+    bubbles: true,
+  });
+  await expect(
+    page.getByRole("button", { name: "Ready player 1" }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Ready player 1" }).click();
+  await page.getByRole("button", { name: "Resume countdown" }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          window
+            .__quadricochetFixture!.appliedCommands()
+            .some(
+              (command) =>
+                command.player === 1 &&
+                command.action === "left" &&
+                command.pressed,
+            ),
+        ),
+      { timeout: 10000 },
+    )
+    .toBe(true);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new KeyboardEvent("keyup", {
+        key: "ArrowDown",
+        code: "ArrowDown",
+        bubbles: true,
+      }),
+    ),
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window
+            .__quadricochetFixture!.appliedCommands()
+            .filter(
+              (command) => command.player === 1 && command.action === "left",
+            )
+            .at(-1)?.pressed,
+      ),
+    )
+    .toBe(false);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await picker.dispatchEvent("keydown", {
+    key: "ArrowDown",
+    code: "ArrowDown",
+    bubbles: true,
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await picker.dispatchEvent("keydown", {
+    key: "ArrowDown",
+    code: "ArrowDown",
+    repeat: true,
+    bubbles: true,
+  });
+  const previousCount = await page.evaluate(
+    () => window.__quadricochetFixture!.appliedCommands().length,
+  );
+  await page.getByRole("button", { name: "Ready player 1" }).click();
+  await page.getByRole("button", { name: "Resume countdown" }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__quadricochetFixture!.appliedCommands().length,
+        ),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(previousCount);
+  const resumed = await page.evaluate(
+    (count) => window.__quadricochetFixture!.appliedCommands().slice(count),
+    previousCount,
+  );
+  expect(
+    resumed.filter(
+      (command) => command.player === 1 && command.action === "left",
+    ),
+  ).toEqual([expect.objectContaining({ pressed: false })]);
+});
+
+test("arrow navigation in a device picker does not ready a remapped player", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Player 1 launch: KeyE" }).click();
+  await page.keyboard.press("ArrowDown");
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+  for (const key of ["q", "w", "ArrowDown"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.locator('[data-pause-player="1"] select').focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("button", { name: "Ready player 1" }),
+  ).toBeEnabled();
+});
+
+test("gamepad menu pauses practice and disconnect requires reassignment", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const state = {
+      connected: true,
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    (window as unknown as { testPad: typeof state }).testPad = state;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () =>
+        state.connected ? [{ index: 0, buttons: state.buttons }] : [],
+    });
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  const seat = page.locator('[data-player="1"]');
+  await seat.locator("[data-device]").selectOption("gamepad:0");
+  for (const index of [4, 5, 0]) {
+    await page.evaluate((i) => {
+      const b = (
+        window as unknown as {
+          testPad: { buttons: { pressed: boolean; value: number }[] };
+        }
+      ).testPad.buttons[i];
+      b.pressed = true;
+      b.value = 1;
+    }, index);
+    await page.waitForTimeout(100);
+    await page.evaluate((i) => {
+      const b = (
+        window as unknown as {
+          testPad: { buttons: { pressed: boolean; value: number }[] };
+        }
+      ).testPad.buttons[i];
+      b.pressed = false;
+      b.value = 0;
+    }, index);
+    await page.waitForTimeout(100);
+  }
+  await seat.getByRole("button", { name: "Ready" }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  await page.evaluate(() => {
+    (
+      window as unknown as { testPad: { buttons: { pressed: boolean }[] } }
+    ).testPad.buttons[9].pressed = true;
+  });
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  // A disconnect event must invalidate the seat even if the same index is
+  // already populated again before the next animation-frame poll.
+  await page.evaluate(() => {
+    const event = new Event("gamepaddisconnected");
+    Object.defineProperty(event, "gamepad", { value: { index: 0 } });
+    window.dispatchEvent(event);
+  });
+  await expect(page.getByText(/controller disconnected/i)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Resume countdown" }),
+  ).toBeDisabled();
+  await page.evaluate(() => {
+    const state = (
+      window as unknown as {
+        testPad: {
+          connected: boolean;
+          buttons: { pressed: boolean; value: number }[];
+        };
+      }
+    ).testPad;
+    state.connected = true;
+    state.buttons[0] = { pressed: false, value: 0.45 };
+  });
+  const reassignment = page.locator('[data-pause-player="1"] select');
+  await expect(reassignment.locator('option[value="gamepad:0"]')).toHaveCount(
+    1,
+  );
+  await reassignment.selectOption("gamepad:0");
+  await expect(page.locator('[data-pause-player="1"] select')).toBeFocused();
+  await page.evaluate(() => {
+    (
+      window as unknown as { testPad: { buttons: { value: number }[] } }
+    ).testPad.buttons[0].value = 0.6;
+  });
+  await page.waitForTimeout(100);
+  await expect(
+    page.getByRole("button", { name: "Ready player 1" }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    (
+      window as unknown as { testPad: { buttons: { value: number }[] } }
+    ).testPad.buttons[0].value = 0.4;
+  });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => {
+    (
+      window as unknown as { testPad: { buttons: { value: number }[] } }
+    ).testPad.buttons[0].value = 0.6;
+  });
+  await expect(page.getByRole("button", { name: "Ready ✓" })).toBeVisible();
+});
+
+test("disconnecting an unassigned gamepad updates the pause device list", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const state = {
+      connected: true,
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    (window as unknown as { sparePad: typeof state }).sparePad = state;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () =>
+        state.connected ? [{ index: 1, buttons: state.buttons }] : [],
+    });
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const device = page.locator('[data-pause-player="1"] select');
+  await expect(device.locator('option[value="gamepad:1"]')).toHaveCount(1);
+  await device.focus();
+  await page.evaluate(() => {
+    (
+      window as unknown as { sparePad: { connected: boolean } }
+    ).sparePad.connected = false;
+    const event = new Event("gamepaddisconnected");
+    Object.defineProperty(event, "gamepad", { value: { index: 1 } });
+    window.dispatchEvent(event);
+  });
+  await expect(device.locator('option[value="gamepad:1"]')).toHaveCount(0);
+  await expect(device).toBeFocused();
+});
+
+test("lobby help retains focus when a spare gamepad appears", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const state = {
+      connected: false,
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    (window as unknown as { sparePad: typeof state }).sparePad = state;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () =>
+        state.connected ? [{ index: 1, buttons: state.buttons }] : [],
+    });
+  });
+  await page.goto("/");
+  const help = page.getByText("How to play", { exact: true });
+  await help.focus();
+  await page.evaluate(() => {
+    (
+      window as unknown as { sparePad: { connected: boolean } }
+    ).sparePad.connected = true;
+  });
+  await expect(
+    page.locator('[data-player="1"] [data-device] option[value="gamepad:1"]'),
+  ).toHaveCount(1);
+  await expect(help).toBeFocused();
+});
+
+test("blocked Web Audio does not prevent a practice game", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "AudioContext", {
+      value: class {
+        constructor() {
+          throw new Error("audio blocked");
+        }
+      },
+    });
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  const seat = page.locator('[data-player="1"]');
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await seat.getByRole("button", { name: "Ready" }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("resizing and fullscreen preserve the 16:9 playfield", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  const frame = page.locator("[data-frame]");
+  const ratio = async () => {
+    const box = await frame.boundingBox();
+    if (!box) throw new Error("Missing game frame");
+    return box.width / box.height;
+  };
+  const backingMatchesFrame = async () =>
+    frame.evaluate((element) => {
+      const canvas = element.querySelector("canvas")!;
+      return Math.abs(
+        canvas.width -
+          element.getBoundingClientRect().width *
+            Math.min(devicePixelRatio, 1.5),
+      );
+    });
+  expect(await ratio()).toBeCloseTo(16 / 9, 2);
+  await page.setViewportSize({ width: 950, height: 760 });
+  await expect.poll(backingMatchesFrame).toBeLessThan(2);
+  await page.getByRole("button", { name: "Enter fullscreen" }).click();
+  await expect
+    .poll(async () => page.evaluate(() => !!document.fullscreenElement))
+    .toBe(true);
+  expect(await ratio()).toBeCloseTo(16 / 9, 2);
+  await expect.poll(backingMatchesFrame).toBeLessThan(2);
+  await expect(
+    page.getByRole("button", { name: "Exit fullscreen" }),
+  ).toBeVisible();
+  await page.evaluate(() => document.exitFullscreen());
+  const fullscreen = page.getByRole("button", { name: "Enter fullscreen" });
+  await expect(fullscreen).toBeVisible();
+  await page.locator(".game-shell").evaluate((shell) => {
+    Object.defineProperty(shell, "requestFullscreen", {
+      configurable: true,
+      value: () => Promise.reject(new Error("Fullscreen denied")),
+    });
+  });
+  await fullscreen.click();
+  await expect(page.locator("[data-fullscreen-status]")).toContainText(
+    "Fullscreen is unavailable",
+  );
+  await expect(fullscreen).toBeVisible();
+});
+
+test("an older fullscreen rejection cannot overwrite a later success", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await page.locator(".game-shell").evaluate((shell) => {
+    let calls = 0;
+    Object.defineProperty(shell, "requestFullscreen", {
+      configurable: true,
+      value: () => {
+        if (++calls === 1)
+          return new Promise<void>((_resolve, reject) => {
+            (
+              window as unknown as { rejectOldFullscreen: () => void }
+            ).rejectOldFullscreen = () =>
+              reject(new Error("old request denied"));
+          });
+        Object.defineProperty(document, "fullscreenElement", {
+          configurable: true,
+          value: shell,
+        });
+        document.dispatchEvent(new Event("fullscreenchange"));
+        return Promise.resolve();
+      },
+    });
+  });
+  await page.getByRole("button", { name: "Enter fullscreen" }).click();
+  await page.getByRole("button", { name: "Enter fullscreen" }).click();
+  await expect(
+    page.getByRole("button", { name: "Exit fullscreen" }),
+  ).toBeVisible();
+  await page.evaluate(() =>
+    (
+      window as unknown as { rejectOldFullscreen: () => void }
+    ).rejectOldFullscreen(),
+  );
+  await expect(page.locator("[data-fullscreen-status]")).toBeHidden();
+});
+
+test("four-seat match reaches results and requires rematch readiness", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  const keys = [
+    ["q", "w", "e"],
+    ["u", "i", "o"],
+    ["j", "k", "l"],
+    ["a", "s", "d"],
+  ];
+  for (let seat = 1; seat <= 4; seat++) {
+    for (const key of keys[seat - 1]) await page.keyboard.press(key);
+    await page
+      .locator(`[data-player="${seat}"]`)
+      .getByRole("button", { name: "Ready" })
+      .click();
+  }
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  const result = await advanceFullMatch(page, "KeyE");
+  expect(result).toEqual({ tick: 43200, phase: "results" });
+  await expect(
+    page.getByRole("heading", { name: "Match complete" }),
+  ).toBeVisible();
+  const rematch = page.getByRole("button", { name: "Rematch", exact: true });
+  await expect(rematch).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Ready player 1" }),
+  ).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Player 1 ready ✓" }),
+  ).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await page.keyboard.press("e");
+  await expect(
+    page.getByRole("button", { name: "Player 1 ready ✓" }),
+  ).toBeVisible();
+  for (let seat = 2; seat <= 4; seat++) {
+    await page.getByRole("button", { name: `Ready player ${seat}` }).focus();
+    await page.keyboard.press("Enter");
+  }
+  await expect(rematch).toBeEnabled();
+  await expect(rematch).toBeFocused();
+  await rematch.click();
+  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
+});
+
+test("abandoning a competitive match returns to the lobby without a winner", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  const keys = [
+    ["q", "w", "e"],
+    ["u", "i", "o"],
+    ["j", "k", "l"],
+    ["a", "s", "d"],
+  ];
+  for (let seat = 1; seat <= 4; seat++) {
+    for (const key of keys[seat - 1]) await page.keyboard.press(key);
+    await page
+      .locator(`[data-player="${seat}"]`)
+      .getByRole("button", { name: "Ready" })
+      .click();
+  }
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  await page.getByRole("button", { name: "Abandon match" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Previous match abandoned" }),
+  ).toContainText("no winner");
+  await expect(
+    page.getByRole("heading", { name: "Match complete" }),
+  ).toHaveCount(0);
+});
+
+test("a missing competitive controller enables abandonment after thirty seconds", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const state = {
+      connected: true,
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    (window as unknown as { testPad: typeof state }).testPad = state;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () =>
+        state.connected ? [{ index: 0, buttons: state.buttons }] : [],
+    });
+  });
+  await page.goto("/");
+  const first = page.locator('[data-player="1"]');
+  await first.locator("[data-device]").selectOption("gamepad:0");
+  for (const index of [4, 5, 0]) {
+    await page.evaluate((i) => {
+      const b = (
+        window as unknown as {
+          testPad: { buttons: { pressed: boolean; value: number }[] };
+        }
+      ).testPad.buttons[i];
+      b.pressed = true;
+      b.value = 1;
+    }, index);
+    await expect(
+      first.locator(
+        `[data-check="${index === 4 ? "left" : index === 5 ? "right" : "launch"}"]`,
+      ),
+    ).toHaveClass(/active/);
+    await page.evaluate((i) => {
+      const b = (
+        window as unknown as {
+          testPad: { buttons: { pressed: boolean; value: number }[] };
+        }
+      ).testPad.buttons[i];
+      b.pressed = false;
+      b.value = 0;
+    }, index);
+    await expect(
+      first.locator(
+        `[data-check="${index === 4 ? "left" : index === 5 ? "right" : "launch"}"]`,
+      ),
+    ).not.toHaveClass(/active/);
+  }
+  await first.getByRole("button", { name: "Ready" }).click();
+  for (const [seat, keys] of [
+    [2, ["u", "i", "o"]],
+    [3, ["j", "k", "l"]],
+    [4, ["a", "s", "d"]],
+  ] as const) {
+    for (const key of keys) await page.keyboard.press(key);
+    await page
+      .locator(`[data-player="${seat}"]`)
+      .getByRole("button", { name: "Ready" })
+      .click();
+  }
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.evaluate(() => {
+    (
+      window as unknown as { testPad: { connected: boolean } }
+    ).testPad.connected = false;
+    const event = new Event("gamepaddisconnected");
+    Object.defineProperty(event, "gamepad", { value: { index: 0 } });
+    window.dispatchEvent(event);
+  });
+  const abandon = page.getByRole("button", { name: "Abandon match" });
+  await expect(abandon).toBeDisabled();
+  await page.evaluate(() =>
+    window.__quadricochetFixture!.setMissingElapsed(29000),
+  );
+  await expect(abandon).toBeDisabled();
+  await page.evaluate(() =>
+    window.__quadricochetFixture!.setMissingElapsed(30100),
+  );
+  await expect(abandon).toBeEnabled();
+  await page.evaluate(() => {
+    (
+      window as unknown as { testPad: { connected: boolean } }
+    ).testPad.connected = true;
+  });
+  const device = page.locator('[data-pause-player="1"] select');
+  await expect(device.locator('option[value="gamepad:0"]')).toHaveCount(1);
+  await page.keyboard.down("u");
+  await device.selectOption("gamepad:0");
+  for (let seat = 1; seat <= 4; seat++)
+    await page.getByRole("button", { name: `Ready player ${seat}` }).click();
+  await page.getByRole("button", { name: "Resume countdown" }).click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          window
+            .__quadricochetFixture!.appliedCommands()
+            .some(
+              (command) =>
+                command.player === 2 &&
+                command.action === "left" &&
+                command.pressed,
+            ),
+        ),
+      { timeout: 10000 },
+    )
+    .toBe(true);
+  await page.evaluate(() => {
+    (
+      window as unknown as { testPad: { connected: boolean } }
+    ).testPad.connected = false;
+    const event = new Event("gamepaddisconnected");
+    Object.defineProperty(event, "gamepad", { value: { index: 0 } });
+    window.dispatchEvent(event);
+  });
+  await expect(abandon).toBeEnabled();
+  await page.keyboard.up("u");
+  await abandon.click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Previous match abandoned" }),
+  ).toContainText("no winner");
+});
+
+test("lobby diagrams show both flippers for each held side", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator('[data-player="1"]')).toBeVisible();
+  for (const [player, keys, launcherSide, launcherX] of [
+    [1, ["q", "w", "e"], "right", 116],
+    [2, ["u", "i", "o"], "left", 4],
+    [3, ["j", "k", "l"], "right", 116],
+    [4, ["a", "s", "d"], "left", 4],
+  ] as const) {
+    const seat = page.locator(`[data-player="${player}"]`);
+    const diagram = seat.locator(".control-diagram");
+    await expect(diagram).toHaveAttribute("role", "img");
+    await expect(diagram).toHaveAttribute(
+      "aria-label",
+      new RegExp(`launcher is on your ${launcherSide}`),
+    );
+    await expect(seat.locator('[data-diagram="launch"]')).toHaveAttribute(
+      "d",
+      `M ${launcherX} 56 V 34`,
+    );
+    await expect(seat.locator(".control-left-upper")).toHaveAttribute(
+      "d",
+      "M 12 22 L 41 16",
+    );
+    for (const [key, action, count] of [
+      [keys[0], "left", 2],
+      [keys[1], "right", 2],
+      [keys[2], "launch", 1],
+    ] as const) {
+      await page.keyboard.down(key);
+      await expect(
+        seat.locator(`[data-diagram="${action}"].active`),
+      ).toHaveCount(count);
+      await page.keyboard.up(key);
+      await expect(
+        seat.locator(`[data-diagram="${action}"].active`),
+      ).toHaveCount(0);
+    }
+  }
+});
+
+test("simultaneous flipper check shows every held control and clears releases", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const status = page.locator("[data-rollover]");
+  await expect(status).toContainText("0 of 8");
+  const keys = ["q", "w", "u", "i", "j", "k", "a", "s"];
+  for (const key of keys) await page.keyboard.down(key);
+  await expect(status).toContainText("8 of 8");
+  await expect(status).toContainText("P4 right");
+  await page.keyboard.up("s");
+  await expect(status).toContainText("7 of 8");
+  for (const key of keys.slice(0, -1)) await page.keyboard.up(key);
+  await expect(status).toContainText("0 of 8");
+});
+
+test("WebGL 2 failure explains the problem and returns to the lobby", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...args: unknown[]
+    ) {
+      if (type === "webgl2") return null;
+      return Reflect.apply(original, this, [type, ...args]);
+    } as typeof original;
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  const seat = page.locator('[data-player="1"]');
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await seat.getByRole("button", { name: "Ready" }).click();
+  await page.getByRole("button", { name: "Start practice" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/WebGL 2 is unavailable/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Return to lobby" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Return to lobby" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+});
+
+test("a failed practice reset offers a return to the lobby", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await page.evaluate(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...args: unknown[]
+    ) {
+      return type === "webgl2"
+        ? null
+        : Reflect.apply(original, this, [type, ...args]);
+    } as typeof original;
+  });
+  await page.getByRole("button", { name: "Reset practice" }).click();
+  await expect(page.getByText(/WebGL 2 is unavailable/)).toBeVisible();
+  await page.getByRole("button", { name: "Return to lobby" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+});
+
+test("gamepad mappings persist and the lobby tests the remapped button", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const state = {
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    (window as unknown as { testPad: typeof state }).testPad = state;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () => [{ index: 0, buttons: state.buttons }],
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page
+    .getByLabel("Player 1 left primary", { exact: true })
+    .selectOption("2");
+  await expect(
+    page
+      .getByLabel("Player 1 left primary", { exact: true })
+      .locator('option[value="9"]'),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+  const seat = page.locator('[data-player="1"]');
+  await expect(
+    seat.locator('[data-device] option[value="gamepad:0"]'),
+  ).toHaveCount(1);
+  await seat.locator("[data-device]").selectOption("gamepad:0");
+  await page.evaluate(() => {
+    const state = window as unknown as { announcements: number };
+    state.announcements = 0;
+    new MutationObserver(() => state.announcements++).observe(
+      document.querySelector("[data-rollover]")!,
+      { childList: true, characterData: true, subtree: true },
+    );
+  });
+  await page.waitForTimeout(150);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { announcements: number }).announcements,
+    ),
+  ).toBe(0);
+  await page.evaluate(() => {
+    const b = (
+      window as unknown as {
+        testPad: { buttons: { pressed: boolean; value: number }[] };
+      }
+    ).testPad.buttons[2];
+    b.pressed = true;
+    b.value = 1;
+  });
+  await expect(seat.locator('[data-check="left"]')).toHaveClass(/active/);
+  await expect(seat.locator('[data-diagram="left"].active')).toHaveCount(2);
+  await page.evaluate(() => {
+    const b = (
+      window as unknown as {
+        testPad: { buttons: { pressed: boolean; value: number }[] };
+      }
+    ).testPad.buttons[2];
+    b.pressed = false;
+    b.value = 0;
+  });
+  await expect(seat.locator('[data-check="left"]')).not.toHaveClass(/active/);
+  await expect(seat.locator('[data-diagram="left"].active')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(
+    page.getByLabel("Player 1 left primary", { exact: true }),
+  ).toHaveValue("2");
+});
+
+test("a controller disconnected at results can be reassigned before rematch", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await page.addInitScript(() => {
+    const state = {
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    (window as unknown as { testPad: typeof state }).testPad = state;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () => [{ index: 0, buttons: state.buttons }],
+    });
+  });
+  await page.goto("/");
+  const first = page.locator('[data-player="1"]');
+  await expect(
+    first.locator('[data-device] option[value="gamepad:0"]'),
+  ).toHaveCount(1);
+  await first.locator("[data-device]").selectOption("gamepad:0");
+  for (const [index, action] of [
+    [4, "left"],
+    [5, "right"],
+    [0, "launch"],
+  ] as const) {
+    await page.evaluate((i) => {
+      const b = (
+        window as unknown as {
+          testPad: { buttons: { pressed: boolean; value: number }[] };
+        }
+      ).testPad.buttons[i];
+      b.pressed = true;
+      b.value = 1;
+    }, index);
+    await expect(first.locator(`[data-check="${action}"]`)).toHaveClass(
+      /tested/,
+    );
+    await page.evaluate((i) => {
+      const b = (
+        window as unknown as {
+          testPad: { buttons: { pressed: boolean; value: number }[] };
+        }
+      ).testPad.buttons[i];
+      b.pressed = false;
+      b.value = 0;
+    }, index);
+  }
+  await first.getByRole("button", { name: "Ready" }).click();
+  for (const [seat, keys] of [
+    [2, ["u", "i", "o"]],
+    [3, ["j", "k", "l"]],
+    [4, ["a", "s", "d"]],
+  ] as const) {
+    for (const key of keys) await page.keyboard.press(key);
+    await page
+      .locator(`[data-player="${seat}"]`)
+      .getByRole("button", { name: "Ready" })
+      .click();
+  }
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  const result = await advanceFullMatch(page);
+  expect(result).toEqual({ tick: 43200, phase: "results" });
+  await expect(
+    page.getByRole("heading", { name: "Match complete" }),
+  ).toBeVisible();
+  const ranking = await page.locator(".results-panel ol").textContent();
+  await page.evaluate(() => {
+    const event = new Event("gamepaddisconnected");
+    Object.defineProperty(event, "gamepad", { value: { index: 0 } });
+    window.dispatchEvent(event);
+  });
+  const select = page.locator('[data-result-player="1"] select');
+  await expect(select).toHaveValue("");
+  await expect(select.locator('option[value="gamepad:0"]')).toHaveCount(1);
+  await select.selectOption("gamepad:0");
+  await expect(page.locator('[data-result-player="1"] select')).toBeFocused();
+  expect(await page.locator(".results-panel ol").textContent()).toBe(ranking);
+  for (let seat = 1; seat <= 4; seat++)
+    await page.getByRole("button", { name: `Ready player ${seat}` }).click();
+  await expect(
+    page.getByRole("button", { name: "Rematch", exact: true }),
+  ).toBeEnabled();
+});
+
+test("a presentation failure after the final tick keeps the results and rematch controls", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    const request = window.requestAnimationFrame.bind(window);
+    const cancel = window.cancelAnimationFrame.bind(window);
+    const pending = new Set<number>();
+    Object.assign(window, { recoveryFrames: pending });
+    window.requestAnimationFrame = (callback) => {
+      const id = request((time) => {
+        pending.delete(id);
+        callback(time);
+      });
+      pending.add(id);
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => {
+      pending.delete(id);
+      cancel(id);
+    };
+  });
+  await page.goto("/");
+  await expect(page.locator('[data-player="1"] [data-device]')).toBeVisible();
+  const keys = [
+    ["q", "w", "e"],
+    ["u", "i", "o"],
+    ["j", "k", "l"],
+    ["a", "s", "d"],
+  ];
+  for (let seat = 1; seat <= 4; seat++) {
+    for (const key of keys[seat - 1]) await page.keyboard.press(key);
+    await page
+      .locator(`[data-player="${seat}"]`)
+      .getByRole("button", { name: "Ready" })
+      .click();
+  }
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  expect(await advanceFullMatch(page)).toEqual({
+    tick: 43200,
+    phase: "results",
+  });
+  await expect(
+    page.getByRole("heading", { name: "Match complete" }),
+  ).toBeVisible();
+  const ranking = await page.locator(".results-panel ol li").allTextContents();
+  await page.evaluate(() => {
+    const frame = document.querySelector<HTMLElement>("[data-frame]")!;
+    frame.getBoundingClientRect = () => {
+      throw new Error("simulated presentation failure");
+    };
+    window.dispatchEvent(new Event("resize"));
+    Reflect.deleteProperty(frame, "getBoundingClientRect");
+  });
+  await expect(page.locator(".game-note")).toContainText(
+    "Final results are preserved.",
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (window as unknown as { recoveryFrames: Set<number> }).recoveryFrames
+            .size,
+      ),
+    )
+    .toBe(1);
+  await expect(
+    page.getByRole("heading", { name: "Match complete" }),
+  ).toBeVisible();
+  await expect(page.locator(".results-panel ol li")).toHaveText(ranking);
+  await page.evaluate(() => {
+    const pad = {
+      index: 0,
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    Object.assign(window, { recoveryPad: pad });
+    Object.defineProperty(navigator, "getGamepads", {
+      configurable: true,
+      value: () => [pad],
+    });
+  });
+  const device = page.locator('[data-result-player="1"] select');
+  await expect(device.locator('option[value="gamepad:0"]')).toHaveCount(1);
+  await device.selectOption("gamepad:0");
+  await page.waitForTimeout(100);
+  await page.evaluate(() => {
+    const pad = (
+      window as unknown as {
+        recoveryPad: { buttons: { pressed: boolean; value: number }[] };
+      }
+    ).recoveryPad;
+    pad.buttons[0] = { pressed: true, value: 1 };
+  });
+  await expect(
+    page.getByRole("button", { name: "Player 1 ready ✓" }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    const pad = (
+      window as unknown as {
+        recoveryPad: { buttons: { pressed: boolean; value: number }[] };
+      }
+    ).recoveryPad;
+    Object.defineProperty(pad.buttons[9], "pressed", {
+      get: () => {
+        throw new Error("simulated controller failure");
+      },
+    });
+  });
+  await expect(page.locator(".game-note")).toContainText(
+    "Controller polling stopped:",
+  );
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { recoveryFrames: Set<number> }).recoveryFrames
+          .size,
+    ),
+  ).toBe(0);
+  await expect(page.locator('[data-result-player="1"] select')).toHaveValue("");
+  await page
+    .locator('[data-result-player="1"] select')
+    .selectOption("keyboard:1");
+  for (let seat = 1; seat <= 4; seat++)
+    await page.getByRole("button", { name: `Ready player ${seat}` }).click();
+  await expect(
+    page.getByRole("button", { name: "Rematch", exact: true }),
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Return to lobby" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  await page.waitForTimeout(100);
+  expect(errors).toEqual([]);
+});

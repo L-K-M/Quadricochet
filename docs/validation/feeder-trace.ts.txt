@@ -1,0 +1,38 @@
+import RAPIER from "@dimforge/rapier3d-compat";
+import { createCrownWorld, spawnSteelBall } from "../src/simulation/physics/crownWorld";
+import { ShooterLane } from "../src/physics/shooter-lane";
+import { ShooterFeedLab } from "../src/physics/shooter-feed-lab";
+import { cornerFrame, cornerPoint } from "../src/table/corners";
+(async () => {
+await RAPIER.init();
+const rate = 2, du = 0, ds = 0, speed = 0.1;
+const fixture = createCrownWorld(true), world = fixture.world;
+world.timestep = 1 / (240 * rate);
+const player = 1, side = 1;
+new ShooterLane(world, player, true);
+const feed = new ShooterFeedLab(world, player, { lowerWallEnd: 0.395 });
+const frame = cornerFrame(player);
+const ball = spawnSteelBall(world, cornerPoint(frame, 0.194 + du, side * (0.38 + ds), 0.0235));
+ball.body.setLinvel({ x: side*frame.right.x*speed, y: side*frame.right.y*speed, z: side*frame.right.z*speed }, true);
+const us = (p: any) => {
+  const d = { x: p.x-frame.origin.x, y: p.y-frame.origin.y, z: p.z-frame.origin.z };
+  return { u: +(d.x*frame.inward.x+d.y*frame.inward.y+d.z*frame.inward.z).toFixed(4), s: +(d.x*frame.right.x+d.y*frame.right.y+d.z*frame.right.z).toFixed(4) };
+};
+for (let step = 0; step < 960*rate; step++) {
+  world.step();
+  if (step % 120 === 0) {
+    const p = ball.body.translation();
+    const contacts: string[] = [];
+    world.forEachCollider((c) => {
+      if (c.handle === ball.collider.handle) return;
+      const a = c.contactCollider(ball.collider, 0);
+      if (a && a.distance <= 0) {
+        const cp = c.translation();
+        contacts.push(`${c.handle}@${cp.x.toFixed(3)},${cp.y.toFixed(3)},${cp.z.toFixed(3)}`);
+      }
+    });
+    console.log(step, JSON.stringify(us(p)), "v", Math.hypot(ball.body.linvel().x,ball.body.linvel().y,ball.body.linvel().z).toFixed(3), "contacts", contacts.length);
+  }
+}
+fixture.dispose();
+})();

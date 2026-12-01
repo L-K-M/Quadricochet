@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+package-lock.json
+PLAN.md
+LICENSE
+test-results
+playwright-report
+src/table/generated-drain.json
+work/

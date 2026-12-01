@@ -1,0 +1,5 @@
+Use case: stylized-concept
+Asset type: source image for a seamless brushed-steel base-color texture on a premium electromechanical pinball cabinet.
+Input image: concept-machine-v3.png, style reference only; do not reproduce its machine layout.
+Primary request: Fill the entire square with a neutral satin brushed stainless steel sheet, photographed perfectly front-on. Fine horizontal grain, subtle realistic micro-scratches and very restrained wear, consistent cool silver-grey color.
+Lighting: flat, diffuse and neutral. No directional highlight, cast shadow, gradients, specular hotspot, reflected objects, vignette, text, logos, seams, holes, fasteners, borders or other objects. Texture should be usable as a repeating base-color surface.

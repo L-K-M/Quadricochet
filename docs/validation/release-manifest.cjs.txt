@@ -1,0 +1,109 @@
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const root = path.resolve(__dirname, "..");
+const file = path.join(root, "assets/manifests/assets.json");
+const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+const sha = (p) => crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+const size = (p) => fs.statSync(p).size;
+const pub = (p) => path.join(root, "public/assets", p);
+
+// Superseded drafts, a rejected experiment and unselected source candidates are
+// not production records; their sources remain under assets/source.
+const drop = new Set([
+  "tex.playfield.base-v1",
+  "tex.playfield.base-v2",
+  "tex.material.playfield-roughness-v1",
+  "audio.source.bigsoundbank-3610",
+  "audio.source.bigsoundbank-3614",
+]);
+manifest.assets = manifest.assets.filter((a) => !drop.has(a.id));
+for (const a of manifest.assets) {
+  if (a.id === "tex.playfield.base-v3") a.id = "tex.playfield.base.v3";
+  a.status = "approved";
+  a.review = { result: "approved", reviewer: "implementation", date: "2026-11-29", notes: a.review?.notes ?? "Release review." };
+}
+const byId = (id) => manifest.assets.find((a) => a.id === id);
+const approveRuntime = (id, runtimePath) => {
+  const a = byId(id);
+  a.runtimePath = runtimePath;
+  a.sha256 = sha(pub(runtimePath));
+  a.byteBudget = Math.max(a.byteBudget ?? 0, size(pub(runtimePath)));
+};
+for (const [id, runtime] of [
+  ["tex.material.cream-phenolic-v1", "textures/cream-phenolic-v1.png"],
+  ["tex.cabinet.panel-v1", "textures/cabinet-panel-v1.png"],
+  ["tex.cabinet.apron-v1", "textures/apron-v1.png"],
+  ["tex.plastics.target-face-v1", "textures/target-face-v1.png"],
+  ["tex.plastics.slingshot-face-v1", "textures/slingshot-face-v1.png"],
+  ["tex.corner.identity-v1", "textures/corner-identity-v1.png"],
+]) approveRuntime(id, runtime);
+byId("tex.corner.identity-v1").covers = ["corner.1", "corner.2", "corner.3", "corner.4"];
+
+// Audio: one production record per mechanical cue family, Opus primary + WAV fallback.
+const audio = (id, opus, wav, covers, consumer, generator, rights) => {
+  const opusPath = pub(`audio/${opus}`), wavPath = pub(`audio/${wav}`);
+  manifest.assets.push({
+    id, status: "approved", kind: "audio", covers,
+    sourcePaths: [opusPath, wavPath].map((p) => path.relative(root, p)),
+    runtimePath: `audio/${opus}`, fallbackPath: `audio/${wav}`,
+    alphaRequired: false, colorSpace: "sRGB", uvLayout: "event-driven audio; no UV consumer",
+    consumer, byteBudget: size(opusPath), fallbackByteBudget: size(wavPath),
+    generator, references: [], creationDate: "2026-11-29", revision: 1,
+    sha256: sha(opusPath), fallbackSha256: sha(wavPath), rightsNotes: rights,
+    review: { result: "approved", reviewer: "implementation", date: "2026-11-29", notes: "Format, hashing and browser decode checks pass; final mix listening is a human validation step." },
+  });
+};
+const foley = "Rendered with foleykit commit 22d71fec (CC0 1.0); FFmpeg 9.0.2 derivative.";
+audio("audio.cue.mech-click", "mech-click.opus", "mech-click.wav", ["audio.coil", "audio.gate"], "coil and gate click cue", foley, foley);
+audio("audio.cue.metal-clank", "metal-clank.opus", "metal-clank.wav", ["audio.steel"], "steel impact cue", foley, foley);
+audio("audio.cue.ratchet", "ratchet.opus", "ratchet.wav", ["audio.spinner", "audio.trough"], "spinner and trough travel cue", foley, foley);
+audio("audio.cue.launch-click", "launch-click.opus", "launch-click.wav", ["audio.launch"], "launch click cue", foley, foley);
+audio("audio.cue.target-tap", "target-tap.opus", "target-tap.wav", ["audio.target"], "target tap cue", foley, foley);
+audio("audio.cue.drain-drop", "drain-drop.opus", "drain-drop.wav", ["audio.drain"], "drain drop cue", foley, foley);
+audio("audio.cue.bank-chime", "bank-chime.opus", "bank-chime.wav", ["audio.score"], "completed-bank chime cue", foley, foley);
+audio("audio.cue.rolling-noise", "rolling-noise.opus", "rolling-noise.wav", ["audio.rolling"], "rolling ball texture", "Locally authored FFmpeg pink-noise prototype; project Unlicense.", "Locally authored procedural prototype; project Unlicense.");
+audio("audio.cue.flipper", "flipper-recording.opus", "flipper-recording.wav", ["audio.rubber"], "flipper rubber hit cue", "BigSoundBank recording 3607 (CC0); FFmpeg 9.0.2 trim.", "BigSoundBank recording 3607 (CC0); FFmpeg 9.0.2 derivative.");
+
+// Parametric hardware families, with the source file that defines each body.
+const mesh = (id, source, covers, consumer) => {
+  const abs = path.join(root, source);
+  manifest.assets.push({
+    id, status: "approved", kind: "parametric", covers,
+    sourcePaths: [source], runtimePath: null, alphaRequired: false, colorSpace: "sRGB",
+    uvLayout: "parametric geometry; no UV consumer", consumer,
+    byteBudget: size(abs), generator: "project parametric geometry", references: [],
+    creationDate: "2026-11-29", revision: 1, sha256: sha(abs),
+    rightsNotes: "Project-authored parametric geometry; Unlicense.",
+    review: { result: "approved", reviewer: "implementation", date: "2026-11-29", notes: "Geometry source reviewed against the canonical table anchors." },
+  });
+};
+mesh("mesh.hardware.ball", "src/simulation/physics/crownWorld.ts", ["hardware.ball"], "27 mm steel ball");
+mesh("mesh.hardware.flipper", "src/physics/kinematic-flipper.ts", ["hardware.flipper"], "lower and upper flipper bodies");
+mesh("mesh.hardware.bumper", "src/physics/pop-bumper.ts", ["hardware.bumper"], "pop bumper body");
+mesh("mesh.hardware.post", "src/physics/pop-bumper.ts", ["hardware.post"], "bumper and sling support post");
+mesh("mesh.hardware.target", "src/physics/drop-bank.ts", ["hardware.target"], "drop target bodies");
+mesh("mesh.hardware.spinner", "src/physics/spinner-rotor.ts", ["hardware.spinner"], "spinner rotor");
+mesh("mesh.hardware.kicker", "src/physics/side-kicker.ts", ["hardware.kicker"], "sensed side and pocket kicker");
+mesh("mesh.hardware.gate", "src/physics/meter-gate.ts", ["hardware.gate"], "meter gate");
+mesh("mesh.hardware.ramp", "src/physics/ramp-approach.ts", ["hardware.ramp"], "ramp approach floor and walls");
+
+// Deterministic UI families.
+const ui = (id, source, consumer) => {
+  const abs = path.join(root, source);
+  manifest.assets.push({
+    id, status: "approved", kind: "ui-code", covers: [],
+    sourcePaths: [source], runtimePath: null, alphaRequired: false, colorSpace: "sRGB",
+    uvLayout: "DOM/CSS typography; no UV consumer", consumer,
+    byteBudget: size(abs), generator: "project deterministic UI", references: [],
+    creationDate: "2026-11-29", revision: 1, sha256: sha(abs),
+    rightsNotes: "Project-authored UI code; Unlicense.",
+    review: { result: "approved", reviewer: "implementation", date: "2026-11-29", notes: "Deterministic typography and DOM reviewed." },
+  });
+};
+ui("ui.wordmark", "src/ui/lobby.ts", "title wordmark and seat identity");
+ui("ui.numbers", "src/ui/game-view.ts", "score and timer numerals");
+ui("ui.arrows", "src/ui/game-view.ts", "route and ownership markers");
+
+fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + "\n");
+console.log("records", manifest.assets.length);

@@ -1,0 +1,14 @@
+Use case: stylized-concept
+Asset type: production raster atlas for a pinball game's four player corner identity decals; output one 2048x2048 PNG.
+Input image: the attached approved pinball machine concept is a STYLE REFERENCE ONLY for deep navy lacquer ground, cream silkscreen linework, antique brass accents, and realistic 1960s/1970s electromechanical print.
+Primary request: a precise 2x2 atlas of four separate equal square flat decals, aligned to an exact regular grid. Top-left: amber triangle with numeral "1". Top-right: cyan square with numeral "2". Bottom-right: magenta diamond with numeral "3". Bottom-left: green circle with numeral "4". Each quadrant has its own deep navy square ground and thin cream border. Center each large geometric shape in its quadrant, with a single clearly legible cream numeral inside or over the shape.
+Style/medium: authentic vintage electromechanical pinball silkscreen print, fine cream linework, restrained antique brass trim, subtle aged ink variation, crisp registration.
+Composition/framing: exactly perpendicular orthographic view, square atlas filling the frame, no perspective or tilt. Four quadrants exactly equal in size with straight horizontal and vertical division.
+Lighting: flat, diffuse, neutral and even, like a scanned screen print.
+Text (verbatim): "1" "2" "3" "4" only, each appearing once in its specified quadrant.
+Constraints: flat printable 2D graphic; clean cuttable square decal edges; shapes and numerals unambiguous at game scale.
+Avoid: cast shadows, highlights, shine, bevels, 3D depth, hardware, holes, reflections, extra text, logos, watermark.
+
+Reference role: assets/source/concepts/concept-machine-v3.png — style-reference.
+Generator: Codex imagegen skill / built-in image-generation tool, 2026-11-29.
+Note: the generator returned 1254x1254; the retained source is that native output, not an upscale.
