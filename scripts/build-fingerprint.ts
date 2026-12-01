@@ -43,6 +43,7 @@ export function buildFingerprints() {
       ".npmrc",
       "vite.config.ts",
       "scripts/build-fingerprint.ts",
+      "scripts/third-party-notices.ts",
       "index.html",
     ]),
     table: digest(

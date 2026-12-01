@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { readFileSync } from "node:fs";
 import { buildFingerprints } from "./scripts/build-fingerprint.ts";
+import { thirdPartyNotices } from "./scripts/third-party-notices.ts";
 export default defineConfig(({ command, mode }) => {
   const fingerprints = buildFingerprints();
   const version = (
@@ -19,6 +20,19 @@ export default defineConfig(({ command, mode }) => {
       __QUAD_RULES_HASH__: JSON.stringify(fingerprints.rules),
       __QUAD_ASSETS_HASH__: JSON.stringify(fingerprints.assets),
     },
+    plugins: [
+      {
+        name: "quadricochet-third-party-notices",
+        apply: "build",
+        generateBundle() {
+          this.emitFile({
+            type: "asset",
+            fileName: "Third-Party-Notices.txt",
+            source: thirdPartyNotices(),
+          });
+        },
+      },
+    ],
     server: {
       watch: { ignored: ["**/test-results/**", "**/playwright-report/**"] },
     },
