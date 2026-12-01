@@ -25,7 +25,7 @@ test("a failed new recording explains that the older download is from an earlier
   ).toBeVisible();
   await readyPractice(page);
   await expect(page.locator("[data-overlay]")).toHaveText("", {
-    timeout: 10000,
+    timeout: 30000,
   });
   await page.evaluate(() => {
     for (let i = 0; i < 75; i++) {

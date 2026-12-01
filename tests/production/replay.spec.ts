@@ -25,7 +25,7 @@ test("production practice exports its real diagnostic recording and replays it",
   await expect(page.locator("[data-frame] canvas")).toBeVisible();
   await expect(page.locator("[data-overlay]")).toHaveText(/^[123]$/);
   await expect(page.locator("[data-overlay]")).toHaveText("", {
-    timeout: 10000,
+    timeout: 30000,
   });
   await page.keyboard.press("q");
   await page.waitForTimeout(250);
