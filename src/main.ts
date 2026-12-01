@@ -33,14 +33,19 @@ async function boot(): Promise<void> {
   }
 }
 function showError(error: unknown): void {
-  root.replaceChildren();
+  const card = document.createElement("section");
+  card.className = "notice-card";
+  card.setAttribute("role", "alert");
+  const heading = document.createElement("h1");
+  heading.textContent = "Quadricochet could not start";
   const message = document.createElement("p");
   message.textContent = `Unable to start Quadricochet: ${error instanceof Error ? error.message : String(error)}`;
-  root.append(message);
   const button = document.createElement("button");
+  button.className = "primary";
   button.textContent = "Return to lobby";
   button.addEventListener("click", () => showLobby());
-  root.append(button);
+  card.append(heading, message, button);
+  root.replaceChildren(card);
   button.focus();
 }
 function showLobby(abandoned?: AbandonedMatch): void {
@@ -48,6 +53,7 @@ function showLobby(abandoned?: AbandonedMatch): void {
   let frame = 0;
   const lobbyRoot = document.createElement("div");
   const replayActions = document.createElement("div");
+  replayActions.className = "lobby-extras";
   root.replaceChildren(lobbyRoot, replayActions);
   const lobby = new Lobby(
     lobbyRoot,

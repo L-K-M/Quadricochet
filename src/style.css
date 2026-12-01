@@ -1,34 +1,313 @@
+/*
+ * Quadricochet design system. A dark, layered app look: system typography,
+ * translucent materials with hairline borders, one warm accent taken from the
+ * table's brass inlays, and the four seat identity colors.
+ */
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
-  background: #080d13;
-  color: #edf3f7;
+  --font-text:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    "Segoe UI", system-ui, sans-serif;
+  --font-display:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue",
+    "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --bg: #07090d;
+  --surface: rgb(24 29 37 / 0.78);
+  --surface-strong: rgb(30 36 46 / 0.92);
+  --surface-raised: rgb(255 255 255 / 0.05);
+  --surface-hover: rgb(255 255 255 / 0.1);
+  --hairline: rgb(255 255 255 / 0.09);
+  --hairline-strong: rgb(255 255 255 / 0.16);
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow:
+    0 1px 1px rgb(0 0 0 / 0.25), 0 10px 30px rgb(0 0 0 / 0.35),
+    0 30px 80px rgb(0 0 0 / 0.25);
+
+  --text: #f3f5f8;
+  --text-secondary: rgb(236 240 246 / 0.7);
+  --text-tertiary: rgb(236 240 246 / 0.5);
+
+  --accent: #e8c375;
+  --accent-strong: #f5d996;
+  --accent-ink: #231a07;
+  --success: #7fd394;
+  --danger: #ff7b70;
+
+  --p1: #e8aa43;
+  --p2: #49c8dc;
+  --p3: #e15ca3;
+  --p4: #74cb81;
+
+  --radius-s: 7px;
+  --radius-m: 11px;
+  --radius-l: 16px;
+  --focus-ring: 0 0 0 3px rgb(232 195 117 / 0.65);
+
+  font: 15px/1.45 var(--font-text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--bg);
+  color: var(--text);
+}
+* {
+  box-sizing: border-box;
 }
 body {
   margin: 0;
   min-height: 100vh;
   display: grid;
   place-items: center;
+  background:
+    radial-gradient(
+      1100px 620px at 12% -8%,
+      rgb(232 195 117 / 0.09),
+      transparent 62%
+    ),
+    radial-gradient(
+      900px 640px at 105% 108%,
+      rgb(73 200 220 / 0.07),
+      transparent 60%
+    ),
+    var(--bg);
+  background-attachment: fixed;
 }
 #app {
   width: min(100vw, 160vh);
 }
-.frame {
-  position: relative;
-  isolation: isolate;
-  aspect-ratio: 16 / 9;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  overflow: hidden;
+h1,
+h2 {
+  font-family: var(--font-display);
 }
-.frame canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
+
+/* Controls */
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
 }
-h1 {
-  letter-spacing: 0.08em;
+button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-height: 2rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-s);
+  background: linear-gradient(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.05));
+  box-shadow:
+    var(--highlight),
+    0 1px 2px rgb(0 0 0 / 0.35);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    transform 80ms ease,
+    opacity 120ms ease;
+}
+button:hover:not(:disabled) {
+  background: linear-gradient(rgb(255 255 255 / 0.15), rgb(255 255 255 / 0.08));
+}
+button:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.42;
+}
+button.primary {
+  border-color: rgb(0 0 0 / 0.3);
+  background: linear-gradient(var(--accent-strong), var(--accent));
+  color: var(--accent-ink);
+  font-weight: 650;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 6px 18px rgb(232 195 117 / 0.18);
+}
+button.primary:hover:not(:disabled) {
+  background: linear-gradient(#fbe4ad, #edc97f);
+}
+button.primary:disabled {
+  opacity: 1;
+  border-color: var(--hairline);
+  background: rgb(255 255 255 / 0.05);
+  color: var(--text-tertiary);
+  box-shadow: var(--highlight);
+}
+button.quiet {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+}
+button.quiet:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+select {
+  appearance: none;
+  min-height: 2rem;
+  padding: 0.3rem 2rem 0.3rem 0.7rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-s);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M1.5 5.2 5 1.8l3.5 3.4M1.5 8.8 5 12.2l3.5-3.4' fill='none' stroke='%23d8dee6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      no-repeat right 0.65rem center / 0.55rem auto,
+    linear-gradient(rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.04));
+  box-shadow:
+    var(--highlight),
+    0 1px 2px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+select option {
+  background: #1c222b;
+  color: var(--text);
+}
+input[type="range"] {
+  appearance: none;
+  width: min(100%, 14rem);
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.2);
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.2);
+}
+input[type="range"]::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: calc(2px - 0.5rem);
+  border-radius: 50%;
+  background: #f4f6f8;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.3),
+    0 1px 3px rgb(0 0 0 / 0.45);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 0;
+  border-radius: 50%;
+  background: #f4f6f8;
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.3),
+    0 1px 3px rgb(0 0 0 / 0.45);
+}
+/* Checkboxes render as switches. The knob is a gradient, so no pseudo-element
+   on the input itself is needed. */
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 2.1rem;
+  height: 1.25rem;
+  margin: 0;
+  border-radius: 999px;
+  background:
+    radial-gradient(
+        circle at 0.625rem 50%,
+        #fff 0.47rem,
+        transparent calc(0.47rem + 0.5px)
+      )
+      no-repeat,
+    rgb(255 255 255 / 0.2);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+  cursor: pointer;
+}
+input[type="checkbox"]:checked {
+  background:
+    radial-gradient(
+        circle at calc(100% - 0.625rem) 50%,
+        #fff 0.47rem,
+        transparent calc(0.47rem + 0.5px)
+      )
+      no-repeat,
+    var(--accent);
+}
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: none;
+  box-shadow:
+    var(--focus-ring),
+    0 1px 2px rgb(0 0 0 / 0.35);
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.6em;
+  padding: 0.05em 0.4em;
+  border: 1px solid var(--hairline-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.07);
+  font: 600 0.8em/1.4 var(--font-mono);
+}
+
+/* Seat identity: set data-seat-color="1".."4" on any element. */
+[data-seat-color="1"] {
+  --seat: var(--p1);
+}
+[data-seat-color="2"] {
+  --seat: var(--p2);
+}
+[data-seat-color="3"] {
+  --seat: var(--p3);
+}
+[data-seat-color="4"] {
+  --seat: var(--p4);
+}
+
+/* Full-page messages such as startup errors. */
+.notice-card {
+  max-width: 34rem;
+  margin: 2rem;
+  padding: 1.5rem 1.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  box-shadow: var(--highlight), var(--shadow);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+.notice-card h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+.notice-card p {
+  margin: 0 0 1rem;
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

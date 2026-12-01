@@ -10,13 +10,13 @@ import {
 import { Seats, type Device } from "../input/seats";
 import type { PlayerId } from "../core/scoring";
 import { focusedKey, restoreFocus } from "./focus";
+import { BRAND_MARK, SEAT_GLYPHS, SEAT_NAMES, tableMap } from "./brand";
 export interface LobbyStart {
   mode: "competitive" | "practice";
   seat: PlayerId;
   baseCount: number;
   devices: (Device | null)[];
 }
-const identities = ["▲ Amber", "■ Cyan", "◆ Magenta", "● Green"];
 const players: PlayerId[] = [1, 2, 3, 4];
 /** Semantic lobby. The caller owns device polling and game lifecycle. */
 export class Lobby {
@@ -143,7 +143,7 @@ export class Lobby {
     const focus = focusedKey(this.root);
     const helpOpen =
       this.root.querySelector<HTMLDetailsElement>("details")?.open ?? false;
-    this.root.innerHTML = `<section class="lobby" aria-labelledby="lobby-title"><h1 id="lobby-title">Quadricochet</h1><p>Four corners. One machine. The control diagrams look from each corner toward the center.</p><details><summary>How to play</summary><p>Everyone shares the same table. Use your left and right controls to move both flippers on that side; hold and release launch to use your shooter. The numbered marker shows who last controlled each ball.</p><p>A flipper hit takes ownership. Features score for the ball's owner. In a match, a drain costs the defending corner points; an opponent can earn an attack bonus after a qualifying flipper hit. Practice has no drain penalties.</p><p>The development build does not yet include the planned ramp routes, locks, or multiball.</p></details><p role="status" aria-live="polite" data-status></p><div class="seat-grid" data-seats></div><fieldset><legend>Simultaneous control check</legend><p>Hold all left and right flipper controls together. If some do not register, remap keys or use gamepads; keyboards can drop simultaneous presses.</p><p data-rollover role="status" aria-live="polite"></p></fieldset><fieldset><legend>Practice</legend><label>Corner <select data-practice-seat>${players.map((p) => `<option value="${p}" ${p === this.practiceSeat ? "selected" : ""}>Player ${p}</option>`).join("")}</select></label><label>Base balls <select data-balls>${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === this.baseCount ? "selected" : ""}>${n}</option>`).join("")}</select></label><button type="button" data-practice>Start practice</button></fieldset><button type="button" data-start>Start four-player match</button><button type="button" data-settings>Settings</button></section>`;
+    this.root.innerHTML = `<section class="lobby" aria-labelledby="lobby-title"><header class="lobby-header"><div class="brand">${BRAND_MARK}<div><h1 id="lobby-title">Quadricochet</h1><p class="tagline">Four corners. One machine.</p></div></div><div class="lobby-tools"><details class="help"><summary>How to play</summary><div class="help-panel"><p>Everyone shares the same table. Use your left and right controls to move both flippers on that side; hold and release launch to use your shooter. The numbered marker shows who last controlled each ball.</p><p>A flipper hit takes ownership. Features score for the ball's owner. In a match, a drain costs the defending corner points; an opponent can earn an attack bonus after a qualifying flipper hit. Practice has no drain penalties.</p><p>The development build does not yet include the planned ramp routes, locks, or multiball.</p></div></details><button type="button" class="quiet" data-settings>Settings</button></div></header><p class="lobby-status" role="status" aria-live="polite" data-status></p><div class="seat-grid" data-seats><figure class="table-map">${tableMap()}<figcaption>Each control diagram looks from its corner toward the center.</figcaption></figure></div><div class="lobby-dock"><fieldset class="dock-panel rollover"><legend>Simultaneous control check</legend><p class="hint">Hold all left and right flipper controls together. If some do not register, remap keys or use gamepads; keyboards can drop simultaneous presses.</p><div class="rollover-meter" aria-hidden="true" data-rollover-meter>${"<span></span>".repeat(8)}</div><p class="rollover-status" data-rollover role="status" aria-live="polite"></p></fieldset><fieldset class="dock-panel practice"><legend>Practice</legend><div class="practice-row"><label>Corner <select data-practice-seat>${players.map((p) => `<option value="${p}" ${p === this.practiceSeat ? "selected" : ""}>Player ${p}</option>`).join("")}</select></label><label>Base balls <select data-balls>${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === this.baseCount ? "selected" : ""}>${n}</option>`).join("")}</select></label><button type="button" data-practice>Start practice</button></div></fieldset><button type="button" class="primary start-match" data-start>Start four-player match</button></div></section>`;
     this.root
       .querySelector<HTMLButtonElement>("[data-settings]")!
       .addEventListener("click", this.settings);
@@ -157,7 +157,9 @@ export class Lobby {
       const seat = document.createElement("fieldset");
       const launcherSide = player === 1 || player === 3 ? "right" : "left";
       const launcherX = launcherSide === "right" ? 116 : 4;
-      seat.innerHTML = `<legend>Player ${player} ${identities[player - 1]}</legend><label>Device <select data-device><option value="">Choose device</option>${players.map((p) => `<option value="keyboard:${p}">Keyboard ${p}</option>`).join("")}${this.connectedPads.map((i) => `<option value="gamepad:${i}">Gamepad ${i + 1}</option>`).join("")}</select></label><p>Test: <span data-check="left">Left</span> · <span data-check="right">Right</span> · <span data-check="launch">Launch</span></p><svg class="control-diagram" viewBox="0 0 120 72" role="img" aria-label="Looking inward from your corner: left and right each move two flippers. The launcher is on your ${launcherSide}."><path class="control-outline" d="M 6 7 H 114 V 67 H 6 Z M 58 7 V 15"/><path class="control-flipper control-left-upper" data-diagram="left" d="M 12 22 L 41 16"/><path class="control-flipper control-right-upper" data-diagram="right" d="M 108 22 L 79 16"/><path class="control-flipper control-left-lower" data-diagram="left" d="M 12 50 L 48 57"/><path class="control-flipper control-right-lower" data-diagram="right" d="M 108 50 L 72 57"/><path class="control-launcher" data-diagram="launch" d="M ${launcherX} 56 V 34"/></svg><button type="button" data-ready></button>`;
+      seat.className = "seat";
+      seat.dataset.seatColor = String(player);
+      seat.innerHTML = `<legend><span class="seat-glyph" aria-hidden="true">${SEAT_GLYPHS[player]}</span> Player ${player} <span class="seat-name">${SEAT_NAMES[player]}</span></legend><div class="seat-body"><label class="seat-device">Device <select data-device><option value="">Choose device</option>${players.map((p) => `<option value="keyboard:${p}">Keyboard ${p}</option>`).join("")}${this.connectedPads.map((i) => `<option value="gamepad:${i}">Gamepad ${i + 1}</option>`).join("")}</select></label><svg class="control-diagram" viewBox="0 0 120 72" role="img" aria-label="Looking inward from your corner: left and right each move two flippers. The launcher is on your ${launcherSide}."><path class="control-outline" d="M 6 7 H 114 V 67 H 6 Z M 58 7 V 15"/><path class="control-flipper control-left-upper" data-diagram="left" d="M 12 22 L 41 16"/><path class="control-flipper control-right-upper" data-diagram="right" d="M 108 22 L 79 16"/><path class="control-flipper control-left-lower" data-diagram="left" d="M 12 50 L 48 57"/><path class="control-flipper control-right-lower" data-diagram="right" d="M 108 50 L 72 57"/><path class="control-launcher" data-diagram="launch" d="M ${launcherX} 56 V 34"/></svg><p class="seat-checks"><span class="seat-checks-label">Test</span> <span data-check="left">Left</span> <span data-check="right">Right</span> <span data-check="launch">Launch</span></p><button type="button" class="seat-ready" data-ready></button></div>`;
       const select = seat.querySelector<HTMLSelectElement>("[data-device]")!,
         current = this.assignments[player - 1];
       select.dataset.focusKey = `lobby-device-${player}`;
@@ -212,6 +214,10 @@ export class Lobby {
           ?.focus();
       });
       seat.dataset.player = String(player);
+      seat.classList.toggle("is-ready", this.seats.get(player).ready);
+      this.root
+        .querySelector(`[data-map-seat="${player}"]`)
+        ?.classList.toggle("ready", this.seats.get(player).ready);
       container.append(seat);
     }
     this.root
@@ -308,7 +314,21 @@ export class Lobby {
       const ready = section.querySelector<HTMLButtonElement>("[data-ready]");
       if (ready && !this.seats.get(player).ready)
         ready.disabled = !device || this.tested[player - 1].size < 3;
+      const pressing = (["left", "right", "launch"] as const).some((action) =>
+        section
+          .querySelector(`[data-check="${action}"]`)
+          ?.classList.contains("active"),
+      );
+      section.classList.toggle("is-active", pressing);
+      this.root
+        .querySelector(`[data-map-seat="${player}"]`)
+        ?.classList.toggle("active", pressing);
     }
+    this.root
+      .querySelectorAll<HTMLElement>("[data-rollover-meter] span")
+      .forEach((pip, index) =>
+        pip.classList.toggle("on", index < heldFlippers.length),
+      );
     const rollover = this.root.querySelector<HTMLElement>("[data-rollover]");
     const status = `${heldFlippers.length} of 8 flipper controls held${heldFlippers.length ? `: ${heldFlippers.join(", ")}` : ""}.`;
     if (rollover && rollover.textContent !== status)
