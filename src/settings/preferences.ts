@@ -9,10 +9,8 @@ import type { PlayerId } from "../core/scoring";
 export interface Preferences {
   version: 1;
   master: number;
-  music: number;
   mechanical: number;
   muted: boolean;
-  reducedEffects: boolean;
   vibration: boolean;
   quality: "low" | "medium" | "high";
   keys: Record<PlayerId, KeyBinding>;
@@ -22,10 +20,8 @@ export function defaultPreferences(): Preferences {
   return {
     version: 1,
     master: 0.8,
-    music: 0.5,
     mechanical: 0.8,
     muted: false,
-    reducedEffects: false,
     vibration: false,
     quality: "medium",
     keys: {
@@ -58,10 +54,8 @@ export function loadPreferences(
     if (
       value.version !== 1 ||
       !volume(value.master) ||
-      !volume(value.music) ||
       !volume(value.mechanical) ||
       typeof value.muted !== "boolean" ||
-      typeof value.reducedEffects !== "boolean" ||
       typeof value.vibration !== "boolean" ||
       !["low", "medium", "high"].includes(value.quality as string) ||
       !value.keys ||
