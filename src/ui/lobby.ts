@@ -156,7 +156,7 @@ export class Lobby {
             <span>Jump in with the selected practice corner.</span>
           </div>
         </header>
-        <details open>
+        <details>
           <summary data-focus-key="lobby-help">How to play</summary>
           <div class="help-grid">
             <p>Everyone shares the same table. Use your left and right controls to move both flippers on that side; hold and release launch to use your shooter. The numbered marker shows who last controlled each ball.</p>

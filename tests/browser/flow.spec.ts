@@ -772,6 +772,9 @@ test("settings categories are compact, keyboard navigable, and preserve controls
   await page.goto("/");
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByLabel("Quality")).toBeVisible();
+  const audioTab = page.getByRole("tab", { name: "Audio & Display" });
+  await audioTab.hover();
+  await expect(audioTab).toHaveCSS("background-color", "rgb(242, 219, 169)");
   await expect(
     page.getByRole("button", { name: "Player 1 left: KeyQ" }),
   ).toBeHidden();

@@ -956,6 +956,31 @@
       }
     },
     {
+      "id": "ui.favicon",
+      "status": "approved",
+      "kind": "ui-code",
+      "covers": [],
+      "sourcePaths": ["public/assets/favicon.svg"],
+      "runtimePath": "favicon.svg",
+      "alphaRequired": true,
+      "colorSpace": "sRGB",
+      "uvLayout": "browser favicon; no UV consumer",
+      "consumer": "browser tab icon",
+      "byteBudget": 500,
+      "generator": "project-authored SVG",
+      "references": [],
+      "creationDate": "2026-12-01",
+      "revision": 1,
+      "sha256": "c9aa4b42e58447a9f94bb759fb11f95d0863a24e296e3985a2418567ce6fc328",
+      "rightsNotes": "Project-authored UI asset; Unlicense.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-01",
+        "notes": "Uses the four canonical seat identities and the navy/cream/brass palette."
+      }
+    },
+    {
       "id": "ui.wordmark",
       "status": "approved",
       "kind": "ui-code",
@@ -966,12 +991,12 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "title wordmark and seat identity",
-      "byteBudget": 16904,
+      "byteBudget": 16899,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 2,
-      "sha256": "8b8f3480b8b99b724f39090f20cc4dc481275978d3683ac4df9c19d66c7a3a18",
+      "revision": 3,
+      "sha256": "501e45b6fd60b5a1dfa315d99dea1c6fcd4a6db5daa58d2aea6f273b76c70807",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",

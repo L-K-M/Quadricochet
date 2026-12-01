@@ -293,10 +293,14 @@
   cursor: pointer;
 }
 
-.settings-nav button[aria-selected="true"] {
+.lobby .settings-nav button[aria-selected="true"] {
   color: #18242a;
   background: #e6c999;
   font-weight: 700;
+}
+
+.lobby .settings-nav button[aria-selected="true"]:hover:not(:disabled) {
+  background: #f2dba9;
 }
 
 .settings-panel[hidden] {
