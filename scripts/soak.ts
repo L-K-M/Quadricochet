@@ -1,5 +1,7 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { GameSimulation } from "../src/simulation/game";
+import { MATCH_TICKS } from "../src/core/clock";
+import type { PlayerId } from "../src/core/scoring";
 
 interface Options {
   seed: number;
@@ -36,24 +38,46 @@ function options(args: string[]): Options {
 async function main(): Promise<void> {
   const config = options(process.argv.slice(2));
   await RAPIER.init();
-  // Practice has no match deadline. Base tokens and all collision bodies are
-  // created by the real simulation; the development-only pressure fixture
-  // recirculates four extra tokens through the same shooter queue after drains.
-  const game = new GameSimulation(1, 4, config.seed);
+  // Short CI samples use all four competitive shooters so eight tokens can
+  // actually become live. Longer endurance runs retain the indefinite practice
+  // fixture and its single-seat recirculation behavior.
+  const pressure = config.ticks <= MATCH_TICKS;
+  const game = pressure
+    ? new GameSimulation(null, 4, config.seed)
+    : new GameSimulation(1, 4, config.seed);
   let peakLive = 0,
     peakTokens = 0,
     ticksAtRequestedLoad = 0;
   try {
     game.start();
-    for (let i = 0; i < 4; i++) game.debugExtra(1);
+    const players: PlayerId[] = pressure ? [1, 2, 3, 4] : [1];
+    if (config.balls > 4)
+      for (let i = 0; i < config.balls - 4; i++)
+        game.debugExtra(players[i % players.length]);
     for (let tick = 0; tick < config.ticks; tick++) {
-      game.setAction(1, "left", tick % 211 < 31);
-      game.setAction(1, "right", (tick + 67) % 269 < 37);
-      if (!game.step() || game.rules.match.phase !== "running")
+      for (const player of players) {
+        game.setAction(player, "left", (tick + player * 37) % 211 < 31);
+        game.setAction(player, "right", (tick + player * 67) % 269 < 37);
+      }
+      const completed = game.step();
+      const normalPressureFinish =
+        pressure &&
+        tick + 1 === MATCH_TICKS &&
+        game.rules.match.phase === "results";
+      if (
+        !completed ||
+        (game.rules.match.phase !== "running" && !normalPressureFinish)
+      )
         throw new Error(
           `Soak stopped at tick ${tick}: ${game.faultMessage ?? game.rules.match.phase}`,
         );
-      if (game.rules.inventory.count < 8) game.debugExtra(1);
+      if (
+        game.rules.match.phase === "running" &&
+        game.rules.inventory.count < config.balls
+      )
+        game.debugExtra(
+          pressure ? (((Math.floor(tick / 240) % 4) + 1) as PlayerId) : 1,
+        );
       if (game.recoveryLog.length)
         throw new Error(
           `Recovery at tick ${tick}: ${JSON.stringify(game.recoveryLog.at(-1))}`,
@@ -103,6 +127,9 @@ async function main(): Promise<void> {
     const report = {
       kind: "headless-physical-soak",
       ...config,
+      mode: pressure ? "four-shooter-pressure" : "practice-endurance",
+      finalTick: game.rules.match.tick,
+      finalPhase: game.rules.match.phase,
       peakLive,
       peakTokens,
       ticksAtRequestedLoad,

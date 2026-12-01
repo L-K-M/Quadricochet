@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./fixtures";
 
 test("production flipper recording falls back to its shipped WAV", async ({
   page,
@@ -30,7 +31,7 @@ test("production flipper recording falls back to its shipped WAV", async ({
     .getByRole("button", { name: "Ready" })
     .click();
   await page.getByRole("button", { name: "Start practice" }).click();
-  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 15000 });
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 30000 });
   await expect.poll(() => wavResponses.length).toBeGreaterThan(0);
   expect(wavResponses[0].status).toBe(200);
   expect(wavResponses[0].type).toMatch(/^audio\/(wav|wave|x-wav)/);

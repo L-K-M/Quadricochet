@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import type RAPIER from "@dimforge/rapier3d-compat";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GameSimulation } from "../simulation/game";
 import { DiagnosticReplaySession } from "../simulation/diagnostic-replay";
@@ -33,6 +32,7 @@ import type { Preferences } from "../settings/preferences";
 import { defaultPreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
+import { isRenderableCuboid, renderableCuboids } from "./renderable-colliders";
 const players: PlayerId[] = [1, 2, 3, 4];
 interface Pose {
   body: object;
@@ -50,6 +50,7 @@ const colors = [0xe8aa43, 0x49c8dc, 0xe15ca3, 0x74cb81];
 const VIEW_HALF_WIDTH = 1.27;
 const VIEW_HALF_DEPTH = 0.714375;
 interface DevelopmentFixture {
+  state(): { tick: number; phase: string };
   advance(ticks: number): { tick: number; phase: string };
   setMissingElapsed(ms: number): void;
   appliedCommands(): InputCommand[];
@@ -167,6 +168,10 @@ export class GameView {
   private disposed = false;
   private fullscreenAttempt = 0;
   private fixture: DevelopmentFixture | null = null;
+  private readonly deterministicFixture =
+    import.meta.env.DEV &&
+    window.localStorage.getItem("quadricochet:fixture") === "integration";
+  private fixtureClock = 0;
   private readonly fixtureCommands: InputCommand[] = [];
   private readonly fixtureFrames: ReturnType<
     DevelopmentFixture["frameTimings"]
@@ -926,10 +931,8 @@ export class GameView {
         );
       });
       this.scene.add(guardPanels, guardTrims);
-      const staticRailColliders = [
-        ...this.game.kickers
-          .map((kicker) => kicker.collider)
-          .filter((collider): collider is RAPIER.Collider => !!collider),
+      const staticRailColliders = renderableCuboids([
+        ...this.game.kickers.map((kicker) => kicker.collider),
         ...this.game.lanes.flatMap((lane) =>
           lane.colliders.filter(
             (collider) =>
@@ -953,7 +956,7 @@ export class GameView {
             (collider) => collider.handle !== pocket.roof.handle,
           ),
         ),
-      ];
+      ]);
       // All of these are fixed cuboids with the same material. Instancing a
       // unit box preserves each collider's exact pose and dimensions while
       // avoiding a separate draw call and buffer for every piece of hardware.
@@ -1114,11 +1117,13 @@ export class GameView {
         ...this.game.lanes.flatMap((lane) => (lane.roof ? [lane.roof] : [])),
         ...this.game.serviceTrays
           .map((tray) => tray.roof)
-          .filter((roof) => roof.isValid()),
+          .filter(isRenderableCuboid),
         ...this.game.serviceEnclosures.flatMap(
           (enclosure) => enclosure.colliders,
         ),
-        ...this.game.serviceOverflows.map((pocket) => pocket.roof),
+        ...this.game.serviceOverflows
+          .map((pocket) => pocket.roof)
+          .filter(isRenderableCuboid),
       ]) {
         const half = roof.halfExtents()!,
           p = roof.translation(),
@@ -1441,6 +1446,10 @@ export class GameView {
       this.previous = this.current;
       if (import.meta.env.DEV) {
         this.fixture = {
+          state: () => ({
+            tick: this.game.rules.match.tick,
+            phase: this.game.rules.match.phase,
+          }),
           advance: (ticks) => {
             if (
               !Number.isSafeInteger(ticks) ||
@@ -1814,7 +1823,11 @@ export class GameView {
       }
     } else if (this.game.rules.match.phase === "running") {
       const simulationStart = import.meta.env.DEV ? performance.now() : 0;
-      const result = this.scheduler.frame(now, () => {
+      // Integration tests assert behavior, not the host's rendering throughput.
+      const frameTime = this.deterministicFixture
+        ? (this.fixtureClock += 1000 / 60)
+        : now;
+      const result = this.scheduler.frame(frameTime, () => {
         const commands = this.input.consume(
           this.game.rules.match.tick,
           this.restoreInput ?? [],

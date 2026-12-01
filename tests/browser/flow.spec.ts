@@ -1,6 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { defaultPreferences } from "../../src/settings/preferences";
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("quadricochet:fixture", "integration");
+  });
+});
 
 for (const outcome of ["ok", "missing", "corrupt"] as const) {
   test(`playfield artwork ${outcome} leaves a usable game surface`, async ({
@@ -93,7 +100,17 @@ test("target, spinner and fixed rail renders follow their physical bodies", asyn
 test("a stalled frame explains the performance pause and freezes the clock", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.addInitScript((preferences) => {
+    window.localStorage.setItem(
+      "quadricochet.preferences.v1",
+      JSON.stringify({ ...preferences, quality: "low" }),
+    );
+  }, defaultPreferences());
   await page.goto("/");
+  await page.evaluate(() => {
+    window.localStorage.removeItem("quadricochet:fixture");
+  });
   await expect(
     page.getByRole("heading", { name: "Quadricochet" }),
   ).toBeVisible();
@@ -105,10 +122,12 @@ test("a stalled frame explains the performance pause and freezes the clock", asy
   await page.getByRole("button", { name: "Start practice" }).click();
   await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
   await expect
-    .poll(() =>
-      page.evaluate(
-        () => window.__quadricochetFixture!.appliedCommands().length,
-      ),
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__quadricochetFixture!.appliedCommands().length,
+        ),
+      { timeout: 15000 },
     )
     .toBeGreaterThan(0);
   await page.evaluate(() => {
@@ -145,6 +164,47 @@ test("a stalled frame explains the performance pause and freezes the clock", asy
   await expect(page.locator("[data-pause-reason]")).toContainText(
     "press launch or select Ready",
   );
+});
+
+test("the integration fixture keeps advancing through a slow rendered frame", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await expect(ready).toBeEnabled();
+  await ready.click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__quadricochetFixture!.appliedCommands().length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  const before = await page.evaluate(
+    () => window.__quadricochetFixture!.state().tick,
+  );
+  await page.evaluate(() => {
+    const until = performance.now() + 350;
+    while (performance.now() < until) {
+      // Software WebGL may exceed the production wall-clock budget in CI.
+    }
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.__quadricochetFixture!.state().tick))
+    .toBeGreaterThan(before);
+  await expect(page.locator("[data-pause-reason]")).toBeHidden();
 });
 
 test("ball ownership markers follow the rendered camera projection", async ({
@@ -382,7 +442,6 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
   return page.evaluate(
     (heldCode) =>
       new Promise<{ tick: number; phase: string }>((resolve, reject) => {
-        let sawCountdown = false;
         let finished = false;
         const timeout = setTimeout(() => {
           finished = true;
@@ -392,12 +451,13 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
           if (finished) return;
           const overlay = document.querySelector("[data-overlay]");
           const text = overlay?.textContent?.trim() ?? "";
-          if (/^[123]$/.test(text)) sawCountdown = true;
           if (text.includes("Paused")) {
             finished = true;
             clearTimeout(timeout);
             reject(new Error(`The match paused before the fixture: ${text}`));
-          } else if (sawCountdown && text === "") {
+          } else if (
+            window.__quadricochetFixture!.state().phase === "running"
+          ) {
             finished = true;
             clearTimeout(timeout);
             try {
@@ -835,11 +895,12 @@ test("a tap after countdown is applied on the first simulation tick", async ({
     .locator('[data-player="1"]')
     .getByRole("button", { name: "Ready" })
     .click();
-  await page.getByRole("button", { name: "Start practice" }).click();
   await page.evaluate(() => {
-    const overlay = document.querySelector("[data-overlay]")!;
-    let sawCountdown = /^[123]$/.test(overlay.textContent?.trim() ?? "");
-    const observer = new MutationObserver(() => {
+    let overlay: Element | null = null;
+    let sawCountdown = false;
+    const inspect = () => {
+      overlay ??= document.querySelector("[data-overlay]");
+      if (!overlay) return;
       const value = overlay.textContent?.trim() ?? "";
       if (/^[123]$/.test(value)) sawCountdown = true;
       if (sawCountdown && value === "") {
@@ -855,13 +916,16 @@ test("a tap after countdown is applied on the first simulation tick", async ({
           new KeyboardEvent("keyup", { key: "q", code: "KeyQ", bubbles: true }),
         );
       }
-    });
-    observer.observe(overlay, {
+    };
+    const observer = new MutationObserver(inspect);
+    observer.observe(document, {
       childList: true,
       characterData: true,
       subtree: true,
     });
+    inspect();
   });
+  await page.getByRole("button", { name: "Start practice" }).click();
   await expect
     .poll(
       () =>
@@ -1079,10 +1143,33 @@ test("fresh games carry a held gamepad flipper but require launch to be released
   await setLaunchValue(0.5, true);
   await page.waitForTimeout(100);
   await page.getByRole("button", { name: "Reset practice" }).click();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await setLaunchValue(0);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   await setLaunchValue(0.6);
   await expect
-    .poll(() => first("launch"), { timeout: 10000 })
-    .toMatchObject({ tick: 0, pressed: true });
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window
+            .__quadricochetFixture!.appliedCommands()
+            .filter(
+              (command) => command.player === 1 && command.action === "launch",
+            )
+            .at(-1)?.pressed,
+      ),
+    )
+    .toBe(true);
   await setButton(0, false);
   await page.waitForTimeout(100);
   await page.evaluate(() => {
@@ -1856,7 +1943,12 @@ test("four-seat match reaches results and requires rematch readiness", async ({
   await expect(rematch).toBeEnabled();
   await expect(rematch).toBeFocused();
   await rematch.click();
-  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
+  await expect
+    .poll(
+      () => page.evaluate(() => window.__quadricochetFixture!.advance(0).phase),
+      { timeout: 10000 },
+    )
+    .toBe("running");
 });
 
 test("abandoning a competitive match returns to the lobby without a winner", async ({

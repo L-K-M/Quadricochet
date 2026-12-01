@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import type { ReplayV2 } from "../../src/input/replay-v2";
+import { test } from "./fixtures";
 
 test("practice exit during the opening countdown exports a verifiable zero-tick replay", async ({
   page,
