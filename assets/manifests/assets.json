@@ -891,12 +891,12 @@
       "colorSpace": "sRGB",
       "uvLayout": "parametric geometry; no UV consumer",
       "consumer": "sensed side and pocket kicker",
-      "byteBudget": 7000,
+      "byteBudget": 7025,
       "generator": "project parametric geometry",
       "references": [],
       "creationDate": "2026-11-30",
       "revision": 2,
-      "sha256": "eb5fb094d5c5e96f758f701bd0222f1aaa4bb67dde97206c05973f0951d4b9f4",
+      "sha256": "b39d5e53d10a001b2a0a653baf104231d0ef8e46de82f32d268e1d8cc8f79c07",
       "rightsNotes": "Project-authored parametric geometry; Unlicense.",
       "review": {
         "result": "approved",
@@ -996,7 +996,7 @@
       "references": [],
       "creationDate": "2026-11-29",
       "revision": 1,
-      "sha256": "9d7f7d3e7bf91aad6cce0a91bdba21edf9aabf81eafcf671eb1dddd8d946b52f",
+      "sha256": "960069516f4519716fd377bad373ce3a73c56811f8da4635e2407a8e646897a9",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
@@ -1021,7 +1021,7 @@
       "references": [],
       "creationDate": "2026-11-29",
       "revision": 1,
-      "sha256": "9d7f7d3e7bf91aad6cce0a91bdba21edf9aabf81eafcf671eb1dddd8d946b52f",
+      "sha256": "960069516f4519716fd377bad373ce3a73c56811f8da4635e2407a8e646897a9",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",

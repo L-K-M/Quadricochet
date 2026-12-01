@@ -48,7 +48,7 @@ it("checks the roller experiment against assembled service and overflow hardware
         }
         for (const box of [
           ...lab.rails,
-          lab.center.collider,
+          lab.center.requireCollider(),
           ...lab.stops.map((s) => s.collider),
         ]) {
           const q = box.translation(),
@@ -65,7 +65,10 @@ it("checks the roller experiment against assembled service and overflow hardware
             (part) =>
               part.isValid() && part.shape.type === RAPIER.ShapeType.Cuboid,
           ),
-          ...labs.flatMap((other) => [...other.rails, other.center.collider]),
+          ...labs.flatMap((other) => [
+            ...other.rails,
+            other.center.requireCollider(),
+          ]),
           ...labs.flatMap((other) =>
             other.stops.map((blade) => blade.collider),
           ),

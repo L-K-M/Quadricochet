@@ -92,7 +92,7 @@ it("does not fire on a speculative separated solver contact", () => {
     for (let step = 0; step < 20; step++) {
       world.step();
       let solver = false;
-      world.contactPair(kicker.collider, collider, (m) => {
+      world.contactPair(kicker.requireCollider(), collider, (m) => {
         solver ||= m.numSolverContacts() > 0;
       });
       const gap = body.translation().x - (-1.188 + 0.0135);
@@ -127,7 +127,7 @@ it("does not kick a stationary ball on a separated speculative contact", () => {
     world.step();
     let solver = false,
       impulse = 0;
-    world.contactPair(kicker.collider, collider, (m) => {
+    world.contactPair(kicker.requireCollider(), collider, (m) => {
       solver ||= m.numSolverContacts() > 0;
       for (let i = 0; i < m.numContacts(); i++)
         impulse += Math.max(0, m.contactImpulse(i));
@@ -135,7 +135,7 @@ it("does not kick a stationary ball on a separated speculative contact", () => {
     expect(solver).toBe(true);
     expect(impulse).toBe(0);
     expect(
-      kicker.collider.contactCollider(collider, 0.05)!.distance,
+      kicker.requireCollider().contactCollider(collider, 0.05)!.distance,
     ).toBeGreaterThan(0.004);
     kicker.step(world, 0, [{ id: "ball", body, collider }]);
     expect(body.linvel().x).toBe(0);
@@ -159,7 +159,7 @@ it("does not kick a ball touching the back of its rail", () => {
       body,
     );
     world.step();
-    const contact = kicker.collider.contactCollider(collider, 0);
+    const contact = kicker.requireCollider().contactCollider(collider, 0);
     expect(contact).not.toBeNull();
     expect(contact!.normal1.x).toBeLessThan(-0.5);
     const before = body.linvel();
@@ -187,7 +187,9 @@ it.each([2, 4])(
         body,
       );
       world.step();
-      expect(kicker.collider.contactCollider(collider, 0)).not.toBeNull();
+      expect(
+        kicker.requireCollider().contactCollider(collider, 0),
+      ).not.toBeNull();
       const before = body.linvel();
       kicker.step(world, 0, [{ id: "ball", body, collider }]);
       expect(body.linvel().x).toBeCloseTo(before.x, 6);

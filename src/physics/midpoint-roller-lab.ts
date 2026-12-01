@@ -66,10 +66,12 @@ export class MidpointRollerLab {
       ? { ...this.support.translation() }
       : null;
     this.supportRotation = this.support ? { ...this.support.rotation() } : null;
+    const originalCollider = original.collider;
     if (
       original.side !== side ||
-      !original.collider.isValid() ||
-      world.getCollider(original.collider.handle) !== original.collider ||
+      !originalCollider ||
+      !originalCollider.isValid() ||
+      world.getCollider(originalCollider.handle) !== originalCollider ||
       !Number.isFinite(centerImpulse) ||
       centerImpulse < 0.05 ||
       centerImpulse > 0.5 ||
@@ -85,7 +87,7 @@ export class MidpointRollerLab {
             !this.support.parent()!.isFixed())))
     )
       throw new Error("Invalid midpoint rail replacement");
-    world.removeCollider(original.collider, true);
+    world.removeCollider(originalCollider, true);
     const rail = (lo: number, hi: number, y: number, halfY: number) => {
       if (hi <= lo) return;
       this.rails.push(
@@ -156,7 +158,7 @@ export class MidpointRollerLab {
   }
 
   private validateHardware(): void {
-    const center = this.center.collider;
+    const center = this.center.requireCollider();
     if (
       !center.isValid() ||
       !center.isEnabled() ||
@@ -563,7 +565,7 @@ export class MidpointRollerLab {
     this.validateHardware();
     for (const ball of balls)
       for (const collider of [
-        this.center.collider,
+        this.center.requireCollider(),
         ...this.stops.map((stop) => stop.collider),
         ...this.rollers,
       ]) {
@@ -709,7 +711,7 @@ export class MidpointRollerLab {
         if (
           nearby.length === 1 &&
           Math.abs(nearby[0].body.translation().z) < 0.023 &&
-          (this.touches(nearby[0], this.center.collider) ||
+          (this.touches(nearby[0], this.center.requireCollider()) ||
             this.rollers.some((roller) => this.touches(nearby[0], roller)))
         ) {
           target = nearby[0];

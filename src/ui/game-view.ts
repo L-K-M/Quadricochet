@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import type RAPIER from "@dimforge/rapier3d-compat";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GameSimulation } from "../simulation/game";
 import { DiagnosticReplaySession } from "../simulation/diagnostic-replay";
@@ -33,6 +32,7 @@ import type { Preferences } from "../settings/preferences";
 import { defaultPreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
+import { staticRailColliders } from "./static-rails";
 const players: PlayerId[] = [1, 2, 3, 4];
 interface Pose {
   body: object;
@@ -926,34 +926,7 @@ export class GameView {
         );
       });
       this.scene.add(guardPanels, guardTrims);
-      const staticRailColliders = [
-        ...this.game.kickers
-          .map((kicker) => kicker.collider)
-          .filter((collider): collider is RAPIER.Collider => !!collider),
-        ...this.game.lanes.flatMap((lane) =>
-          lane.colliders.filter(
-            (collider) =>
-              (!lane.floorMesh ||
-                collider.handle !== lane.floorColliders[0].handle) &&
-              collider.handle !== lane.roof?.handle,
-          ),
-        ),
-        ...this.game.feeds.flatMap((feed) => feed.fixed),
-        // The split feeder wall is already included above.
-        ...this.game.serviceTrays.flatMap((tray) => tray.fixed.slice(1)),
-        ...this.game.serviceChutes.flatMap((chute) =>
-          [...chute.passage.tunnel, ...chute.fixed].filter(
-            (collider, index, all) =>
-              all.findIndex((other) => other.handle === collider.handle) ===
-              index,
-          ),
-        ),
-        ...this.game.serviceOverflows.flatMap((pocket) =>
-          pocket.fixed.filter(
-            (collider) => collider.handle !== pocket.roof.handle,
-          ),
-        ),
-      ];
+      const railColliders = staticRailColliders(this.game);
       // All of these are fixed cuboids with the same material. Instancing a
       // unit box preserves each collider's exact pose and dimensions while
       // avoiding a separate draw call and buffer for every piece of hardware.
@@ -961,11 +934,11 @@ export class GameView {
       const staticRails = new THREE.InstancedMesh(
         staticRailGeometry,
         railMaterial,
-        staticRailColliders.length,
+        railColliders.length,
       );
       this.geometries.push(staticRailGeometry);
       this.instances.push(staticRails);
-      staticRailColliders.forEach((collider, index) => {
+      railColliders.forEach((collider, index) => {
         const half = collider.halfExtents()!,
           p = collider.translation(),
           q = collider.rotation();
@@ -1520,7 +1493,7 @@ export class GameView {
               spinnerErrors: this.spinnerMeshes.map((mesh, i) =>
                 error(mesh, this.current.spinners[i]),
               ),
-              railErrors: staticRailColliders.map((collider, i) => {
+              railErrors: railColliders.map((collider, i) => {
                 const matrix = new THREE.Matrix4();
                 staticRails.getMatrixAt(i, matrix);
                 const position = new THREE.Vector3(),
