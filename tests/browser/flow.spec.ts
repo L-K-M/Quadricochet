@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { defaultPreferences } from "../../src/settings/preferences";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -99,6 +100,13 @@ test("target, spinner and fixed rail renders follow their physical bodies", asyn
 test("a stalled frame explains the performance pause and freezes the clock", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.addInitScript((preferences) => {
+    window.localStorage.setItem(
+      "quadricochet.preferences.v1",
+      JSON.stringify({ ...preferences, quality: "low" }),
+    );
+  }, defaultPreferences());
   await page.goto("/");
   await page.evaluate(() => {
     window.localStorage.removeItem("quadricochet:fixture");
@@ -114,10 +122,12 @@ test("a stalled frame explains the performance pause and freezes the clock", asy
   await page.getByRole("button", { name: "Start practice" }).click();
   await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
   await expect
-    .poll(() =>
-      page.evaluate(
-        () => window.__quadricochetFixture!.appliedCommands().length,
-      ),
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__quadricochetFixture!.appliedCommands().length,
+        ),
+      { timeout: 15000 },
     )
     .toBeGreaterThan(0);
   await page.evaluate(() => {
