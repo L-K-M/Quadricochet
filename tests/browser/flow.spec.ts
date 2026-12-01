@@ -424,8 +424,16 @@ test("artwork that arrives during play does not compile new shaders", async ({
 // real countdown. A fixed sleep can leave the game running in software WebGL
 // long enough to trigger the intentional performance pause before the fixture.
 async function advanceFullMatch(page: Page, heldCode?: string) {
+  return advanceAfterCountdown(page, 43200, heldCode);
+}
+
+async function advanceAfterCountdown(
+  page: Page,
+  ticks: number,
+  heldCode?: string,
+) {
   return page.evaluate(
-    (heldCode) =>
+    ({ ticks, heldCode }) =>
       new Promise<{ tick: number; phase: string }>((resolve, reject) => {
         let sawCountdown = false;
         let finished = false;
@@ -453,7 +461,7 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
                     bubbles: true,
                   }),
                 );
-              resolve(window.__quadricochetFixture!.advance(43200));
+              resolve(window.__quadricochetFixture!.advance(ticks));
             } catch (error) {
               reject(error);
             }
@@ -463,7 +471,7 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
         };
         requestAnimationFrame(wait);
       }),
-    heldCode,
+    { ticks, heldCode },
   );
 }
 
@@ -1908,9 +1916,12 @@ test("a scored feature floats its points in the scorer's color", async ({
   for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
   await ready.click();
   await page.getByRole("button", { name: "Start practice" }).click();
-  // The opening launch knocks down one of the seat's own drop targets.
+  // The opening launch knocks down one of the seat's own drop targets within
+  // a second. Step it with the fixture so slow software rendering cannot
+  // pause the game first.
+  await advanceAfterCountdown(page, 240);
   const pop = page.locator(".score-pop").first();
-  await expect(pop).toBeAttached({ timeout: 15000 });
+  await expect(pop).toBeAttached();
   await expect(pop).toHaveText("+250");
   await expect(pop).toHaveAttribute("data-seat-color", "1");
   await expect(pop).toHaveAttribute("aria-hidden", "true");
