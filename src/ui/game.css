@@ -69,6 +69,44 @@
   border: 1px solid #adc2c8;
   border-radius: 0.5rem;
 }
+.game-overlay.is-panel {
+  background: #060c11b8;
+}
+.pause-panel {
+  width: min(92%, 34rem);
+  text-align: left;
+}
+.pause-panel strong {
+  display: block;
+  font-size: 1.4rem;
+  margin-bottom: 0.25rem;
+}
+.pause-panel [data-pause-reason] {
+  margin: 0 0 0.75rem;
+}
+.pause-panel [data-pause-seats] {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.pause-panel [data-pause-player] {
+  display: grid;
+  gap: 0.25rem;
+}
+.pause-panel select {
+  width: 100%;
+  padding: 0.35rem;
+}
+.pause-panel [data-ready-control] {
+  width: 100%;
+  padding: 0.45rem;
+  font-weight: 600;
+}
+.pause-panel [data-resume] {
+  width: 100%;
+  padding: 0.6rem;
+  font-weight: 700;
+}
 .results-panel {
   max-width: 95%;
   max-height: 95%;

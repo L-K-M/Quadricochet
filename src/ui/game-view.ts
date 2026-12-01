@@ -1793,6 +1793,7 @@ export class GameView {
       if (this.countdownStart === null) this.countdownStart = now;
       const seconds = Math.ceil(3 - (now - this.countdownStart) / 1000);
       this.overlay.textContent = seconds > 0 ? String(seconds) : "";
+      if (seconds <= 0) this.overlay.classList.remove("is-panel");
       if (seconds <= 0) {
         if (this.countdownMode === "start") {
           if (this.recording) this.recording.start();
@@ -2164,6 +2165,7 @@ export class GameView {
   }
   private renderResults(): void {
     const focus = focusedKey(this.overlay);
+    this.overlay.classList.add("is-panel");
     this.root.querySelector<HTMLButtonElement>("[data-exit]")!.hidden = true;
     const history = this.game.rules.ledger.history();
     const scores = players
@@ -2409,6 +2411,7 @@ export class GameView {
   }
   private renderPause(): void {
     const focus = focusedKey(this.overlay);
+    this.overlay.classList.add("is-panel");
     const reason =
       this.game.faultMessage ??
       (this.hasMissingDevice()
