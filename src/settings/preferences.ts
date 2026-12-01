@@ -9,6 +9,7 @@ import type { PlayerId } from "../core/scoring";
 export interface Preferences {
   version: 1;
   master: number;
+  /** Retained for stored-settings compatibility; no music track ships yet. */
   music: number;
   mechanical: number;
   muted: boolean;

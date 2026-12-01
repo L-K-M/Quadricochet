@@ -466,11 +466,13 @@ export class GameView {
       let room: RoomEnvironment | null = null;
       let pmrem: THREE.PMREMGenerator | null = null;
       try {
-        room = new RoomEnvironment();
-        pmrem = new THREE.PMREMGenerator(this.renderer);
-        this.environmentTarget = pmrem.fromScene(room, 0.04);
-        this.ballMaterial.envMap = this.environmentTarget.texture;
-        this.ballMaterial.envMapIntensity = 0.55;
+        if (!this.preferences.reducedEffects) {
+          room = new RoomEnvironment();
+          pmrem = new THREE.PMREMGenerator(this.renderer);
+          this.environmentTarget = pmrem.fromScene(room, 0.04);
+          this.ballMaterial.envMap = this.environmentTarget.texture;
+          this.ballMaterial.envMapIntensity = 0.55;
+        }
       } catch {
         this.environmentTarget = null;
       } finally {
@@ -1560,8 +1562,9 @@ export class GameView {
     this.frameWidth = bounds.width;
     this.frameHeight = bounds.height;
     this.markerSizes.clear();
-    const cap =
-      this.preferences.quality === "low"
+    const cap = this.preferences.reducedEffects
+      ? 1
+      : this.preferences.quality === "low"
         ? 1
         : this.preferences.quality === "high"
           ? 2
@@ -2040,7 +2043,7 @@ export class GameView {
       }
       this.applyPose(mesh, pose, this.previous.balls.get(id));
       const p = mesh.position;
-      if (this.shadowTexture) {
+      if (this.shadowTexture && !this.preferences.reducedEffects) {
         let shadow = this.ballShadows.get(id);
         if (!shadow) {
           const material = new THREE.SpriteMaterial({

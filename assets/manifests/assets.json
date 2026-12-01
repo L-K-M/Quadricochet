@@ -995,8 +995,8 @@
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 2,
-      "sha256": "3250f2682a9d4706d5087f62087a4f780f3dcc3da5cab144ffee246034b03f1f",
+      "revision": 3,
+      "sha256": "a9aaa14ae56a4c3396b9aca5401fe89292890957865e819a2cc4782fa967c4fa",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
@@ -1020,8 +1020,8 @@
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 2,
-      "sha256": "3250f2682a9d4706d5087f62087a4f780f3dcc3da5cab144ffee246034b03f1f",
+      "revision": 3,
+      "sha256": "a9aaa14ae56a4c3396b9aca5401fe89292890957865e819a2cc4782fa967c4fa",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",

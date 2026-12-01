@@ -761,6 +761,22 @@ test("remapping activated without a pointer cancels on focus change", async ({
   await expect(page.locator('[data-player="1"]')).toContainText("left (Q)");
 });
 
+test("reduced effects persists and the unused music control is gone", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.locator('[data-volume="music"]')).toHaveCount(0);
+  const reduced = page.locator('[data-toggle="reducedEffects"]');
+  await reduced.click();
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.locator('[data-toggle="reducedEffects"]')).toBeChecked();
+  await page.reload();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.locator('[data-toggle="reducedEffects"]')).toBeChecked();
+});
+
 test("a remapped space launch does not activate a focused game button", async ({
   page,
 }) => {
