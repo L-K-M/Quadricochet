@@ -108,3 +108,26 @@
   padding: 2px 4px;
   pointer-events: none;
 }
+.result-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid #2c4853;
+}
+.result-player {
+  font-weight: 700;
+}
+.result-score {
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+}
+.result-stats {
+  font-size: 0.8rem;
+  color: #b9cdd2;
+}
+.result-meta {
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  color: #9fb6bc;
+}
