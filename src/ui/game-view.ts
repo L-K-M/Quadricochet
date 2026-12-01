@@ -165,6 +165,10 @@ export class GameView {
   private animation = 0;
   private lastHud = "";
   private disposed = false;
+  private frameIndex = 0;
+  private rollingTelemetry: ReturnType<GameSimulation["surfaceMotion"]> = [];
+  private readonly markerPositions = new Map<string, string>();
+  private readonly markerOffsets = new Map<string, string>();
   private fullscreenAttempt = 0;
   private fixture: DevelopmentFixture | null = null;
   private readonly fixtureCommands: InputCommand[] = [];
@@ -1852,14 +1856,19 @@ export class GameView {
     this.showRecordingError();
     const cues = this.game.takeCues();
     this.tryAudio(() => {
+      this.frameIndex++;
       if (
         !this.paused &&
         !this.countdownMode &&
         this.game.rules.match.phase === "running" &&
         this.audio.needsRollingTelemetry
-      )
-        this.audio.updateRolling(this.game.surfaceMotion(), now);
-      else this.audio.stopRolling();
+      ) {
+        // The contact query is the expensive part; reuse the last sample on
+        // the intervening frames so rolling audio still updates every frame.
+        if (this.frameIndex % 3 === 0)
+          this.rollingTelemetry = this.game.surfaceMotion();
+        this.audio.updateRolling(this.rollingTelemetry, now);
+      } else this.audio.stopRolling();
       if (!this.paused) this.audio.play(cues);
     });
     if (!this.paused && this.preferences.vibration)
@@ -2100,8 +2109,12 @@ export class GameView {
       }
       const x = p.x / (2 * VIEW_HALF_WIDTH) + 0.5;
       const y = p.z / (2 * VIEW_HALF_DEPTH) + 0.5;
-      marker.style.left = `${x * 100}%`;
-      marker.style.top = `${y * 100}%`;
+      const positionKey = `${x.toFixed(4)}:${y.toFixed(4)}`;
+      if (this.markerPositions.get(id) !== positionKey) {
+        marker.style.left = `${x * 100}%`;
+        marker.style.top = `${y * 100}%`;
+        this.markerPositions.set(id, positionKey);
+      }
       if (!marker.hidden) {
         let size = this.markerSizes.get(id);
         if (!size) {
@@ -2120,14 +2133,18 @@ export class GameView {
           extent: number,
           size: number,
         ) => Math.max(-anchor, Math.min(value, extent - anchor - size));
-        marker.style.setProperty(
-          "--marker-x",
-          `${clampOffset(preferredX, anchorX, this.frameWidth, size.width)}px`,
-        );
-        marker.style.setProperty(
-          "--marker-y",
-          `${clampOffset(preferredY, anchorY, this.frameHeight, size.height)}px`,
-        );
+        const offsetKey = `${positionKey}:${size.width}:${size.height}`;
+        if (this.markerOffsets.get(id) !== offsetKey) {
+          marker.style.setProperty(
+            "--marker-x",
+            `${clampOffset(preferredX, anchorX, this.frameWidth, size.width)}px`,
+          );
+          marker.style.setProperty(
+            "--marker-y",
+            `${clampOffset(preferredY, anchorY, this.frameHeight, size.height)}px`,
+          );
+          this.markerOffsets.set(id, offsetKey);
+        }
       }
     }
     const tick = this.game.rules.match.tick;
