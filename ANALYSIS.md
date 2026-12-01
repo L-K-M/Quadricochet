@@ -93,6 +93,64 @@ conflict textually; choose one visual direction per screen and port the other
 pass's distinct features. #26's points breakdown and legend, and #21's
 auto-resume and corner badges, are complementary.
 
+### Open PRs from the Claude pass
+
+Independent pass on the same `651a917` baseline. All seven are based on
+`main`, are mergeable, and refresh the `ui.numbers`/`ui.arrows` code-built
+asset fingerprint so `npm run assets:validate` tracks their `game-view.ts`.
+
+1. **#11 Readable HUD status and quick mute.** Per-player identity chips and
+   scores, a labeled `m:ss` elapsed/time clock, a mode and live-ball-count
+   line, and a Mute/Unmute button plus `M` shortcut. Removes the ambiguous
+   `2502s` score-plus-clock string (B2 below; complements #21).
+2. **#13 Lobby first-run layout and branding.** Branded header with the four
+   identity marks, a sticky primary-action bar (Start is on screen at 720p
+   and above), and a two-column panel grid. Addresses B11 and the measured
+   1013px lobby scroll at 1280x720; overlaps #14/#18.
+3. **#19 Launch charge meter.** A per-seat meter that fills from the 65%
+   automatic minimum to full while launch is held. Implements the shot-power
+   gauge idea in Novel ideas; most useful once practice manual launch is
+   fixed (see the practice finding below).
+4. **#23 Results detail.** All seven feature counts plus drains and attacks,
+   match length, the seeded opening order and the next match's opener;
+   complements #21/#26.
+5. **#25 In-game help from pause.** A How to play toggle in the pause panel
+   with the ownership, drain and attack rules. Implements B5; overlaps #14's
+   popover.
+6. **#28 WebGL context teardown.** Removes the `webglcontextlost` listener,
+   force-loses the context and disposes the renderer on view disposal, and
+   routes an unexpected context loss through the fatal-frame path. Fixes the
+   context accumulation that a rematch/reset per minute would otherwise
+   cause (B7 below). Distinct from the other passes.
+7. **#30 Honor reduced effects.** Toggles a `reduced-effects` class and skips
+   the per-ball contact shadow sprites. Implements half of B2/B9; the other
+   pass's #21/#22 read the same preference for HUD and score-pop animations.
+
+**Distinct findings from this pass.**
+
+- **B7. WebGL contexts accumulate across views.** `GameView.dispose()` called
+  `renderer.dispose()` but never `forceContextLoss()`, and every rematch,
+  practice reset and lobby return constructs a new `WebGLRenderer`. Browsers
+  cap live contexts per page. #28 fixes it; a ten-reset browser run stayed
+  error-free with a live context.
+- **Practice manual launch is dead.** Every practice base ball is enqueued
+  with `reason: "opening"` (`src/simulation/game.ts:498`), and `charge()`,
+  `release()` and `autoDue()` all exclude `opening` serves
+  (`src/core/shooter.ts:267,309,391`). The practice opening branch then
+  auto-launches each occupant as soon as it loads (`game.ts:904-908`), so the
+  launch control can never charge in practice; only competitive drain
+  returns are chargeable. Fix by giving practice serves a chargeable reason
+  or by adding an `allowOpening` path used only in practice, then update the
+  shooter and game-core fixtures. This is a rules change, not a UI change.
+- **B8. Escape is swallowed by a focused select.** The key handler returns
+  early for select-navigation keys before the Escape branch
+  (`src/ui/game-view.ts:174-200`), so a player who focused a pause-device
+  picker cannot pause with Escape. Minor.
+- **B3. Results omitted most features** and **B4. `reducedEffects` was a
+  no-op**; #23 and #30 close both.
+- **B5. Music volume is a no-op** and the quality preset cannot change
+  antialiasing without a new view. Still open; see B9 and B14.
+
 ## Current capabilities
 
 Implemented and tested: the shared four-corner crowned table; 16 flippers (two
@@ -432,7 +490,9 @@ budget and draw-call budget hold; screenshots reviewed.
 ## Novel ideas
 
 - Corner mascots that celebrate scores and flinch on drains.
-- A shot power gauge in the shooter while charging.
+- A shot power gauge in the shooter while charging (implemented for the
+  scoreboard by the Claude pass's #19; a world-anchored version at the
+  shooter remains open).
 - An attack-incoming edge glow when an opponent's attributed ball is projected
   toward your drain.
 - A results podium with medals and a points breakdown (#21 ranks players and
@@ -458,6 +518,8 @@ budget and draw-call budget hold; screenshots reviewed.
   `src/simulation/physics/crownWorld.ts`) by SHA-256 and byte budget. A source
   edit breaks `assets:validate` unless `npm run assets:refresh-code` (#17) is
   run. Longer term, prefer the build fingerprint for source identity.
+  The Claude pass's seven PRs each refresh the `game-view.ts` digest; #17 is
+  the durable helper.
 - Determinism and replay identity are only as strong as the table, rules and
   asset fingerprints; keep them wired into the release build.
 
@@ -476,6 +538,10 @@ budget and draw-call budget hold; screenshots reviewed.
 - **Concurrent agents.** Several review passes ran concurrently on
   2026-12-01; at least one pushed directly to `main`, and their PR sets
   overlap (see above).
+  The Claude pass ran in the same worktree, pushed `main` to the shared
+  `651a917` baseline so its PRs would be reviewable, and opened the seven
+  independent PRs listed above; its UI PRs overlap #14/#18/#21/#22/#26 and
+  need one visual direction per screen when merged.
 - **Testing tips.**
   - Run Playwright with a private copy of the config on a unique port when
     several checkouts run at once. Vite refuses a second dev server for the
