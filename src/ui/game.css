@@ -108,3 +108,39 @@
   padding: 2px 4px;
   pointer-events: none;
 }
+.charge {
+  display: inline-block;
+  position: relative;
+  width: 3rem;
+  height: 0.34rem;
+  margin-left: 0.35rem;
+  vertical-align: middle;
+  background: #0d1c23;
+  border: 1px solid #3a5f6d;
+  border-radius: 999px;
+  overflow: hidden;
+  opacity: 0.4;
+}
+.charge.charging {
+  opacity: 1;
+  border-color: #e6c999;
+}
+.charge-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #b98a2e, #ffe184);
+}
+.charge-min {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 65%;
+  width: 1px;
+  background: #e6c999;
+}
+@media (max-width: 52rem) {
+  .charge {
+    display: none;
+  }
+}

@@ -164,6 +164,12 @@ export class GameView {
   private countdownMode: "start" | "resume" | null = "start";
   private animation = 0;
   private lastHud = "";
+  private readonly chargeFills: (HTMLElement | null)[] = [
+    null,
+    null,
+    null,
+    null,
+  ];
   private disposed = false;
   private fullscreenAttempt = 0;
   private fixture: DevelopmentFixture | null = null;
@@ -2138,9 +2144,28 @@ export class GameView {
     const hud = `${players.map((p) => this.game.rules.ledger.score(p)).join(":")}:${time}`;
     if (hud !== this.lastHud) {
       const score = (player: PlayerId) => this.game.rules.ledger.score(player);
-      this.hud.innerHTML = `<span>▲ Player 1: ${score(1)}</span><span>${time}s</span><span>■ Player 2: ${score(2)}</span>`;
-      this.hudBottom.innerHTML = `<span>● Player 4: ${score(4)}</span><span></span><span>◆ Player 3: ${score(3)}</span>`;
+      const charge = (player: PlayerId) =>
+        `<span class="charge" data-charge="${player}" aria-hidden="true"><span class="charge-fill"></span><span class="charge-min"></span></span>`;
+      this.hud.innerHTML = `<span>▲ Player 1: ${score(1)}${charge(1)}</span><span>${time}s</span><span>■ Player 2: ${score(2)}${charge(2)}</span>`;
+      this.hudBottom.innerHTML = `<span>● Player 4: ${score(4)}${charge(4)}</span><span></span><span>◆ Player 3: ${score(3)}${charge(3)}</span>`;
       this.lastHud = hud;
+      for (let i = 0; i < this.chargeFills.length; i++)
+        this.chargeFills[i] = null;
+      for (const player of players)
+        this.chargeFills[player - 1] = this.root.querySelector<HTMLElement>(
+          `[data-charge="${player}"] .charge-fill`,
+        );
+    }
+    for (const player of players) {
+      const fill = this.chargeFills[player - 1];
+      if (!fill) continue;
+      const compression = this.game.rules.shooters.chargingCompression(
+        player,
+        this.game.rules.match.tick,
+      );
+      fill.style.width =
+        compression === null ? "0%" : `${(compression * 100).toFixed(1)}%`;
+      fill.parentElement?.classList.toggle("charging", compression !== null);
     }
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
       this.publishReplay();
