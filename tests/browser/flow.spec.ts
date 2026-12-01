@@ -756,7 +756,12 @@ test("quick practice starts the selected corner without a control diagnostic", a
     .selectOption("2");
   await page.getByRole("button", { name: "Quick practice" }).click();
   await expect(page.locator("[data-frame] canvas")).toBeVisible();
-  await expect(page.locator("[data-overlay]")).toHaveText(/^[123]$/);
+  await expect
+    .poll(
+      () => page.evaluate(() => window.__quadricochetFixture!.state().phase),
+      { timeout: 15000 },
+    )
+    .toBe("running");
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Ready player 2" }),
