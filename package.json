@@ -17,6 +17,7 @@
     "test:match-batch": "vitest run tests/match-batch-physical.test.ts",
     "test:browser": "playwright test",
     "assets:validate": "tsx scripts/validate-assets.ts",
+    "assets:refresh-code": "tsx scripts/refresh-code-assets.ts",
     "table:validate": "tsx scripts/validate-table.ts",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test:unit && npm run test:physics && npm run assets:validate && npm run table:validate && npm run table:bake -- --check && npm run build",
     "bench:crossover-symmetry": "tsx scripts/crossover-symmetry-grid.ts",
