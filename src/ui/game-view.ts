@@ -167,6 +167,10 @@ export class GameView {
   private disposed = false;
   private fullscreenAttempt = 0;
   private fixture: DevelopmentFixture | null = null;
+  private readonly deterministicFixture =
+    import.meta.env.DEV &&
+    window.localStorage.getItem("quadricochet:fixture") === "integration";
+  private fixtureClock = 0;
   private readonly fixtureCommands: InputCommand[] = [];
   private readonly fixtureFrames: ReturnType<
     DevelopmentFixture["frameTimings"]
@@ -1814,7 +1818,10 @@ export class GameView {
       }
     } else if (this.game.rules.match.phase === "running") {
       const simulationStart = import.meta.env.DEV ? performance.now() : 0;
-      const result = this.scheduler.frame(now, () => {
+      const frameTime = this.deterministicFixture
+        ? (this.fixtureClock += 1000 / 60)
+        : now;
+      const result = this.scheduler.frame(frameTime, () => {
         const commands = this.input.consume(
           this.game.rules.match.tick,
           this.restoreInput ?? [],

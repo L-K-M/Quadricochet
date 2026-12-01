@@ -2,6 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("quadricochet:fixture", "integration");
+  });
+});
+
 for (const outcome of ["ok", "missing", "corrupt"] as const) {
   test(`playfield artwork ${outcome} leaves a usable game surface`, async ({
     page,
@@ -94,6 +100,9 @@ test("a stalled frame explains the performance pause and freezes the clock", asy
   page,
 }) => {
   await page.goto("/");
+  await page.evaluate(() => {
+    window.localStorage.removeItem("quadricochet:fixture");
+  });
   await expect(
     page.getByRole("heading", { name: "Quadricochet" }),
   ).toBeVisible();
@@ -145,6 +154,43 @@ test("a stalled frame explains the performance pause and freezes the clock", asy
   await expect(page.locator("[data-pause-reason]")).toContainText(
     "press launch or select Ready",
   );
+});
+
+test("the integration fixture keeps advancing through a slow rendered frame", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await expect(ready).toBeEnabled();
+  await ready.click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__quadricochetFixture!.appliedCommands().length,
+      ),
+    )
+    .toBeGreaterThan(0);
+  const before = await page.evaluate(
+    () => window.__quadricochetFixture!.advance(0).tick,
+  );
+  await page.evaluate(() => {
+    const until = performance.now() + 350;
+    while (performance.now() < until) {
+      // Software WebGL may exceed the production wall-clock budget in CI.
+    }
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__quadricochetFixture!.advance(0).tick),
+    )
+    .toBeGreaterThan(before);
+  await expect(page.locator("[data-pause-reason]")).toBeHidden();
 });
 
 test("ball ownership markers follow the rendered camera projection", async ({
