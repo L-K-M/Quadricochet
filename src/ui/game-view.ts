@@ -51,6 +51,7 @@ const VIEW_HALF_WIDTH = 1.27;
 const VIEW_HALF_DEPTH = 0.714375;
 interface DevelopmentFixture {
   state(): { tick: number; phase: string };
+  useRealClock(): void;
   advance(ticks: number): { tick: number; phase: string };
   setMissingElapsed(ms: number): void;
   appliedCommands(): InputCommand[];
@@ -168,7 +169,7 @@ export class GameView {
   private disposed = false;
   private fullscreenAttempt = 0;
   private fixture: DevelopmentFixture | null = null;
-  private readonly deterministicFixture =
+  private deterministicFixture =
     import.meta.env.DEV &&
     window.localStorage.getItem("quadricochet:fixture") === "integration";
   private fixtureClock = 0;
@@ -1450,6 +1451,11 @@ export class GameView {
             tick: this.game.rules.match.tick,
             phase: this.game.rules.match.phase,
           }),
+          useRealClock: () => {
+            this.deterministicFixture = false;
+            this.fixtureClock = performance.now();
+            this.scheduler.reset();
+          },
           advance: (ticks) => {
             if (
               !Number.isSafeInteger(ticks) ||

@@ -108,9 +108,6 @@ test("a stalled frame explains the performance pause and freezes the clock", asy
     );
   }, defaultPreferences());
   await page.goto("/");
-  await page.evaluate(() => {
-    window.localStorage.removeItem("quadricochet:fixture");
-  });
   await expect(
     page.getByRole("heading", { name: "Quadricochet" }),
   ).toBeVisible();
@@ -130,6 +127,13 @@ test("a stalled frame explains the performance pause and freezes the clock", asy
       { timeout: 15000 },
     )
     .toBeGreaterThan(0);
+  await page.evaluate(() => window.__quadricochetFixture!.useRealClock());
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   await page.evaluate(() => {
     const until = performance.now() + 350;
     while (performance.now() < until) {
