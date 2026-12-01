@@ -3,12 +3,90 @@
   font-family: system-ui, sans-serif;
   background: #080d13;
   color: #edf3f7;
+  --panel: #14232b;
+  --text: #edf3f7;
+  --muted: #c1d1d3;
+  --accent: #ffe184;
+  --accent-ink: #102028;
+  --accent-border: #d9b85c;
+  --button: #26363f;
+  --button-border: #4c626d;
+  --button-hover: #334753;
+  --button-active: #1b2830;
+  --ready: #2f4a3a;
+  --ready-border: #4c6b58;
+  --ready-text: #bfe6c8;
 }
 body {
   margin: 0;
   min-height: 100vh;
   display: grid;
   place-items: center;
+}
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--button);
+  border: 1px solid var(--button-border);
+  border-radius: 0.45rem;
+  padding: 0.45rem 0.9rem;
+  cursor: pointer;
+  transition:
+    background 120ms ease-out,
+    border-color 120ms ease-out;
+}
+button:hover:not(:disabled) {
+  background: var(--button-hover);
+}
+button:active:not(:disabled) {
+  background: var(--button-active);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--button);
+  border: 1px solid var(--button-border);
+  border-radius: 0.4rem;
+  padding: 0.35rem 0.5rem;
+}
+select:hover {
+  background: var(--button-hover);
+}
+button.primary,
+button[data-start]:not(:disabled),
+button[data-practice]:not(:disabled),
+button[data-done]:not(:disabled),
+button[data-rematch]:not(:disabled),
+button[data-resume]:not(:disabled) {
+  background: var(--accent);
+  border-color: var(--accent-border);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+button.primary:hover:not(:disabled),
+button[data-start]:not(:disabled):hover,
+button[data-practice]:not(:disabled):hover,
+button[data-done]:not(:disabled):hover,
+button[data-rematch]:not(:disabled):hover,
+button[data-resume]:not(:disabled):hover {
+  background: #ffe9a3;
+}
+button.primary:active:not(:disabled),
+button[data-start]:not(:disabled):active,
+button[data-practice]:not(:disabled):active,
+button[data-done]:not(:disabled):active,
+button[data-rematch]:not(:disabled):active,
+button[data-resume]:not(:disabled):active {
+  background: #f0cd6d;
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
 }
 #app {
   width: min(100vw, 160vh);

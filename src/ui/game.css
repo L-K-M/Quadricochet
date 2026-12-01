@@ -57,6 +57,7 @@
   display: grid;
   place-items: center;
   pointer-events: none;
+  background: rgba(5, 10, 14, 0.62);
   color: white;
   text-align: center;
   font-size: clamp(1rem, 3vw, 2.5rem);

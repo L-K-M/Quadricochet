@@ -97,9 +97,9 @@ export class SettingsView {
     restore?:
       { player: PlayerId; action: keyof Actions } | "reset" | "reset-pads",
   ): void {
-    this.root.innerHTML = `<section class="lobby" aria-labelledby="settings-title"><h1 id="settings-title">Settings</h1><p role="status" data-status></p><fieldset><legend>Audio and display</legend><label>Master volume <input type="range" min="0" max="1" step="0.05" data-volume="master"></label><label>Music volume (no track in this build) <input type="range" min="0" max="1" step="0.05" data-volume="music"></label><label>Mechanical volume <input type="range" min="0" max="1" step="0.05" data-volume="mechanical"></label><label><input type="checkbox" data-toggle="muted"> Mute</label><label><input type="checkbox" data-toggle="reducedEffects"> Reduce flashes and trails</label><label><input type="checkbox" data-toggle="vibration"> Gamepad vibration</label><label>Quality <select data-quality><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></fieldset><fieldset><legend>Keyboard mappings</legend><p>Select an action and press a physical key. Escape cancels.</p><div data-bindings></div><button type="button" data-reset>Reset mappings</button></fieldset><fieldset><legend>Gamepad mappings</legend><p>Choose button numbers for each seat, then test them in the lobby. Each action can have an alternate button.</p><div data-pad-bindings></div><button type="button" data-reset-pads>Reset gamepad mappings</button></fieldset><button type="button" data-done>Back to lobby</button></section>`;
+    this.root.innerHTML = `<section class="lobby settings" aria-labelledby="settings-title"><h1 id="settings-title">Settings</h1><p role="status" data-status></p><div class="settings-grid"><fieldset><legend>Audio and display</legend><label>Master volume <input type="range" min="0" max="1" step="0.05" data-volume="master"></label><label>Mechanical volume <input type="range" min="0" max="1" step="0.05" data-volume="mechanical"></label><label><input type="checkbox" data-toggle="muted"> Mute</label><label><input type="checkbox" data-toggle="reducedEffects"> Reduce flashes and trails</label><label><input type="checkbox" data-toggle="vibration"> Gamepad vibration</label><label>Quality <select data-quality><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label></fieldset><fieldset><legend>Keyboard mappings</legend><p>Select an action and press a physical key. Escape cancels.</p><div data-bindings></div><button type="button" data-reset>Reset mappings</button></fieldset><fieldset><legend>Gamepad mappings</legend><p>Choose button numbers for each seat, then test them in the lobby. Each action can have an alternate button.</p><div data-pad-bindings></div><button type="button" data-reset-pads>Reset gamepad mappings</button></fieldset></div><div class="settings-footer"><button type="button" data-done>Back to lobby</button></div></section>`;
     this.root.querySelector<HTMLElement>("[data-status]")!.textContent = status;
-    for (const name of ["master", "music", "mechanical"] as const) {
+    for (const name of ["master", "mechanical"] as const) {
       const input = this.root.querySelector<HTMLInputElement>(
         `[data-volume="${name}"]`,
       )!;
@@ -133,11 +133,12 @@ export class SettingsView {
       for (const action of actions) {
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = `${action}: ${this.preferences.keys[player][action]}`;
-        button.setAttribute(
-          "aria-label",
-          `Player ${player} ${action}: ${this.preferences.keys[player][action]}`,
+        const key = this.preferences.keys[player][action].replace(
+          /^(?:Key|Digit)/,
+          "",
         );
+        button.textContent = `${action}: ${key}`;
+        button.setAttribute("aria-label", `Player ${player} ${action}: ${key}`);
         button.dataset.bindingPlayer = String(player);
         button.dataset.bindingAction = action;
         button.addEventListener("blur", () => {
@@ -165,9 +166,12 @@ export class SettingsView {
     )!;
     for (const player of players) {
       const group = document.createElement("fieldset");
+      group.className = "pad-player";
       const legend = document.createElement("legend");
       legend.textContent = `Player ${player}`;
       group.append(legend);
+      const grid = document.createElement("div");
+      grid.className = "pad-player-grid";
       for (const action of actions)
         for (const slot of [0, 1] as const) {
           const label = document.createElement("label");
@@ -209,8 +213,9 @@ export class SettingsView {
                 : "Mapping changed for this session, but settings could not be saved.";
           });
           label.append(select);
-          group.append(label);
+          grid.append(label);
         }
+      group.append(grid);
       padBindings.append(group);
     }
     this.root
