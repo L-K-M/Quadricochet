@@ -2180,7 +2180,18 @@ export class GameView {
       history.filter(
         (entry) => entry.player === player && entry.reason === reason,
       ).length;
-    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li>Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")} · ramps ${stats(player, "ramp")} · multiballs ${stats(player, "multiball")}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-rematch data-focus-key="rematch" ${this.rematchReady.size === 4 ? "" : "disabled"}>Rematch</button><button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
+    const statLine = (player: PlayerId) => {
+      const parts = [
+        `drains ${stats(player, "drain")}`,
+        `attacks ${stats(player, "attack")}`,
+      ];
+      const ramps = stats(player, "ramp");
+      const multiballs = stats(player, "multiball");
+      if (ramps) parts.push(`ramps ${ramps}`);
+      if (multiballs) parts.push(`multiballs ${multiballs}`);
+      return parts.join(" · ");
+    };
+    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p class="winner-line">${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol class="results-list">${scores.map(({ player, score }) => `<li class="p${player}${score === scores[0].score ? " winner" : ""}"><span class="chip"></span><span class="name">Player ${player}</span><span class="score">${score}</span><span class="stats">${statLine(player)}</span></li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<div class="results-actions"><button type="button" data-rematch data-focus-key="rematch" ${this.rematchReady.size === 4 ? "" : "disabled"}>Rematch</button><button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div></div>`;
     this.overlay
       .querySelector<HTMLButtonElement>("[data-save-replay]")
       ?.addEventListener("click", () => {
