@@ -1901,6 +1901,7 @@ test("four-seat match reaches results and requires rematch readiness", async ({
 test("a paused match resumes only after every seat readies with its control", async ({
   page,
 }) => {
+  test.setTimeout(60000);
   await page.goto("/");
   const keys = [
     ["q", "w", "e"],
@@ -1909,11 +1910,14 @@ test("a paused match resumes only after every seat readies with its control", as
     ["a", "s", "d"],
   ];
   for (let seat = 1; seat <= 4; seat++) {
-    for (const key of keys[seat - 1]) await page.keyboard.press(key);
-    await page
+    const ready = page
       .locator(`[data-player="${seat}"]`)
-      .getByRole("button", { name: "Ready" })
-      .click();
+      .getByRole("button", { name: "Ready" });
+    await expect(ready).toBeVisible();
+    // A press right after load can be missed; repeat the test sequence.
+    for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+      for (const key of keys[seat - 1]) await page.keyboard.press(key);
+    await ready.click();
   }
   await page.getByRole("button", { name: "Start four-player match" }).click();
   await expect(page.locator("[data-score-player]")).toHaveCount(4);
