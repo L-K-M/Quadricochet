@@ -33,6 +33,7 @@ import { defaultPreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
 import { staticRailColliders } from "./static-rails";
+import { SEAT_GLYPHS } from "./brand";
 const players: PlayerId[] = [1, 2, 3, 4];
 interface Pose {
   body: object;
@@ -168,7 +169,14 @@ export class GameView {
   /** Shaders are compiled and textures settled; the start countdown may run. */
   private warm = false;
   private animation = 0;
-  private lastHud = "";
+  private readonly hudBadges = new Map<
+    PlayerId,
+    { badge: HTMLElement; score: HTMLElement; value: number }
+  >();
+  private hudClock: { root: HTMLElement; value: HTMLElement } | null = null;
+  private lastClock = "";
+  private lastCountdown = "";
+  private rematchQueued = false;
   private disposed = false;
   private fullscreenAttempt = 0;
   private fixture: DevelopmentFixture | null = null;
@@ -423,12 +431,13 @@ export class GameView {
         this.input.key(code, true, performance.now());
       }
       this.input.discardPending();
-      root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud" data-hud></div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud" data-hud-bottom></div><div class="game-actions"><button type="button" data-pause>Pause</button><button type="button" data-fullscreen>Enter fullscreen</button><button type="button" data-exit>${selection.mode === "practice" ? "Exit to lobby" : "Abandon match"}</button>${selection.mode === "practice" ? '<button type="button" data-reset>Reset practice</button>' : ""}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
+      root.innerHTML = `<section class="game-shell${preferences.reducedEffects ? " reduced-effects" : ""}" aria-label="Quadricochet game"><div class="hud" data-hud></div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud" data-hud-bottom></div><div class="game-actions"><button type="button" data-pause>Pause</button><button type="button" data-fullscreen>Enter fullscreen</button><button type="button" data-exit>${selection.mode === "practice" ? "Exit to lobby" : "Abandon match"}</button>${selection.mode === "practice" ? '<button type="button" data-reset>Reset practice</button>' : ""}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
       window.scrollTo(0, 0);
       this.frame = root.querySelector<HTMLElement>("[data-frame]")!;
       this.overlay = root.querySelector<HTMLElement>("[data-overlay]")!;
       this.hud = root.querySelector<HTMLElement>("[data-hud]")!;
       this.hudBottom = root.querySelector<HTMLElement>("[data-hud-bottom]")!;
+      this.buildHud();
     } catch (error) {
       try {
         this.game.dispose();
@@ -1683,7 +1692,7 @@ export class GameView {
           this.renderResults();
         } catch {
           for (const button of this.overlay.querySelectorAll<HTMLButtonElement>(
-            "[data-ready-control], [data-rematch]",
+            "[data-ready-control]",
           ))
             button.disabled = true;
         }
@@ -2169,6 +2178,8 @@ export class GameView {
       const label = pose.controller === null ? "–" : String(pose.controller);
       if (marker.textContent !== label) {
         marker.textContent = label;
+        if (pose.controller === null) delete marker.dataset.seatColor;
+        else marker.dataset.seatColor = String(pose.controller);
         this.markerSizes.delete(id);
       }
       const x = p.x / (2 * VIEW_HALF_WIDTH) + 0.5;
@@ -2203,18 +2214,8 @@ export class GameView {
         );
       }
     }
-    const tick = this.game.rules.match.tick;
-    const time =
-      this.selection.mode === "practice"
-        ? Math.floor(tick / TICKS_PER_SECOND)
-        : Math.max(0, Math.ceil((MATCH_TICKS - tick) / TICKS_PER_SECOND));
-    const hud = `${players.map((p) => this.game.rules.ledger.score(p)).join(":")}:${time}`;
-    if (hud !== this.lastHud) {
-      const score = (player: PlayerId) => this.game.rules.ledger.score(player);
-      this.hud.innerHTML = `<span>▲ Player 1: ${score(1)}</span><span>${time}s</span><span>■ Player 2: ${score(2)}</span>`;
-      this.hudBottom.innerHTML = `<span>● Player 4: ${score(4)}</span><span></span><span>◆ Player 3: ${score(3)}</span>`;
-      this.lastHud = hud;
-    }
+    this.updateHud();
+    this.updateOverlayMode();
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
       this.publishReplay();
       this.resultsRendered = true;
@@ -2229,15 +2230,112 @@ export class GameView {
       this.renderResults();
     }
   }
+  /**
+   * Score badges sit beside their own corners: P1 and P2 above the table,
+   * P4 and P3 below it. Practice shows only the practicing seat.
+   */
+  private buildHud(): void {
+    const shown = (player: PlayerId) =>
+      this.selection.mode !== "practice" || player === this.selection.seat;
+    const slot = (player: PlayerId) =>
+      shown(player)
+        ? `<div class="score-badge" data-seat-color="${player}" data-score-player="${player}"><span class="badge-glyph" aria-hidden="true">${SEAT_GLYPHS[player]}</span><span class="badge-name">Player ${player}</span><span class="badge-score">0</span></div>`
+        : "<span></span>";
+    const label = this.selection.mode === "practice" ? "Practice" : "Time";
+    this.hud.innerHTML = `${slot(1)}<div class="clock" data-clock><span class="clock-label">${label}</span><span class="clock-value"></span></div>${slot(2)}`;
+    this.hudBottom.innerHTML = `${slot(4)}<span></span>${slot(3)}`;
+    this.hudBadges.clear();
+    for (const player of players) {
+      const badge = this.root.querySelector<HTMLElement>(
+        `[data-score-player="${player}"]`,
+      );
+      if (badge)
+        this.hudBadges.set(player, {
+          badge,
+          score: badge.querySelector<HTMLElement>(".badge-score")!,
+          value: 0,
+        });
+    }
+    const clock = this.hud.querySelector<HTMLElement>("[data-clock]")!;
+    this.hudClock = {
+      root: clock,
+      value: clock.querySelector<HTMLElement>(".clock-value")!,
+    };
+    this.lastClock = "";
+  }
+  private updateHud(): void {
+    for (const [player, entry] of this.hudBadges) {
+      const value = this.game.rules.ledger.score(player);
+      if (value === entry.value) continue;
+      entry.score.textContent = String(value);
+      if (!this.preferences.reducedEffects) {
+        // Restart the change animation even if the previous one is running.
+        entry.badge.classList.remove("bump", "drop");
+        void entry.badge.offsetWidth;
+        entry.badge.classList.add(value > entry.value ? "bump" : "drop");
+      }
+      entry.value = value;
+    }
+    if (!this.hudClock) return;
+    const tick = this.game.rules.match.tick;
+    const seconds =
+      this.selection.mode === "practice"
+        ? Math.floor(tick / TICKS_PER_SECOND)
+        : Math.max(0, Math.ceil((MATCH_TICKS - tick) / TICKS_PER_SECOND));
+    const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    if (text !== this.lastClock) {
+      this.hudClock.value.textContent = text;
+      this.lastClock = text;
+    }
+    this.hudClock.root.classList.toggle(
+      "urgent",
+      this.selection.mode === "competitive" &&
+        seconds <= 10 &&
+        this.game.rules.match.phase === "running",
+    );
+  }
+  /** Lets the overlay style itself for the countdown, pause sheet or results. */
+  private updateOverlayMode(): void {
+    const mode = this.resultsRendered
+      ? "results"
+      : this.paused
+        ? "paused"
+        : this.countdownMode
+          ? "countdown"
+          : "";
+    if (this.overlay.dataset.mode !== mode) this.overlay.dataset.mode = mode;
+    const count = mode === "countdown" ? (this.overlay.textContent ?? "") : "";
+    if (count !== this.lastCountdown) {
+      this.lastCountdown = count;
+      this.overlay.classList.remove("tick");
+      if (count && !this.preferences.reducedEffects) {
+        void this.overlay.offsetWidth;
+        this.overlay.classList.add("tick");
+      }
+    }
+  }
   private readyRematch(player: PlayerId): void {
     if (!this.selection.devices[player - 1] || this.rematchReady.has(player))
       return;
     this.rematchReady.add(player);
     this.renderResults();
+    if (this.rematchReady.size === players.length && !this.rematchQueued) {
+      // Every seat confirmed with its own control, so start the rematch
+      // without needing a pointer. Let the frame or event that readied the
+      // last seat finish before the view is replaced.
+      this.rematchQueued = true;
+      setTimeout(
+        () => this.guardAction(() => this.replaceView((this.rotation + 1) % 4)),
+        0,
+      );
+    }
   }
   private renderResults(): void {
     const focus = focusedKey(this.overlay);
     this.root.querySelector<HTMLButtonElement>("[data-exit]")!.hidden = true;
+    const pauseButton =
+      this.root.querySelector<HTMLButtonElement>("[data-pause]");
+    if (pauseButton) pauseButton.hidden = true;
     const history = this.game.rules.ledger.history();
     const scores = players
       .map((player) => ({
@@ -2253,7 +2351,33 @@ export class GameView {
       history.filter(
         (entry) => entry.player === player && entry.reason === reason,
       ).length;
-    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li>Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")} · ramps ${stats(player, "ramp")} · multiballs ${stats(player, "multiball")}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-rematch data-focus-key="rematch" ${this.rematchReady.size === 4 ? "" : "disabled"}>Rematch</button><button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
+    // Only report features the table can produce; ramps and multiball
+    // appear once they occur.
+    const statLine = (player: PlayerId) =>
+      (
+        [
+          ["drains", "drain"],
+          ["attacks", "attack"],
+          ["targets", "target"],
+          ["pops", "pop"],
+          ["ramps", "ramp"],
+          ["multiballs", "multiball"],
+        ] as const
+      )
+        .filter(
+          ([, reason]) =>
+            !["ramp", "multiball"].includes(reason) || stats(player, reason),
+        )
+        .map(([label, reason]) => `${label} ${stats(player, reason)}`)
+        .join(" · ");
+    let rank = 0;
+    const cards = scores
+      .map(({ player, score }, index) => {
+        if (index === 0 || score !== scores[index - 1].score) rank = index + 1;
+        return `<li class="result-card${score === scores[0].score ? " winner" : ""}" data-seat-color="${player}"><span class="result-rank">${rank}</span><span class="result-name"><span class="badge-glyph" aria-hidden="true">${SEAT_GLYPHS[player]}</span>Player ${player}</span><span class="result-stats">${statLine(player)}</span><span class="result-score">${score}</span></li>`;
+      })
+      .join("");
+    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p class="results-winner">${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${cards}</ol><p class="overlay-hint">Each player: press launch or select Ready for rematch. The rematch starts when all four are ready.</p><p data-result-reason role="status"></p><div class="seat-rows" data-rematch-seats></div><div class="overlay-actions">${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div></div>`;
     this.overlay
       .querySelector<HTMLButtonElement>("[data-save-replay]")
       ?.addEventListener("click", () => {
@@ -2264,9 +2388,11 @@ export class GameView {
     )!;
     for (const player of players) {
       const row = document.createElement("div");
+      row.className = "seat-row";
+      row.dataset.seatColor = String(player);
       row.dataset.resultPlayer = String(player);
       const label = document.createElement("label");
-      label.textContent = `Player ${player} device `;
+      label.append(this.seatRowName(player), " device ");
       const select = document.createElement("select");
       select.dataset.focusKey = `result-device-${player}`;
       select.add(new Option("Choose device", ""));
@@ -2326,6 +2452,7 @@ export class GameView {
       button.textContent = this.rematchReady.has(player)
         ? `Player ${player} ready ✓`
         : `Ready player ${player}`;
+      button.classList.toggle("ready-done", this.rematchReady.has(player));
       button.disabled =
         this.rematchReady.has(player) || !this.selection.devices[player - 1];
       button.addEventListener("click", () =>
@@ -2337,17 +2464,10 @@ export class GameView {
     this.overlay
       .querySelector<HTMLButtonElement>("[data-result-lobby]")!
       .addEventListener("click", () => this.guardAction(() => this.exit()));
-    this.overlay
-      .querySelector<HTMLButtonElement>("[data-rematch]")!
-      .addEventListener("click", () =>
-        this.guardAction(() => {
-          this.replaceView((this.rotation + 1) % 4);
-        }),
-      );
     restoreFocus(
       this.overlay,
       focus,
-      "[data-ready-control]:not(:disabled), [data-rematch]:not(:disabled), [data-result-lobby]",
+      "[data-ready-control]:not(:disabled), [data-result-lobby]",
     );
   }
   private activePlayers(): PlayerId[] {
@@ -2447,7 +2567,31 @@ export class GameView {
     )
       return;
     this.pauseReady.add(player);
-    this.renderPause();
+    if (this.activePlayers().every((seat) => this.pauseReady.has(seat)))
+      this.startResumeCountdown();
+    else this.renderPause();
+  }
+  /**
+   * Everyone confirmed with their own control, so resume through the normal
+   * three-second countdown without needing a pointer or a shared keyboard.
+   */
+  private startResumeCountdown(): void {
+    this.countdownMode =
+      this.game.rules.match.phase === "ready" ? "start" : "resume";
+    this.paused = false;
+    this.countdownStart = null;
+    this.overlay.textContent = "";
+    const exit = this.root.querySelector<HTMLButtonElement>("[data-exit]");
+    if (exit) exit.disabled = false;
+  }
+  private seatRowName(player: PlayerId): HTMLElement {
+    const name = document.createElement("span");
+    name.className = "seat-row-name";
+    const glyph = document.createElement("span");
+    glyph.setAttribute("aria-hidden", "true");
+    glyph.textContent = SEAT_GLYPHS[player];
+    name.append(glyph, ` Player ${player}`);
+    return name;
   }
   private pause(reason: string | null = null): void {
     if (
@@ -2487,7 +2631,7 @@ export class GameView {
       (this.hasMissingDevice()
         ? "A controller disconnected. Reassign it and ready each seat."
         : (this.pauseReason ?? "Each player: press launch or select Ready."));
-    this.overlay.innerHTML = `<div class="pause-panel"><strong>Paused</strong><p data-pause-reason></p><div data-pause-seats></div><button type="button" data-resume data-focus-key="resume" disabled>Resume countdown</button></div>`;
+    this.overlay.innerHTML = `<div class="pause-panel"><strong>Paused</strong><p data-pause-reason></p><p class="overlay-hint">Play resumes with a three-second countdown once every seat is ready.</p><div class="seat-rows" data-pause-seats></div></div>`;
     this.overlay.querySelector<HTMLElement>(
       "[data-pause-reason]",
     )!.textContent = reason;
@@ -2495,8 +2639,10 @@ export class GameView {
       this.overlay.querySelector<HTMLElement>("[data-pause-seats]")!;
     for (const player of this.activePlayers()) {
       const row = document.createElement("div");
+      row.className = "seat-row";
+      row.dataset.seatColor = String(player);
       const label = document.createElement("label");
-      label.textContent = `Player ${player} device `;
+      label.append(this.seatRowName(player), " device ");
       const select = document.createElement("select");
       select.dataset.focusKey = `pause-device-${player}`;
       const choices: { value: string; label: string }[] = [
@@ -2578,6 +2724,7 @@ export class GameView {
       ready.textContent = this.pauseReady.has(player)
         ? "Ready ✓"
         : `Ready player ${player}`;
+      ready.classList.toggle("ready-done", this.pauseReady.has(player));
       ready.disabled = !current || this.pauseReady.has(player);
       ready.addEventListener("click", () =>
         this.guardAction(() => this.acknowledge(player)),
@@ -2585,26 +2732,10 @@ export class GameView {
       row.append(ready);
       container.append(row);
     }
-    const resume =
-      this.overlay.querySelector<HTMLButtonElement>("[data-resume]")!;
-    resume.disabled = this.activePlayers().some(
-      (player) => !this.pauseReady.has(player),
-    );
-    resume.addEventListener("click", () =>
-      this.guardAction(() => {
-        this.countdownMode =
-          this.game.rules.match.phase === "ready" ? "start" : "resume";
-        this.paused = false;
-        this.countdownStart = null;
-        this.overlay.textContent = "";
-        const exit = this.root.querySelector<HTMLButtonElement>("[data-exit]");
-        if (exit) exit.disabled = false;
-      }),
-    );
     restoreFocus(
       this.overlay,
       focus,
-      "[data-ready-control]:not(:disabled), [data-resume]:not(:disabled), select",
+      "[data-ready-control]:not(:disabled), select",
     );
   }
   private restart(): void {
