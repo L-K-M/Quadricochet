@@ -2414,7 +2414,7 @@ export class GameView {
       (this.hasMissingDevice()
         ? "A controller disconnected. Reassign it and ready each seat."
         : (this.pauseReason ?? "Each player: press launch or select Ready."));
-    this.overlay.innerHTML = `<div class="pause-panel"><strong>Paused</strong><p data-pause-reason></p><div data-pause-seats></div><button type="button" data-resume data-focus-key="resume" disabled>Resume countdown</button></div>`;
+    this.overlay.innerHTML = `<div class="pause-panel"><strong>Paused</strong><p data-pause-reason></p><div data-pause-seats></div><button type="button" data-pause-help data-focus-key="pause-help">How to play</button><div class="pause-help" data-pause-help-panel hidden><p>Everyone shares the same table. Use your left and right controls to move both flippers on that side; hold and release launch to use your shooter.</p><p>The numbered marker shows who last controlled each ball. A flipper hit takes ownership. Features score for the ball's owner.</p><p>In a match, a drain costs the defending corner 1,000 points; an opponent can earn a 2,000-point attack bonus after a qualifying flipper hit. Practice has no drain penalties.</p><p>This development build does not yet include the planned ramp routes, locks, or multiball.</p></div><button type="button" data-resume data-focus-key="resume" disabled>Resume countdown</button></div>`;
     this.overlay.querySelector<HTMLElement>(
       "[data-pause-reason]",
     )!.textContent = reason;
@@ -2528,6 +2528,15 @@ export class GameView {
         if (exit) exit.disabled = false;
       }),
     );
+    const helpButton =
+      this.overlay.querySelector<HTMLButtonElement>("[data-pause-help]")!;
+    const helpPanel = this.overlay.querySelector<HTMLElement>(
+      "[data-pause-help-panel]",
+    )!;
+    helpButton.addEventListener("click", () => {
+      helpPanel.hidden = !helpPanel.hidden;
+      helpButton.textContent = helpPanel.hidden ? "How to play" : "Hide help";
+    });
     restoreFocus(
       this.overlay,
       focus,

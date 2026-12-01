@@ -108,3 +108,17 @@
   padding: 2px 4px;
   pointer-events: none;
 }
+.pause-help {
+  max-width: 34rem;
+  margin: 0.5rem 0;
+  text-align: left;
+  font-size: 0.85rem;
+  color: #c1d1d3;
+}
+.pause-help p {
+  margin: 0.35rem 0;
+}
+.pause-panel {
+  max-height: 92%;
+  overflow: auto;
+}
