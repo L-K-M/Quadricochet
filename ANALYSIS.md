@@ -5,9 +5,9 @@ one landscape 16:9 machine, real 3D rigid-body physics, simultaneous local
 play, and a practice mode. This document consolidates the design reviews of
 2026-12-01, records what those passes completed or proposed, and lists the
 remaining shovel-ready work. PLAN.md remains the specification. Line numbers
-refer to `main` at `651a917` unless noted and may drift.
+refer to `main` at `bb7be50` unless noted and may drift.
 
-Status: the greybox is imported to `main` (`e6e3006`). Locally, typecheck,
+Status: the greybox is imported to `main`. Locally, typecheck,
 lint, format, unit, physics, browser (on a GPU), table validation and the
 baked drain check pass. **The table does not yet play as pinball:** every
 launched ball ends up trapped beside the shooter lanes and never reaches the
@@ -15,7 +15,8 @@ flippers (§1). Ramps, the RETURN/CROSSFIRE diverter, the drop-bank lock,
 multiball and the eight-ball cap are not installed; production art and audio
 are still draft. CI on `main` is red (§1.3). A concurrent Codex pass opened
 UI, settings and frame-budget PRs (#20, #27, #31, #34); see "Open PRs from
-the Codex pass".
+the Codex pass". A second Codex pass on the preserved baseline opened PRs #8,
+#12, #15, #24 and #36; see "Open PRs from the Codex greybox pass".
 
 ## Read this first: the table does not play yet
 
@@ -192,6 +193,53 @@ the code-built asset manifest, so merge one and rebase the other.
    contact telemetry every third frame and skips marker style writes when the
    projected position is unchanged.
 
+### Open PRs from the Codex greybox pass (PRs #8, #12, #15, #24, #36)
+
+A second Codex pass worked from the preserved baseline before `main` gained
+the import, so each diff now shows only its own change. All five are based on
+the previous one. The pass verified `npm run check` end to end and 45 browser
+tests locally on Metal; the CI browser step still fails on the GPU-less
+runner (§1.3).
+
+1. **#8 Restore a green release gate.** Refreshes the `ui.numbers` and
+   `ui.arrows` code-built digests, adds the missing Rapier import in
+   `src/ui/game-view.ts`, formats the checked-in YAML and `CLAUDE.md`, and
+   removes two scratch scripts. Overlaps #17 and #31.
+2. **#12 Make reduced effects real.** `reducedEffects` disables the per-ball
+   shadow sprites and the prefiltered environment reflections and caps the
+   pixel ratio at 1; the unused Music slider is removed (the stored
+   preference stays for compatibility). Alternative to #27, which removes the
+   toggle instead of implementing it; the two conflict textually.
+3. **#15 Color code player identity.** One shared glyph/name/color module
+   tints the lobby seat legends, the score HUD, the ball ownership markers
+   and the results rows. Overlaps #21.
+4. **#24 Give the lobby a compact identity.** Header with the wordmark,
+   tagline and player color legend; grouped control-check and practice
+   panels; emphasized primary action; build version; favicon, theme color and
+   description metadata. The lobby document height at 1280x720 drops from
+   1013 px to 720 px with no scrolling. Overlaps #13, #14, #18 and #20.
+5. **#36 Polish the countdown, results and practice HUD.** A labeled
+   countdown replaces the bare number, the winner row is highlighted, ramp and
+   multiball counts print only when nonzero, and idle seats are dimmed in
+   practice. Overlaps #20, #21, #23 and #26.
+
+**Distinct findings from this pass.**
+
+- **The asset manifest hash-pins three UI sources,** `src/ui/lobby.ts`
+  (`ui.wordmark`) as well as `src/ui/game-view.ts` (`ui.numbers`/`ui.arrows`).
+  Any edit to either file breaks `assets:validate` until the digest and byte
+  budget are refreshed; #8 hit both. `npm run assets:refresh-code` (#17) is
+  the durable fix.
+- **Mobile and short viewports are usable but wasteful.** `body` uses
+  `place-items: center`, so at 390x844 the 390x425 game shell floats with
+  about 209 px empty above and below; the playfield is only 374x210. At
+  844x390 the shell is 429 px tall and overflows the viewport by 39 px
+  because `.game-shell` reserves 11 rem for the HUD and actions. No horizontal
+  overflow was found at any tested size. See B16.
+- **The countdown overlay was rewritten every frame.** #34 fixed the marker
+  and telemetry writes; #36 caches the countdown numeral so the overlay DOM
+  changes only once per second.
+
 ## Current capabilities
 
 Implemented and tested: the shared four-corner crowned table; 16 flippers (two
@@ -210,20 +258,20 @@ gate; the human playtest. **Not working:** routing launched balls into play
 
 ## Measured baseline
 
-| Check                                               | Result                                                                                                        |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `npm run typecheck`                                 | pass                                                                                                          |
-| `npm run lint`                                      | pass                                                                                                          |
-| `npm run format:check`                              | pass                                                                                                          |
-| `npm run test:unit`                                 | 211 tests pass                                                                                                |
-| `npm run test:physics`                              | 94 files, 1038 tests pass                                                                                     |
-| `npm run test:browser`                              | 43 tests pass locally on a GPU (Metal); 18 fail on the GPU-less CI runner (§1.3)                              |
-| `npm run assets:validate`                           | fails on `main` (stale `game-view.ts` digest); passes with #17                                                |
-| `npm run table:validate`                            | pass                                                                                                          |
-| `npm run table:bake -- --check`                     | pass                                                                                                          |
-| `npm run soak -- --seed 144 --ticks 2400 --balls 8` | fails: "Only 4 simultaneous live balls observed" (§1.1)                                                       |
-| `npm run bench:physics -- --ticks 2400 --seed 144`  | 1828 ticks/s, p95 0.73 ms/tick, 4-tick group p95 2.85 ms, 4 balls                                             |
-| Browser frame sample                                | frame 1.48 ms, simulation 0.95 ms, render 0.41 ms, 156 draw calls, 44.8k triangles, 78 geometries, 8 textures |
+| Check                                               | Result                                                                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`                                 | pass                                                                                                                      |
+| `npm run lint`                                      | pass                                                                                                                      |
+| `npm run format:check`                              | pass                                                                                                                      |
+| `npm run test:unit`                                 | 211 tests pass                                                                                                            |
+| `npm run test:physics`                              | 94 files, 1038 tests pass                                                                                                 |
+| `npm run test:browser`                              | 45 tests pass locally on a GPU (Metal) with the Codex greybox branches; 18 fail on the GPU-less CI runner (§1.3)          |
+| `npm run assets:validate`                           | fails on `main` (stale `game-view.ts` digest); passes with #17 and on the Codex greybox branches (#8, #12, #15, #24, #36) |
+| `npm run table:validate`                            | pass                                                                                                                      |
+| `npm run table:bake -- --check`                     | pass                                                                                                                      |
+| `npm run soak -- --seed 144 --ticks 2400 --balls 8` | fails: "Only 4 simultaneous live balls observed" (§1.1)                                                                   |
+| `npm run bench:physics -- --ticks 2400 --seed 144`  | 1828 ticks/s, p95 0.73 ms/tick, 4-tick group p95 2.85 ms, 4 balls                                                         |
+| Browser frame sample                                | frame 1.48 ms, simulation 0.95 ms, render 0.41 ms, 156 draw calls, 44.8k triangles, 78 geometries, 8 textures             |
 
 Second sample under heavy concurrent load (several review agents on one host):
 756 ticks/s, p95 4.2 ms/tick, four-tick group p95 15.1 ms, 0 recoveries. Treat
@@ -385,10 +433,11 @@ eight balls.
   single-gap pause with all devices present resume through the countdown,
   keeping acknowledgement for the debt and 90% triggers.
 - `capture()` allocates ~66 vectors per tick (reuse two snapshots). The
-  countdown overlay text is rewritten every frame. Done in #34: `sync()` no
-  longer rewrites marker `left/top` and the two custom properties when the
-  projected position is unchanged, and `surfaceMotion` contact telemetry is
-  sampled every third frame instead of every frame.
+  countdown overlay text was rewritten every frame; #36 caches the numeral.
+  Done in #34: `sync()` no longer rewrites marker `left/top` and the two
+  custom properties when the projected position is unchanged, and
+  `surfaceMotion` contact telemetry is sampled every third frame instead of
+  every frame.
 - PMREM environment rebuilt on every practice reset/rematch (100–117 ms gap);
   PNG decode on the main thread (use `ImageBitmapLoader`).
 - The first frame of play costs about 6× a normal frame because the JIT is
@@ -415,7 +464,9 @@ Items that need balls in play are marked "after §1".
 score-pop animations. Still to do: the trails it gates, a short
 controller-colored trail per ball, disabled when the preference is on. Risk:
 low to medium. Acceptance: a browser test toggles the preference and asserts
-the trail is absent; reduced-motion users get no transitions.
+the trail is absent; reduced-motion users get no transitions. #12 is the
+alternative to removing the toggle: it implements the render path (shadows,
+reflections, pixel ratio) and is the natural home for the trail gate.
 
 ### B3. Add score callouts
 
@@ -471,7 +522,9 @@ identity colors and contrast checks pass.
 Done in #27: the music slider and reduced-effects toggle are removed from the
 settings UI and the preferences schema, so every visible setting now has an
 effect. A future generative ambient loop can reintroduce a music control, and
-the trail work in B2 can reintroduce reduced effects with real behavior.
+the trail work in B2 can reintroduce reduced effects with real behavior. #12
+is the narrower alternative: it removes only the music control and implements
+reduced effects, leaving the toggle in place.
 
 ### B10. Terminology consistency
 
@@ -522,6 +575,17 @@ but the HUD never shows it. Add a small indicator on the defending player's
 score while a cradle is held, so the strategy is visible to everyone. Risk:
 low. Acceptance: a browser fixture holds a cradle and asserts the indicator;
 the indicator clears when the ball moves.
+
+### B16. Mobile and short-viewport layout
+
+The game is playable at 390x844 and 844x390 with no horizontal overflow, but
+the shell does not use the space well. `body` centers the shell, leaving about
+209 px empty above and below a 390x425 shell at 390x844 (playfield 374x210),
+and `.game-shell` reserves 11 rem for the HUD and actions, so the shell is
+429 px tall at 844x390 and overflows by 39 px. Top-align or scale the shell,
+let the HUD wrap on narrow screens, and reduce the reserve on short
+viewports. Risk: low. Acceptance: the shell fits the viewport at 390x844
+and 844x390 and the playfield is as large as the aspect ratio allows.
 
 ## Larger efforts
 
@@ -575,7 +639,8 @@ the indicator clears when the ball moves.
   run. Longer term, prefer the build fingerprint for source identity.
   Every UI PR that touches `game-view.ts` or `lobby.ts` must refresh those
   entries; the Claude pass's seven PRs and the Codex pass's #20, #27 and #34
-  each carry the update. #17 is the durable helper. PR #18 removes the
+  each carry the update, as do the Codex greybox pass's #8, #12, #15, #24 and
+  #36. #17 is the durable helper. PR #18 removes the
   per-file pins for the two UI sources (`ui.wordmark`, `ui.numbers`,
   `ui.arrows`); the physics pins remain.
 - Determinism and replay identity are only as strong as the table, rules and
@@ -600,6 +665,10 @@ the indicator clears when the ball moves.
   `651a917` baseline so its PRs would be reviewable, and opened the seven
   independent PRs listed above; its UI PRs overlap #14/#18/#21/#22/#26 and
   need one visual direction per screen when merged.
+  The Codex greybox pass worked in a separate worktree on the same repo and
+  opened five PRs; another process briefly checked a different branch into
+  its checkout, so confirm `git status` and the current branch before
+  committing in a shared repository.
 - **Testing tips.**
   - Run Playwright with a private copy of the config on a unique port when
     several checkouts run at once. Vite refuses a second dev server for the
@@ -641,3 +710,7 @@ Evidence gathered:
   code-built entries, `npm run bench:physics` clean and under load, and a
   vision-model critique of the polished lobby, settings, gameplay and pause
   screens at 1280×720.
+- The Codex greybox pass measured DOM geometry, document overflow and
+  per-region pixel averages at 1280x720, 1440x900, 1920x1080, 1024x768,
+  768x1024, 844x390 and 390x844, sampled FPS and frame timings in Chromium,
+  and ran the full `npm run check` and 45 browser tests on Metal.
