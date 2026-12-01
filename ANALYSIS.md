@@ -86,6 +86,23 @@ Superseded: #5 (baseline import; `main` gained the implementation directly).
 - PR #26, "Show score breakdown and identity legend": per-player points
   breakdown on results; identity legend on pause and results; screen-reader
   group and timer labels; identity and ball-count tooltips.
+- PR #18 also repairs the asset gate. The manifest hash-pinned
+  `src/ui/lobby.ts` and `src/ui/game-view.ts` (`ui.wordmark`, `ui.numbers`,
+  `ui.arrows`) with exact byte budgets and digests, so the baseline type fix and
+  every later UI edit failed `assets:validate`. The per-file pins are removed;
+  UI code identity is covered by the build fingerprint, which already hashes
+  every source file.
+- PR #18 also gates the "Development greybox ..." disclaimer to development
+  builds, so a production build no longer tells the player the game is
+  incomplete.
+
+**Distinct findings from the other pass.**
+
+- The code-built hash pins, not the artwork, were why `main` stayed red after
+  the type fix. #18 removes them for UI code; the physics source pins remain
+  and still need `npm run assets:refresh-code` (#17).
+- Cradle detection exists (`CradleWatch`) but is not surfaced. A held cradle is
+  a legal strategy under PLAN §2.3 and deserves a small HUD indicator.
 
 **Overlap:** #18 and #26 restyle the same screens as #14 and #21
 (`src/ui/lobby.*`, `settings.ts`, `game.css`, `game-view.ts`). They will
@@ -470,6 +487,14 @@ corner; toolbar icons for Pause, Fullscreen and Exit with keyboard shortcuts
 in tooltips. Risk: medium (performance on low-end GPUs). Acceptance: frame
 budget and draw-call budget hold; screenshots reviewed.
 
+### B15. Surface a held cradle
+
+`CradleWatch` already detects a legal held cradle for ball-search suppression,
+but the HUD never shows it. Add a small indicator on the defending player's
+score while a cradle is held, so the strategy is visible to everyone. Risk:
+low. Acceptance: a browser fixture holds a cradle and asserts the indicator;
+the indicator clears when the ball moves.
+
 ## Larger efforts
 
 - **L1. Ramps and the RETURN/CROSSFIRE diverter.** The laboratory route work
@@ -519,7 +544,8 @@ budget and draw-call budget hold; screenshots reviewed.
   edit breaks `assets:validate` unless `npm run assets:refresh-code` (#17) is
   run. Longer term, prefer the build fingerprint for source identity.
   The Claude pass's seven PRs each refresh the `game-view.ts` digest; #17 is
-  the durable helper.
+  the durable helper. PR #18 removes the per-file pins for the two UI sources
+  (`ui.wordmark`, `ui.numbers`, `ui.arrows`); the physics pins remain.
 - Determinism and replay identity are only as strong as the table, rules and
   asset fingerprints; keep them wired into the release build.
 
