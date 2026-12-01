@@ -731,6 +731,22 @@ test("keyboard practice lobby, pause and exit", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("lobby match actions fit a 720p viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "Start four-player match" }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole("button", { name: "Settings", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollHeight <= window.innerHeight,
+    ),
+  ).toBe(true);
+});
+
 test("quick practice starts the selected corner without a control diagnostic", async ({
   page,
 }) => {
