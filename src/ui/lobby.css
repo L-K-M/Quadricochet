@@ -1,32 +1,88 @@
 .lobby {
   color: #edf3f4;
   background: #14232b;
-  padding: 1.5rem;
+  box-sizing: border-box;
+  padding: 0.75rem 1rem 1rem;
   max-width: 72rem;
   margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   font:
     1rem/1.5 system-ui,
     sans-serif;
 }
-.lobby .seat-grid {
+.lobby h1 {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+}
+.lobby .tagline {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #c1d1d3;
+}
+.lobby details {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.lobby details p {
+  margin: 0.25rem 0;
+}
+.lobby [data-status] {
+  margin: 0;
+  font-size: 0.85rem;
+  min-height: 1.2em;
+}
+.lobby p {
+  margin: 0.25rem 0;
+}
+.seat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+  gap: 0.5rem;
+}
+.lobby-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.5rem;
+}
+.lobby-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+.lobby-actions [data-start] {
+  flex: 1;
+  padding: 0.6rem;
+  font-weight: 700;
 }
 .lobby fieldset {
   border: 1px solid #92a8ae;
   border-radius: 0.4rem;
-  margin: 0.5rem 0;
-  padding: 1rem;
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+}
+.lobby legend {
+  font-size: 0.85rem;
+  padding: 0 0.25rem;
 }
 .lobby label {
   display: block;
-  margin: 0.5rem 0;
+  margin: 0.25rem 0;
+  font-size: 0.8rem;
 }
 .lobby button,
 .lobby select {
   font: inherit;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+}
+.lobby [data-ready],
+.lobby [data-practice] {
+  width: 100%;
+  margin-top: 0.25rem;
   padding: 0.4rem;
+  font-weight: 600;
 }
 .lobby :focus-visible {
   outline: 3px solid #ffe184;
@@ -41,9 +97,9 @@
 }
 .control-diagram {
   display: block;
-  width: min(100%, 10rem);
+  width: min(100%, 6.5rem);
   height: auto;
-  margin: 0.25rem auto 0.75rem;
+  margin: 0.1rem auto 0.25rem;
 }
 .control-outline {
   fill: none;
