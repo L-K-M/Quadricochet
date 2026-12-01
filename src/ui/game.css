@@ -108,3 +108,45 @@
   padding: 2px 4px;
   pointer-events: none;
 }
+.launch-meter {
+  position: absolute;
+  width: 6px;
+  height: 64px;
+  background: #102029cc;
+  border: 1px solid #2b4250;
+  border-radius: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.launch-meter .fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: #ffe184;
+}
+.launch-meter .tick {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: 65%;
+  height: 1px;
+  background: #c1d1d3;
+}
+.launch-meter.m1 {
+  top: 8px;
+  left: 8px;
+}
+.launch-meter.m2 {
+  top: 8px;
+  right: 8px;
+}
+.launch-meter.m3 {
+  bottom: 8px;
+  right: 8px;
+}
+.launch-meter.m4 {
+  bottom: 8px;
+  left: 8px;
+}

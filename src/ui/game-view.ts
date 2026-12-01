@@ -135,6 +135,7 @@ export class GameView {
   private markerObserver: ResizeObserver | null = null;
   private readonly flippers: THREE.Mesh[] = [];
   private readonly plungers: THREE.Mesh[] = [];
+  private readonly launchMeters: HTMLElement[] = [];
   private readonly shooterFlaps: THREE.Group[] = [];
   private readonly feedParts: THREE.Mesh[] = [];
   private readonly targets: THREE.Mesh[] = [];
@@ -424,6 +425,18 @@ export class GameView {
       this.overlay = root.querySelector<HTMLElement>("[data-overlay]")!;
       this.hud = root.querySelector<HTMLElement>("[data-hud]")!;
       this.hudBottom = root.querySelector<HTMLElement>("[data-hud-bottom]")!;
+      for (const player of players) {
+        const meter = document.createElement("div");
+        meter.className = `launch-meter m${player}`;
+        meter.setAttribute("aria-hidden", "true");
+        const fill = document.createElement("div");
+        fill.className = "fill";
+        const tick = document.createElement("div");
+        tick.className = "tick";
+        meter.append(fill, tick);
+        this.frame.append(meter);
+        this.launchMeters.push(meter);
+      }
     } catch (error) {
       try {
         this.game.dispose();
@@ -2131,6 +2144,21 @@ export class GameView {
       }
     }
     const tick = this.game.rules.match.tick;
+    for (const player of players) {
+      const meter = this.launchMeters[player - 1];
+      const compression = this.game.rules.shooters.chargingCompression(
+        player,
+        tick,
+      );
+      if (compression === null) {
+        meter.hidden = true;
+        continue;
+      }
+      meter.hidden = false;
+      meter.querySelector<HTMLElement>(".fill")!.style.height = `${(
+        compression * 100
+      ).toFixed(1)}%`;
+    }
     const time =
       this.selection.mode === "practice"
         ? Math.floor(tick / TICKS_PER_SECOND)
