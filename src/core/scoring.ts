@@ -65,6 +65,12 @@ export class ScoreLedger {
   history(): readonly LedgerEntry[] {
     return this.entries.map((entry) => ({ ...entry }));
   }
+  /** Entries recorded after the first `count`, so presentation can diff cheaply. */
+  entriesSince(count: number): readonly LedgerEntry[] {
+    if (!Number.isSafeInteger(count) || count < 0)
+      throw new RangeError("Invalid ledger position");
+    return this.entries.slice(count).map((entry) => ({ ...entry }));
+  }
   replayState() {
     return {
       practice: this.practice,

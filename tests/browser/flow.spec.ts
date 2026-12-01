@@ -1898,6 +1898,25 @@ test("four-seat match reaches results and requires rematch readiness", async ({
   await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
 });
 
+test("a scored feature floats its points in the scorer's color", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await ready.click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  // The opening launch knocks down one of the seat's own drop targets.
+  const pop = page.locator(".score-pop").first();
+  await expect(pop).toBeAttached({ timeout: 15000 });
+  await expect(pop).toHaveText("+250");
+  await expect(pop).toHaveAttribute("data-seat-color", "1");
+  await expect(pop).toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator(".score-pop")).toHaveCount(0, { timeout: 5000 });
+});
+
 test("a paused match resumes only after every seat readies with its control", async ({
   page,
 }) => {

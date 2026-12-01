@@ -403,3 +403,59 @@
   background: var(--seat);
   color: #10141a;
 }
+
+/* Floating score changes */
+.score-pop {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  transform: translate(-50%, -120%);
+  color: var(--seat);
+  font: 800 1.05rem/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 1px 0 rgb(0 0 0 / 0.65),
+    0 0 10px rgb(0 0 0 / 0.55);
+  pointer-events: none;
+  animation: score-pop 1300ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+.score-pop.loss {
+  color: var(--danger);
+}
+.score-pop small {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@keyframes score-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -80%) scale(0.7);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -130%) scale(1.1);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -210%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -270%) scale(1);
+  }
+}
+.game-shell.reduced-effects .score-pop {
+  animation: score-pop-fade 1300ms ease-out forwards;
+}
+@keyframes score-pop-fade {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

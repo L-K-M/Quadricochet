@@ -27,7 +27,7 @@ import {
 import { CommandQueue, type InputCommand } from "../input/commands";
 import type { Device } from "../input/seats";
 import type { LobbyStart } from "./lobby";
-import type { PlayerId } from "../core/scoring";
+import type { LedgerEntry, PlayerId } from "../core/scoring";
 import type { Preferences } from "../settings/preferences";
 import { defaultPreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
@@ -52,6 +52,8 @@ const VIEW_HALF_WIDTH = 1.27;
 /** Longest the start countdown waits for shader compilation and artwork. */
 const PREWARM_TIMEOUT_MS = 3000;
 const VIEW_HALF_DEPTH = 0.714375;
+/** Score pops shown per frame; a fixture or long stall can add many entries. */
+const MAX_SCORE_POPS_PER_FRAME = 6;
 interface DevelopmentFixture {
   advance(ticks: number): { tick: number; phase: string };
   setMissingElapsed(ms: number): void;
@@ -177,6 +179,7 @@ export class GameView {
   private lastClock = "";
   private lastCountdown = "";
   private rematchQueued = false;
+  private ledgerSeen = 0;
   private disposed = false;
   private fullscreenAttempt = 0;
   private fixture: DevelopmentFixture | null = null;
@@ -2216,6 +2219,7 @@ export class GameView {
     }
     this.updateHud();
     this.updateOverlayMode();
+    this.showScorePops();
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
       this.publishReplay();
       this.resultsRendered = true;
@@ -2293,6 +2297,62 @@ export class GameView {
         seconds <= 10 &&
         this.game.rules.match.phase === "running",
     );
+  }
+  /**
+   * Floating score changes at the ball (or drained corner) that produced
+   * them, in the scoring seat's color. Decorative: the HUD carries the value.
+   */
+  private showScorePops(): void {
+    const fresh = this.game.rules.ledger.entriesSince(this.ledgerSeen);
+    if (!fresh.length) return;
+    this.ledgerSeen += fresh.length;
+    if (this.resultsRendered) return;
+    const drains = new Map<string, { x: number; z: number }>();
+    for (const entry of fresh.slice(-MAX_SCORE_POPS_PER_FRAME)) {
+      const position = this.scorePosition(entry, drains);
+      if (!position) continue;
+      const pop = document.createElement("span");
+      pop.className = `score-pop ${entry.points < 0 ? "loss" : "gain"}`;
+      pop.dataset.seatColor = String(entry.player);
+      pop.setAttribute("aria-hidden", "true");
+      pop.textContent = `${entry.points < 0 ? "−" : "+"}${Math.abs(entry.points)}`;
+      const label = { drain: "Drain", attack: "Attack", bank: "Bank" }[
+        entry.reason as "drain" | "attack" | "bank"
+      ];
+      if (label) {
+        const caption = document.createElement("small");
+        caption.textContent = label;
+        pop.append(caption);
+      }
+      pop.style.left = `${(position.x / (2 * VIEW_HALF_WIDTH) + 0.5) * 100}%`;
+      pop.style.top = `${(position.z / (2 * VIEW_HALF_DEPTH) + 0.5) * 100}%`;
+      pop.addEventListener("animationend", () => pop.remove(), { once: true });
+      // Animations may be disabled; never leave a pop behind.
+      setTimeout(() => pop.remove(), 1800);
+      this.frame.append(pop);
+    }
+  }
+  private scorePosition(
+    entry: LedgerEntry,
+    drains: Map<string, { x: number; z: number }>,
+  ): { x: number; z: number } | null {
+    if (entry.reason === "drain" || entry.reason === "attack") {
+      // Drains and their attack bonus share an event id; both appear at the
+      // defending corner, which is the drain entry's player.
+      if (entry.reason === "drain") {
+        const origin = cornerFrame(entry.player).origin;
+        drains.set(entry.eventId, { x: origin.x, z: origin.z });
+      }
+      return drains.get(entry.eventId) ?? null;
+    }
+    const [featureId, ballId] = entry.eventId.split(":");
+    const ball = this.balls.get(ballId);
+    if (ball?.visible) return { x: ball.position.x, z: ball.position.z };
+    const spinner = this.game.spinners.findIndex(
+      (rotor) => `spinner-${rotor.player}` === featureId,
+    );
+    const mesh = spinner >= 0 ? this.spinnerMeshes[spinner] : null;
+    return mesh ? { x: mesh.position.x, z: mesh.position.z } : null;
   }
   /** Lets the overlay style itself for the countdown, pause sheet or results. */
   private updateOverlayMode(): void {
