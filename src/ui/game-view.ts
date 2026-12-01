@@ -163,6 +163,7 @@ export class GameView {
   private readonly hudBottom: HTMLElement;
   private countdownStart: number | null = null;
   private countdownMode: "start" | "resume" | null = "start";
+  private lastCountdown = "";
   private animation = 0;
   private lastHud = "";
   private disposed = false;
@@ -1796,7 +1797,13 @@ export class GameView {
     if (this.countdownMode) {
       if (this.countdownStart === null) this.countdownStart = now;
       const seconds = Math.ceil(3 - (now - this.countdownStart) / 1000);
-      this.overlay.textContent = seconds > 0 ? String(seconds) : "";
+      const countdown = seconds > 0 ? String(seconds) : "";
+      if (countdown !== this.lastCountdown) {
+        this.lastCountdown = countdown;
+        this.overlay.innerHTML = countdown
+          ? `<div class="countdown"><p>Get ready</p><strong>${countdown}</strong></div>`
+          : "";
+      }
       if (seconds <= 0) {
         if (this.countdownMode === "start") {
           if (this.recording) this.recording.start();
@@ -1807,6 +1814,7 @@ export class GameView {
         }
         this.countdownMode = null;
         this.countdownStart = null;
+        this.lastCountdown = "";
         if (this.game.rules.match.phase === "paused") {
           this.paused = true;
           this.pauseReady.clear();
@@ -2144,8 +2152,12 @@ export class GameView {
     const hud = `${players.map((p) => this.game.rules.ledger.score(p)).join(":")}:${time}`;
     if (hud !== this.lastHud) {
       const score = (player: PlayerId) => this.game.rules.ledger.score(player);
-      this.hud.innerHTML = `<span class="${playerClass(1)}">▲ Player 1: ${score(1)}</span><span>${time}s</span><span class="${playerClass(2)}">■ Player 2: ${score(2)}</span>`;
-      this.hudBottom.innerHTML = `<span class="${playerClass(4)}">● Player 4: ${score(4)}</span><span></span><span class="${playerClass(3)}">◆ Player 3: ${score(3)}</span>`;
+      const practice = this.selection.mode === "practice";
+      const seat = this.selection.seat;
+      const playerSpan = (player: PlayerId, content: string) =>
+        `<span class="${playerClass(player)}${practice && player !== seat ? " dimmed" : ""}">${content}</span>`;
+      this.hud.innerHTML = `${playerSpan(1, `▲ Player 1: ${score(1)}`)}<span>${time}s</span>${playerSpan(2, `■ Player 2: ${score(2)}`)}`;
+      this.hudBottom.innerHTML = `${playerSpan(4, `● Player 4: ${score(4)}`)}<span></span>${playerSpan(3, `◆ Player 3: ${score(3)}`)}`;
       this.lastHud = hud;
     }
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
@@ -2186,7 +2198,12 @@ export class GameView {
       history.filter(
         (entry) => entry.player === player && entry.reason === reason,
       ).length;
-    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li class="${playerClass(player)}">Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")} · ramps ${stats(player, "ramp")} · multiballs ${stats(player, "multiball")}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-rematch data-focus-key="rematch" ${this.rematchReady.size === 4 ? "" : "disabled"}>Rematch</button><button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
+    const featureStats = (player: PlayerId) => {
+      const ramp = stats(player, "ramp");
+      const multiball = stats(player, "multiball");
+      return `${ramp ? ` · ramps ${ramp}` : ""}${multiball ? ` · multiballs ${multiball}` : ""}`;
+    };
+    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li class="${playerClass(player)}${score === scores[0].score ? " winner" : ""}">Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")}${featureStats(player)}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-rematch data-focus-key="rematch" ${this.rematchReady.size === 4 ? "" : "disabled"}>Rematch</button><button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
     this.overlay
       .querySelector<HTMLButtonElement>("[data-save-replay]")
       ?.addEventListener("click", () => {
@@ -2400,6 +2417,7 @@ export class GameView {
     this.scheduler.reset();
     this.countdownMode = null;
     this.countdownStart = null;
+    this.lastCountdown = "";
     this.pauseReady.clear();
     this.missingSince = null;
     this.updateAbandonAvailability(performance.now());
@@ -2605,6 +2623,7 @@ export class GameView {
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
       this.paused = false;
       this.countdownMode = null;
+      this.lastCountdown = "";
       this.sync();
       return;
     }

@@ -392,7 +392,11 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
           if (finished) return;
           const overlay = document.querySelector("[data-overlay]");
           const text = overlay?.textContent?.trim() ?? "";
-          if (/^[123]$/.test(text)) sawCountdown = true;
+          const countdown =
+            overlay?.querySelector(".countdown strong")?.textContent?.trim() ??
+            "";
+          if (/^[123]$/.test(text) || /^[123]$/.test(countdown))
+            sawCountdown = true;
           if (text.includes("Paused")) {
             finished = true;
             clearTimeout(timeout);
@@ -659,7 +663,9 @@ test("keyboard practice lobby, pause and exit", async ({ page }) => {
   await expect(resume).toBeEnabled();
   await expect(resume).toBeFocused();
   await resume.click();
-  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
+  await expect(page.locator("[data-overlay] .countdown strong")).toHaveText(
+    /^[123]$/,
+  );
   await page.getByRole("button", { name: "Exit to lobby" }).click();
   await expect(
     page.getByRole("heading", { name: "Quadricochet" }),
@@ -896,10 +902,15 @@ test("a tap after countdown is applied on the first simulation tick", async ({
   await page.getByRole("button", { name: "Start practice" }).click();
   await page.evaluate(() => {
     const overlay = document.querySelector("[data-overlay]")!;
-    let sawCountdown = /^[123]$/.test(overlay.textContent?.trim() ?? "");
+    const countdownNumber = () =>
+      overlay.querySelector(".countdown strong")?.textContent?.trim() ?? "";
+    let sawCountdown =
+      /^[123]$/.test(overlay.textContent?.trim() ?? "") ||
+      /^[123]$/.test(countdownNumber());
     const observer = new MutationObserver(() => {
       const value = overlay.textContent?.trim() ?? "";
-      if (/^[123]$/.test(value)) sawCountdown = true;
+      if (/^[123]$/.test(value) || /^[123]$/.test(countdownNumber()))
+        sawCountdown = true;
       if (sawCountdown && value === "") {
         observer.disconnect();
         window.dispatchEvent(
@@ -1914,7 +1925,9 @@ test("four-seat match reaches results and requires rematch readiness", async ({
   await expect(rematch).toBeEnabled();
   await expect(rematch).toBeFocused();
   await rematch.click();
-  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
+  await expect(page.locator("[data-overlay] .countdown strong")).toHaveText(
+    /^[123]$/,
+  );
 });
 
 test("abandoning a competitive match returns to the lobby without a winner", async ({

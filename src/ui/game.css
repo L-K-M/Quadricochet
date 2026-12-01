@@ -124,3 +124,30 @@
   border-color: #74cb81;
   color: #74cb81;
 }
+.game-overlay > .countdown {
+  pointer-events: none;
+  padding: 0;
+  background: none;
+  border: none;
+}
+.countdown p {
+  margin: 0 0 0.35rem;
+  font-size: clamp(0.85rem, 2vw, 1.3rem);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #c6d6da;
+}
+.countdown strong {
+  display: block;
+  font-size: clamp(2.5rem, 9vw, 5rem);
+  line-height: 1;
+  color: #ffe184;
+}
+.hud .dimmed {
+  opacity: 0.35;
+}
+.results-panel .winner {
+  font-weight: 700;
+  border-left: 3px solid #ffe184;
+  padding-left: 0.5rem;
+}
