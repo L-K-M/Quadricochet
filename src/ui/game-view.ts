@@ -340,6 +340,11 @@ export class GameView {
     }
     this.guardAction(this.resize);
   };
+  private readonly onContextLost = (event: Event): void => {
+    event.preventDefault();
+    if (this.disposed) return;
+    this.showFatalFrameError(new Error("The graphics context was lost"));
+  };
   constructor(
     private readonly root: HTMLElement,
     readonly selection: LobbyStart,
@@ -456,6 +461,7 @@ export class GameView {
       }
       throw error;
     }
+    canvas.addEventListener("webglcontextlost", this.onContextLost, false);
     try {
       this.frame.prepend(canvas);
       this.renderer.localClippingEnabled = true;
@@ -2637,6 +2643,19 @@ export class GameView {
       ...this.materials.map((material) => () => material.dispose()),
       ...this.textures.map((texture) => () => texture.dispose()),
       () => this.environmentTarget?.dispose(),
+      () =>
+        this.renderer.domElement.removeEventListener(
+          "webglcontextlost",
+          this.onContextLost,
+          false,
+        ),
+      () => {
+        try {
+          this.renderer.forceContextLoss();
+        } catch {
+          /* The context may already be gone. */
+        }
+      },
       () => this.renderer.dispose(),
     ];
     for (const release of cleanup) {
