@@ -1,9 +1,19 @@
 # Quadricochet
 
+> [!IMPORTANT]
+> LLM disclosure: This codebase was written with substantial help from large language models: AI coding agents working from the [`AGENTS.md`](AGENTS.md) brief in this repo.
+
+**Latest release:** v<!-- version -->0.1.0<!-- /version --> · [Download](https://github.com/L-K-M/Quadricochet/releases/latest)
+
 This repository contains a playable development greybox, not a completed game
 or release candidate. The shared table, flippers, launchers and several scoring
 mechanisms work; ramps, locks, multiball, final presentation and release
 validation remain incomplete. See [PLAN.md](PLAN.md) for the full requirements.
+
+Quadricochet is a browser-delivered four-corner multiplayer pinball game: one
+shared 16:9 machine, real 3D rigid-body physics, four simultaneous local
+players, and a one-person practice mode. The first release runs as a static web
+build with no backend or network dependency after loading.
 
 Use Node 24.22.2 and npm 11.19.1. Install dependencies with `npm ci`, then run
 `npm run dev` and visit the local URL printed by Vite. Run
@@ -67,3 +77,22 @@ release-candidate session; they do not contain participant results.
 `npm run bench:physics -- --ticks 2400 --seed 144` measures the current
 four-base-ball headless simulation and emits a JSON report. It is a development
 sample, not the required eight-rolling-ball release performance benchmark.
+
+## Build, test and release
+
+Use Node 24.22.2 and npm 11.19.1, then:
+
+```sh
+npm ci
+scripts/build.sh
+```
+
+`scripts/build.sh` runs the project's typecheck, lint, tests and production build. `scripts/release.sh X.Y.Z --push` keeps the npm version and README marker in step, tags the release, and triggers the tag workflow that publishes the static web artifact.
+
+The complete PR gate is `npm run check`, `npm run test:browser`,
+`npm run test:production`, and
+`npm run soak -- --seed 144 --ticks 2400 --balls 8`.
+
+## License
+
+Quadricochet's own code, rules, documents and original game data are released into the public domain under the [Unlicense](LICENSE). Runtime dependencies, generated or authored production assets, and engine components keep their own licenses and notices; release artifacts must carry those notices.
