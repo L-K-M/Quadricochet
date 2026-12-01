@@ -76,6 +76,15 @@
   overflow: auto;
   font-size: clamp(0.85rem, 1.4vw, 1.15rem);
 }
+.results-panel .result-legend {
+  color: var(--muted);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+}
+.results-panel .result-breakdown {
+  color: var(--muted);
+  font-size: 0.85em;
+}
 .game-actions {
   display: flex;
   gap: 0.5rem;

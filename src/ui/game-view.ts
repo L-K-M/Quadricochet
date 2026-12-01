@@ -418,7 +418,7 @@ export class GameView {
         this.input.key(code, true, performance.now());
       }
       this.input.discardPending();
-      root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud" data-hud></div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud" data-hud-bottom></div><div class="game-actions"><button type="button" data-pause>Pause</button><button type="button" data-fullscreen>Enter fullscreen</button><button type="button" data-exit>${selection.mode === "practice" ? "Exit to lobby" : "Abandon match"}</button>${selection.mode === "practice" ? '<button type="button" data-reset>Reset practice</button>' : ""}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">${import.meta.env.DEV ? "Development greybox: mechanical features and production presentation are incomplete." : "Quadricochet"}</p></section>`;
+      root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud" data-hud role="group" aria-label="Scores"></div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud" data-hud-bottom role="group" aria-label="Scores"></div><div class="game-actions"><button type="button" data-pause>Pause</button><button type="button" data-fullscreen>Enter fullscreen</button><button type="button" data-exit>${selection.mode === "practice" ? "Exit to lobby" : "Abandon match"}</button>${selection.mode === "practice" ? '<button type="button" data-reset>Reset practice</button>' : ""}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">${import.meta.env.DEV ? "Development greybox: mechanical features and production presentation are incomplete." : "Quadricochet"}</p></section>`;
       window.scrollTo(0, 0);
       this.frame = root.querySelector<HTMLElement>("[data-frame]")!;
       this.overlay = root.querySelector<HTMLElement>("[data-overlay]")!;
@@ -2138,8 +2138,13 @@ export class GameView {
     const hud = `${players.map((p) => this.game.rules.ledger.score(p)).join(":")}:${time}`;
     if (hud !== this.lastHud) {
       const score = (player: PlayerId) => this.game.rules.ledger.score(player);
-      this.hud.innerHTML = `<span>▲ Player 1: ${score(1)}</span><span>${time}s</span><span>■ Player 2: ${score(2)}</span>`;
-      this.hudBottom.innerHTML = `<span>● Player 4: ${score(4)}</span><span></span><span>◆ Player 3: ${score(3)}</span>`;
+      const timeLabel =
+        this.selection.mode === "practice"
+          ? `Elapsed ${time} seconds`
+          : `Time remaining ${time} seconds`;
+      const ballLabel = `${this.current.balls.size} ${this.current.balls.size === 1 ? "ball" : "balls"} in play`;
+      this.hud.innerHTML = `<span title="Player 1 — amber triangle">▲ Player 1: ${score(1)}</span><span aria-label="${timeLabel}" title="${ballLabel}">${time}s</span><span title="Player 2 — cyan square">■ Player 2: ${score(2)}</span>`;
+      this.hudBottom.innerHTML = `<span title="Player 4 — green circle">● Player 4: ${score(4)}</span><span></span><span title="Player 3 — magenta diamond">◆ Player 3: ${score(3)}</span>`;
       this.lastHud = hud;
     }
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
@@ -2176,11 +2181,23 @@ export class GameView {
       .filter((entry) => entry.score === scores[0].score)
       .map((entry) => `Player ${entry.player}`)
       .join(" and ");
-    const stats = (player: PlayerId, reason: string) =>
-      history.filter(
-        (entry) => entry.player === player && entry.reason === reason,
-      ).length;
-    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li>Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")} · ramps ${stats(player, "ramp")} · multiballs ${stats(player, "multiball")}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-rematch data-focus-key="rematch" ${this.rematchReady.size === 4 ? "" : "disabled"}>Rematch</button><button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
+    const featureReasons = new Set([
+      "pop",
+      "sling",
+      "spinner",
+      "target",
+      "bank",
+      "ramp",
+      "multiball",
+    ]);
+    const points = (player: PlayerId, predicate: (reason: string) => boolean) =>
+      history
+        .filter((entry) => entry.player === player && predicate(entry.reason))
+        .reduce((sum, entry) => sum + entry.points, 0);
+    const signed = (value: number) => (value > 0 ? `+${value}` : `${value}`);
+    const breakdown = (player: PlayerId) =>
+      `features ${signed(points(player, (reason) => featureReasons.has(reason)))} · attacks ${signed(points(player, (reason) => reason === "attack"))} · drains ${signed(points(player, (reason) => reason === "drain"))}`;
+    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><p class="result-legend">▲ Player 1 · ■ Player 2 · ◆ Player 3 · ● Player 4</p><ol>${scores.map(({ player, score }) => `<li>Player ${player}: ${score} <span class="result-breakdown">${breakdown(player)}</span></li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-rematch data-focus-key="rematch" ${this.rematchReady.size === 4 ? "" : "disabled"}>Rematch</button><button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
     this.overlay
       .querySelector<HTMLButtonElement>("[data-save-replay]")
       ?.addEventListener("click", () => {
@@ -2414,7 +2431,7 @@ export class GameView {
       (this.hasMissingDevice()
         ? "A controller disconnected. Reassign it and ready each seat."
         : (this.pauseReason ?? "Each player: press launch or select Ready."));
-    this.overlay.innerHTML = `<div class="pause-panel"><strong>Paused</strong><p data-pause-reason></p><div data-pause-seats></div><button type="button" data-resume data-focus-key="resume" disabled>Resume countdown</button></div>`;
+    this.overlay.innerHTML = `<div class="pause-panel"><strong>Paused</strong><p data-pause-reason></p><p class="result-legend">▲ Player 1 · ■ Player 2 · ◆ Player 3 · ● Player 4</p><div data-pause-seats></div><button type="button" data-resume data-focus-key="resume" disabled>Resume countdown</button></div>`;
     this.overlay.querySelector<HTMLElement>(
       "[data-pause-reason]",
     )!.textContent = reason;
