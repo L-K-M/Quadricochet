@@ -30,9 +30,7 @@
   padding: 0.32rem 0.7rem;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: rgba(10, 17, 28, 0.62);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(8px);
+  background: rgba(10, 17, 28, 0.86);
   white-space: nowrap;
 }
 
@@ -94,9 +92,7 @@
   text-align: center;
   font-size: clamp(1rem, 3vw, 2.5rem);
   text-shadow: 0 2px 8px #000;
-  background: rgba(6, 11, 18, 0.42);
-  backdrop-filter: blur(10px) saturate(135%);
-  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  background: rgba(6, 11, 18, 0.58);
 }
 
 .game-overlay:empty {
