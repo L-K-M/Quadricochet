@@ -1818,6 +1818,7 @@ export class GameView {
       }
     } else if (this.game.rules.match.phase === "running") {
       const simulationStart = import.meta.env.DEV ? performance.now() : 0;
+      // Integration tests assert behavior, not the host's rendering throughput.
       const frameTime = this.deterministicFixture
         ? (this.fixtureClock += 1000 / 60)
         : now;

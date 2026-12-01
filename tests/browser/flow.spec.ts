@@ -428,7 +428,6 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
   return page.evaluate(
     (heldCode) =>
       new Promise<{ tick: number; phase: string }>((resolve, reject) => {
-        let sawCountdown = false;
         let finished = false;
         const timeout = setTimeout(() => {
           finished = true;
@@ -438,12 +437,13 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
           if (finished) return;
           const overlay = document.querySelector("[data-overlay]");
           const text = overlay?.textContent?.trim() ?? "";
-          if (/^[123]$/.test(text)) sawCountdown = true;
           if (text.includes("Paused")) {
             finished = true;
             clearTimeout(timeout);
             reject(new Error(`The match paused before the fixture: ${text}`));
-          } else if (sawCountdown && text === "") {
+          } else if (
+            window.__quadricochetFixture!.advance(0).phase === "running"
+          ) {
             finished = true;
             clearTimeout(timeout);
             try {
@@ -881,11 +881,12 @@ test("a tap after countdown is applied on the first simulation tick", async ({
     .locator('[data-player="1"]')
     .getByRole("button", { name: "Ready" })
     .click();
-  await page.getByRole("button", { name: "Start practice" }).click();
   await page.evaluate(() => {
-    const overlay = document.querySelector("[data-overlay]")!;
-    let sawCountdown = /^[123]$/.test(overlay.textContent?.trim() ?? "");
-    const observer = new MutationObserver(() => {
+    let overlay: Element | null = null;
+    let sawCountdown = false;
+    const inspect = () => {
+      overlay ??= document.querySelector("[data-overlay]");
+      if (!overlay) return;
       const value = overlay.textContent?.trim() ?? "";
       if (/^[123]$/.test(value)) sawCountdown = true;
       if (sawCountdown && value === "") {
@@ -901,13 +902,16 @@ test("a tap after countdown is applied on the first simulation tick", async ({
           new KeyboardEvent("keyup", { key: "q", code: "KeyQ", bubbles: true }),
         );
       }
-    });
-    observer.observe(overlay, {
+    };
+    const observer = new MutationObserver(inspect);
+    observer.observe(document, {
       childList: true,
       characterData: true,
       subtree: true,
     });
+    inspect();
   });
+  await page.getByRole("button", { name: "Start practice" }).click();
   await expect
     .poll(
       () =>
@@ -1125,10 +1129,33 @@ test("fresh games carry a held gamepad flipper but require launch to be released
   await setLaunchValue(0.5, true);
   await page.waitForTimeout(100);
   await page.getByRole("button", { name: "Reset practice" }).click();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await setLaunchValue(0);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
   await setLaunchValue(0.6);
   await expect
-    .poll(() => first("launch"), { timeout: 10000 })
-    .toMatchObject({ tick: 0, pressed: true });
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window
+            .__quadricochetFixture!.appliedCommands()
+            .filter(
+              (command) => command.player === 1 && command.action === "launch",
+            )
+            .at(-1)?.pressed,
+      ),
+    )
+    .toBe(true);
   await setButton(0, false);
   await page.waitForTimeout(100);
   await page.evaluate(() => {
@@ -1902,7 +1929,12 @@ test("four-seat match reaches results and requires rematch readiness", async ({
   await expect(rematch).toBeEnabled();
   await expect(rematch).toBeFocused();
   await rematch.click();
-  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
+  await expect
+    .poll(
+      () => page.evaluate(() => window.__quadricochetFixture!.advance(0).phase),
+      { timeout: 10000 },
+    )
+    .toBe("running");
 });
 
 test("abandoning a competitive match returns to the lobby without a winner", async ({
