@@ -81,6 +81,12 @@ h2 {
   font-family: var(--font-display);
 }
 
+/* Author display rules (buttons are inline-flex) must not override the
+   hidden attribute the views rely on. */
+[hidden] {
+  display: none !important;
+}
+
 /* Controls */
 button,
 select,
