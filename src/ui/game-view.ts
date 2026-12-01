@@ -48,6 +48,8 @@ interface Snapshot {
 }
 const colors = [0xe8aa43, 0x49c8dc, 0xe15ca3, 0x74cb81];
 const VIEW_HALF_WIDTH = 1.27;
+/** Longest the start countdown waits for shader compilation and artwork. */
+const PREWARM_TIMEOUT_MS = 3000;
 const VIEW_HALF_DEPTH = 0.714375;
 interface DevelopmentFixture {
   advance(ticks: number): { tick: number; phase: string };
@@ -64,6 +66,7 @@ interface DevelopmentFixture {
     triangles: number;
     geometries: number;
     textures: number;
+    programs: number;
   };
   mechanismAlignment(): {
     targetErrors: number[];
@@ -162,6 +165,8 @@ export class GameView {
   private readonly hudBottom: HTMLElement;
   private countdownStart: number | null = null;
   private countdownMode: "start" | "resume" | null = "start";
+  /** Shaders are compiled and textures settled; the start countdown may run. */
+  private warm = false;
   private animation = 0;
   private lastHud = "";
   private disposed = false;
@@ -480,6 +485,23 @@ export class GameView {
       this.camera.position.set(0, 3, 0);
       this.camera.up.set(0, 0, -1);
       this.camera.lookAt(0, 0, 0);
+      // Every material that later receives artwork starts with a 1x1 white
+      // map, so a texture arriving after the countdown swaps a uniform instead
+      // of forcing a shader recompile during play (PLAN 5.4 prewarm).
+      const placeholder = new THREE.DataTexture(
+        new Uint8Array([255, 255, 255, 255]),
+        1,
+        1,
+      );
+      placeholder.colorSpace = THREE.SRGBColorSpace;
+      placeholder.needsUpdate = true;
+      this.textures.push(placeholder);
+      const pendingArt: Promise<void>[] = [];
+      const trackArt = (): (() => void) => {
+        let settle!: () => void;
+        pendingArt.push(new Promise<void>((resolve) => (settle = resolve)));
+        return settle;
+      };
       const baked = frozenDrainMesh(),
         geometry = new THREE.BufferGeometry();
       geometry.setAttribute(
@@ -496,6 +518,7 @@ export class GameView {
       geometry.setIndex(new THREE.BufferAttribute(baked.indices, 1));
       geometry.computeVertexNormals();
       const material = new THREE.MeshPhysicalMaterial({
+        map: placeholder,
         color: 0x315057,
         roughness: 0.72,
         metalness: 0.02,
@@ -567,9 +590,11 @@ export class GameView {
       this.geometries.push(rimGeometry);
       this.materials.push(rimMaterial);
       this.scene.add(new THREE.Mesh(rimGeometry, rimMaterial));
+      const settlePlayfield = trackArt();
       const loadingTexture = new THREE.TextureLoader().load(
         `${import.meta.env.BASE_URL}assets/textures/playfield-base-v3.png`,
         (texture) => {
+          settlePlayfield();
           if (this.disposed) {
             texture.dispose();
             return;
@@ -582,11 +607,12 @@ export class GameView {
           this.textures.push(texture);
           material.color.setHex(0xffffff);
           material.map = texture;
-          material.needsUpdate = true;
+          this.renderer.initTexture(texture);
           canvas.dataset.playfieldArt = "ready";
         },
         undefined,
         () => {
+          settlePlayfield();
           loadingTexture.dispose();
           if (this.disposed) return;
           canvas.dataset.playfieldArt = "fallback";
@@ -609,6 +635,7 @@ export class GameView {
       // The cabinet frame is presentation only and lies outside the playable
       // envelope. Its geometry never changes the collision world.
       const cabinetMaterial = new THREE.MeshStandardMaterial({
+        map: placeholder,
         color: 0x101e2c,
         roughness: 0.56,
         metalness: 0.08,
@@ -626,9 +653,11 @@ export class GameView {
         short.position.set(0, 0.025, side * 0.695);
         this.scene.add(short);
       }
+      const settleCabinet = trackArt();
       const loadingCabinet = new THREE.TextureLoader().load(
         `${import.meta.env.BASE_URL}assets/textures/navy-lacquer-v1.png`,
         (texture) => {
+          settleCabinet();
           if (this.disposed) {
             texture.dispose();
             return;
@@ -637,10 +666,13 @@ export class GameView {
           this.textures.push(texture);
           cabinetMaterial.color.setHex(0xffffff);
           cabinetMaterial.map = texture;
-          cabinetMaterial.needsUpdate = true;
+          this.renderer.initTexture(texture);
         },
         undefined,
-        () => loadingCabinet.dispose(),
+        () => {
+          settleCabinet();
+          loadingCabinet.dispose();
+        },
       );
       const flipperGeometry = (length: number, radius: number) => {
         const geometry = new THREE.CapsuleGeometry(radius, length, 5, 12);
@@ -657,6 +689,7 @@ export class GameView {
         flipperGeometry(0.058, 0.0073),
       ];
       const flipperRubber = new THREE.MeshStandardMaterial({
+        map: placeholder,
         color: 0x9e2926,
         roughness: 0.62,
         metalness: 0.02,
@@ -677,7 +710,15 @@ export class GameView {
       }
       const screwGeometry = new THREE.CylinderGeometry(0.003, 0.003, 0.002, 12);
       this.geometries.push(screwGeometry);
-      this.materials.push(flipperRubber, flipperFace, flipperScrew);
+      // Instanced and ordinary meshes need different shader programs. Giving
+      // each its own material avoids re-resolving the program every frame.
+      const screwInstancedMaterial = flipperScrew.clone();
+      this.materials.push(
+        flipperRubber,
+        flipperFace,
+        flipperScrew,
+        screwInstancedMaterial,
+      );
       // Flush, unlit inserts supply the small fitted lenses and metal bezels
       // visible in the reference without adding imaginary collision hardware.
       // Orient each insert to the actual crowned surface rather than a flat
@@ -696,7 +737,11 @@ export class GameView {
       this.geometries.push(insertLens, insertBezel);
       this.materials.push(lensMaterial);
       const insertDiscs = new THREE.InstancedMesh(insertLens, lensMaterial, 8);
-      const insertRims = new THREE.InstancedMesh(insertBezel, flipperScrew, 8);
+      const insertRims = new THREE.InstancedMesh(
+        insertBezel,
+        screwInstancedMaterial,
+        8,
+      );
       const up = new THREE.Vector3(0, 1, 0);
       for (let i = 0; i < 8; i++) {
         const angle = (i * Math.PI) / 4;
@@ -731,7 +776,7 @@ export class GameView {
       this.geometries.push(pivotWasherGeometry);
       const pivotWashers = new THREE.InstancedMesh(
         pivotWasherGeometry,
-        flipperScrew,
+        screwInstancedMaterial,
         this.game.flippers.length,
       );
       this.game.flippers.forEach((flipper, index) => {
@@ -791,6 +836,7 @@ export class GameView {
         this.textures.push(this.shadowTexture);
       }
       const railMaterial = new THREE.MeshStandardMaterial({
+        map: placeholder,
         color: 0x99abb0,
         metalness: 0.7,
         roughness: 0.35,
@@ -800,7 +846,8 @@ export class GameView {
         railMaterial.envMap = this.environmentTarget.texture;
         railMaterial.envMapIntensity = 0.1;
       }
-      this.materials.push(railMaterial);
+      const railInstancedMaterial = railMaterial.clone();
+      this.materials.push(railMaterial, railInstancedMaterial);
       // The physical corner barriers extend beyond the cabinet into space a
       // ball cannot reach. End their render geometry under the cabinet frame
       // rather than drawing cropped collider ends at the viewport edge.
@@ -814,6 +861,9 @@ export class GameView {
         metalness: 0.05,
         side: THREE.DoubleSide,
         depthWrite: false,
+        // Thin flat panels: one pass avoids a second draw and program
+        // resolution per frame for transparent double-sided geometry.
+        forceSinglePass: true,
       });
       barrierMaterial.clippingPlanes = [
         new THREE.Plane(new THREE.Vector3(1, 0, 0), HALF_WIDTH),
@@ -824,9 +874,11 @@ export class GameView {
       const barrierTrimMaterial = railMaterial.clone();
       barrierTrimMaterial.clippingPlanes = barrierMaterial.clippingPlanes;
       this.materials.push(barrierMaterial, barrierTrimMaterial);
+      const settleSteel = trackArt();
       const loadingSteel = new THREE.TextureLoader().load(
         `${import.meta.env.BASE_URL}assets/textures/brushed-steel-v1.png`,
         (texture) => {
+          settleSteel();
           if (this.disposed) {
             texture.dispose();
             return;
@@ -837,14 +889,21 @@ export class GameView {
             this.renderer.capabilities.getMaxAnisotropy(),
           );
           this.textures.push(texture);
-          for (const steel of [railMaterial, barrierTrimMaterial]) {
+          for (const steel of [
+            railMaterial,
+            railInstancedMaterial,
+            barrierTrimMaterial,
+          ]) {
             steel.color.setHex(0xffffff);
             steel.map = texture;
-            steel.needsUpdate = true;
           }
+          this.renderer.initTexture(texture);
         },
         undefined,
-        () => loadingSteel.dispose(),
+        () => {
+          settleSteel();
+          loadingSteel.dispose();
+        },
       );
       for (const filler of this.game.cornerFillers) {
         const indexed = new THREE.BufferGeometry();
@@ -933,7 +992,7 @@ export class GameView {
       const staticRailGeometry = new THREE.BoxGeometry(1, 1, 1);
       const staticRails = new THREE.InstancedMesh(
         staticRailGeometry,
-        railMaterial,
+        railInstancedMaterial,
         railColliders.length,
       );
       this.geometries.push(staticRailGeometry);
@@ -960,7 +1019,7 @@ export class GameView {
         const padGeometry = new THREE.BoxGeometry(0.012, 0.02, 0.004);
         const padMesh = new THREE.InstancedMesh(
           padGeometry,
-          railMaterial,
+          railInstancedMaterial,
           pocketPads.length,
         );
         this.geometries.push(padGeometry);
@@ -1028,7 +1087,7 @@ export class GameView {
         this.materials.push(slotMaterial);
         const heads = new THREE.InstancedMesh(
             headGeometry,
-            flipperScrew,
+            screwInstancedMaterial,
             railScrewPoses.length,
           ),
           slots = new THREE.InstancedMesh(
@@ -1176,6 +1235,7 @@ export class GameView {
       const capGeometry = new THREE.CircleGeometry(0.029, 32);
       capGeometry.rotateX(-Math.PI / 2);
       const capMaterial = new THREE.MeshStandardMaterial({
+        map: placeholder,
         color: 0xf0dfb4,
         roughness: 0.5,
       });
@@ -1200,14 +1260,17 @@ export class GameView {
         roughness: 0.28,
       });
       const bumperRubber = new THREE.MeshStandardMaterial({
+        map: placeholder,
         color: 0x8e2020,
         roughness: 0.6,
       });
       this.geometries.push(skirtGeometry, rubberGeometry, studGeometry);
       this.materials.push(skirtMaterial, bumperRubber);
+      const settleRubber = trackArt();
       const loadingRubber = new THREE.TextureLoader().load(
         `${import.meta.env.BASE_URL}assets/textures/red-rubber-v1.png`,
         (texture) => {
+          settleRubber();
           if (this.disposed) {
             texture.dispose();
             return;
@@ -1221,15 +1284,20 @@ export class GameView {
           for (const rubber of [flipperRubber, bumperRubber]) {
             rubber.color.setHex(0xffffff);
             rubber.map = texture;
-            rubber.needsUpdate = true;
           }
+          this.renderer.initTexture(texture);
         },
         undefined,
-        () => loadingRubber.dispose(),
+        () => {
+          settleRubber();
+          loadingRubber.dispose();
+        },
       );
+      const settleCap = trackArt();
       const loadingCap = new THREE.TextureLoader().load(
         `${import.meta.env.BASE_URL}assets/textures/bumper-cap-v2.png`,
         (texture) => {
+          settleCap();
           if (this.disposed) {
             texture.dispose();
             return;
@@ -1238,10 +1306,13 @@ export class GameView {
           this.textures.push(texture);
           capMaterial.color.setHex(0xffffff);
           capMaterial.map = texture;
-          capMaterial.needsUpdate = true;
+          this.renderer.initTexture(texture);
         },
         undefined,
-        () => loadingCap.dispose(),
+        () => {
+          settleCap();
+          loadingCap.dispose();
+        },
       );
       for (const [partGeometry, partMaterial, height] of [
         [bumperGeometry, bumperMaterial, 0],
@@ -1292,7 +1363,7 @@ export class GameView {
       this.materials.push(slingMaterial, slingTrim, ...slingPlastics);
       const slingScrews = new THREE.InstancedMesh(
         screwGeometry,
-        flipperScrew,
+        screwInstancedMaterial,
         this.game.slings.length * 3,
       );
       let slingScrewIndex = 0;
@@ -1476,6 +1547,7 @@ export class GameView {
             triangles: this.renderer.info.render.triangles,
             geometries: this.renderer.info.memory.geometries,
             textures: this.renderer.info.memory.textures,
+            programs: this.renderer.info.programs?.length ?? 0,
           }),
           frameTimings: () =>
             this.fixtureFrames.map((sample) => ({ ...sample })),
@@ -1521,12 +1593,35 @@ export class GameView {
         window.__quadricochetFixture = this.fixture;
       }
       this.resize();
+      this.prewarm(pendingArt);
       window.addEventListener("resize", this.guardedResize);
       this.animation = requestAnimationFrame(this.draw);
     } catch (error) {
       this.dispose();
       throw error;
     }
+  }
+  /**
+   * Compile every shader program and let the artwork settle before the start
+   * countdown, so neither happens during play. The ball meshes and shadows
+   * are created first so their programs are included. A stalled compile or
+   * request cannot hold the countdown longer than the timeout.
+   */
+  private prewarm(pendingArt: readonly Promise<void>[]): void {
+    this.sync();
+    const compiled = this.renderer
+      .compileAsync(this.scene, this.camera)
+      .catch(() => {
+        // Programs that did not compile ahead of time compile on first use.
+      });
+    const timeout = new Promise<void>((resolve) =>
+      setTimeout(resolve, PREWARM_TIMEOUT_MS),
+    );
+    void Promise.race([Promise.all([compiled, ...pendingArt]), timeout]).then(
+      () => {
+        this.warm = true;
+      },
+    );
   }
   private readonly resize = (): void => {
     const bounds = this.frame.getBoundingClientRect();
@@ -1763,8 +1858,13 @@ export class GameView {
       return;
     }
     if (this.countdownMode) {
-      if (this.countdownStart === null) this.countdownStart = now;
-      const seconds = Math.ceil(3 - (now - this.countdownStart) / 1000);
+      // Hold the first count until the scene is prewarmed; later countdowns
+      // (resume, rematch reuse a fresh view) pass straight through.
+      if (this.countdownStart === null && this.warm) this.countdownStart = now;
+      const seconds =
+        this.countdownStart === null
+          ? 3
+          : Math.ceil(3 - (now - this.countdownStart) / 1000);
       this.overlay.textContent = seconds > 0 ? String(seconds) : "";
       if (seconds <= 0) {
         if (this.countdownMode === "start") {
