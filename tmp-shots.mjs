@@ -11,12 +11,17 @@ await page.goto(base);
 await page.waitForTimeout(1800);
 await page.screenshot({ path: "/tmp/codex-lobby.png" });
 for (let i = 0; i < 4; i++) {
-  const ready = page.locator('[data-player="1"]').getByRole("button", { name: "Ready" });
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
   if (await ready.isEnabled()) break;
   for (const k of ["q", "w", "e"]) await page.keyboard.press(k);
   await page.waitForTimeout(120);
 }
-await page.locator('[data-player="1"]').getByRole("button", { name: "Ready" }).click();
+await page
+  .locator('[data-player="1"]')
+  .getByRole("button", { name: "Ready" })
+  .click();
 await page.getByRole("button", { name: "Start practice" }).click();
 await page.waitForTimeout(2500);
 await page.screenshot({ path: "/tmp/codex-game.png" });

@@ -70,7 +70,7 @@ jobs:
           ZAI_MODEL: glm-5.3
           ZAI_MODEL_FAST: glm-5.3-flash
           ZAI_REASONING_EFFORT: high
-          ZAI_MAX_OUTPUT_TOKENS: 98304  # glm documented max output cap
+          ZAI_MAX_OUTPUT_TOKENS: 98304 # glm documented max output cap
           ZAI_REQUEST_TIMEOUT_SECONDS: 900
           # A follow-up round reviews the delta since the last fully reviewed
           # head plus a bounded rotating sample of the rest, so a PR that gets
