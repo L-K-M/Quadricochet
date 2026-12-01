@@ -7,13 +7,15 @@ play, and a practice mode. This document consolidates the design reviews of
 remaining shovel-ready work. PLAN.md remains the specification. Line numbers
 refer to `main` at `651a917` unless noted and may drift.
 
-Status: the greybox is imported to `main` (`651a917`). Locally, typecheck,
+Status: the greybox is imported to `main` (`e6e3006`). Locally, typecheck,
 lint, format, unit, physics, browser (on a GPU), table validation and the
 baked drain check pass. **The table does not yet play as pinball:** every
 launched ball ends up trapped beside the shooter lanes and never reaches the
 flippers (§1). Ramps, the RETURN/CROSSFIRE diverter, the drop-bank lock,
 multiball and the eight-ball cap are not installed; production art and audio
-are still draft. CI on `main` is red (§1.3).
+are still draft. CI on `main` is red (§1.3). A concurrent Codex pass opened
+UI, settings and frame-budget PRs (#20, #27, #31, #34); see "Open PRs from
+the Codex pass".
 
 ## Read this first: the table does not play yet
 
@@ -115,6 +117,7 @@ auto-resume and corner badges, are complementary.
 Independent pass on the same `651a917` baseline. All seven are based on
 `main`, are mergeable, and refresh the `ui.numbers`/`ui.arrows` code-built
 asset fingerprint so `npm run assets:validate` tracks their `game-view.ts`.
+The B-numbers in this section are the Claude pass's local finding numbers.
 
 1. **#11 Readable HUD status and quick mute.** Per-player identity chips and
    scores, a labeled `m:ss` elapsed/time clock, a mode and live-ball-count
@@ -168,6 +171,27 @@ asset fingerprint so `npm run assets:validate` tracks their `game-view.ts`.
 - **B5. Music volume is a no-op** and the quality preset cannot change
   antialiasing without a new view. Still open; see B9 and B14.
 
+### Open PRs from the Codex pass (this review)
+
+All four are based on `main` and are independent of the stacks above; they can
+be merged in any order, but #20 and #34 both touch `src/ui/game-view.ts` and
+the code-built asset manifest, so merge one and rebase the other.
+
+1. **#20 Polish lobby, settings and game presentation.** Dark macOS-style
+   design system (custom buttons, selects, sliders and checkboxes), identity
+   accents and live control diagrams in the lobby, frosted pause/results
+   panels, styled countdown, HUD chips, two-column settings that fits 720p.
+2. **#27 Remove dead settings and misleading result stats.** Removes the
+   music-volume slider and reduced-effects toggle (stored and exposed, never
+   consumed) and their preferences; results now report drains and attacks
+   instead of always-zero ramp and multiball counts.
+3. **#31 Remove accidentally committed scratch scripts.** Deletes
+   `tmp-debug.mjs` and `tmp-shots.mjs`, and refreshes the stale
+   `game-view.ts` asset digests so `assets:validate` passes on `main`.
+4. **#34 Reduce per-frame telemetry and marker writes.** Samples rolling
+   contact telemetry every third frame and skips marker style writes when the
+   projected position is unchanged.
+
 ## Current capabilities
 
 Implemented and tested: the shared four-corner crowned table; 16 flippers (two
@@ -200,6 +224,10 @@ gate; the human playtest. **Not working:** routing launched balls into play
 | `npm run soak -- --seed 144 --ticks 2400 --balls 8` | fails: "Only 4 simultaneous live balls observed" (§1.1)                                                       |
 | `npm run bench:physics -- --ticks 2400 --seed 144`  | 1828 ticks/s, p95 0.73 ms/tick, 4-tick group p95 2.85 ms, 4 balls                                             |
 | Browser frame sample                                | frame 1.48 ms, simulation 0.95 ms, render 0.41 ms, 156 draw calls, 44.8k triangles, 78 geometries, 8 textures |
+
+Second sample under heavy concurrent load (several review agents on one host):
+756 ticks/s, p95 4.2 ms/tick, four-tick group p95 15.1 ms, 0 recoveries. Treat
+the table above as the clean-room number.
 
 The required eight-ball browser gate is not yet measured. CI runs an
 eight-ball soak; treat a red soak as a release blocker, not a CI nuisance. It
@@ -356,11 +384,11 @@ eight balls.
   keep up". Options: label suspension gaps separately; or let an isolated
   single-gap pause with all devices present resume through the countdown,
   keeping acknowledgement for the debt and 90% triggers.
-- `capture()` allocates ~66 vectors per tick (reuse two snapshots). `sync()`
-  writes marker `left/top` plus two custom properties per ball per frame (use
-  `transform`, write on change) and re-queries the DOM. `surfaceMotion`
-  recomputes contacts instead of reading manifolds. The countdown overlay
-  text is rewritten every frame.
+- `capture()` allocates ~66 vectors per tick (reuse two snapshots). The
+  countdown overlay text is rewritten every frame. Done in #34: `sync()` no
+  longer rewrites marker `left/top` and the two custom properties when the
+  projected position is unchanged, and `surfaceMotion` contact telemetry is
+  sampled every third frame instead of every frame.
 - PMREM environment rebuilt on every practice reset/rematch (100–117 ms gap);
   PNG decode on the main thread (use `ImageBitmapLoader`).
 - The first frame of play costs about 6× a normal frame because the JIT is
@@ -382,12 +410,12 @@ Items that need balls in play are marked "after §1".
 
 ### B2. Make reduced effects real and add ball trails
 
-`preferences.reducedEffects` is stored and rendered but never read on `main`.
-#21 and #22 read it for their HUD, countdown and score-pop animations. Still
-to do: the trails it gates, a short controller-colored trail per ball,
-disabled when the preference is on. Risk: low to medium. Acceptance: a
-browser test toggles the preference and asserts the trail is absent;
-reduced-motion users get no transitions.
+#27 removes the dead `reducedEffects` toggle and preference from `main`
+(nothing consumed it). #21 and #22 read it for their HUD, countdown and
+score-pop animations. Still to do: the trails it gates, a short
+controller-colored trail per ball, disabled when the preference is on. Risk:
+low to medium. Acceptance: a browser test toggles the preference and asserts
+the trail is absent; reduced-motion users get no transitions.
 
 ### B3. Add score callouts
 
@@ -440,10 +468,10 @@ identity colors and contrast checks pass.
 
 ### B9. Settings cleanup: music and reduced effects
 
-The music slider has no track and the reduced-effects toggle does nothing on
-`main` (see B2). Either implement a generative ambient loop and the
-reduced-effects path, or remove both controls and their preferences. Risk:
-low. Acceptance: every visible setting has an effect.
+Done in #27: the music slider and reduced-effects toggle are removed from the
+settings UI and the preferences schema, so every visible setting now has an
+effect. A future generative ambient loop can reintroduce a music control, and
+the trail work in B2 can reintroduce reduced effects with real behavior.
 
 ### B10. Terminology consistency
 
@@ -518,6 +546,8 @@ the indicator clears when the ball moves.
 - A shot power gauge in the shooter while charging (implemented for the
   scoreboard by the Claude pass's #19; a world-anchored version at the
   shooter remains open).
+- An auto-launch countdown in the HUD, and a live lobby control diagram that
+  lights the held flippers for ghosting diagnosis.
 - An attack-incoming edge glow when an opponent's attributed ball is projected
   toward your drain.
 - A results podium with medals and a points breakdown (#21 ranks players and
@@ -543,9 +573,11 @@ the indicator clears when the ball moves.
   `src/simulation/physics/crownWorld.ts`) by SHA-256 and byte budget. A source
   edit breaks `assets:validate` unless `npm run assets:refresh-code` (#17) is
   run. Longer term, prefer the build fingerprint for source identity.
-  The Claude pass's seven PRs each refresh the `game-view.ts` digest; #17 is
-  the durable helper. PR #18 removes the per-file pins for the two UI sources
-  (`ui.wordmark`, `ui.numbers`, `ui.arrows`); the physics pins remain.
+  Every UI PR that touches `game-view.ts` or `lobby.ts` must refresh those
+  entries; the Claude pass's seven PRs and the Codex pass's #20, #27 and #34
+  each carry the update. #17 is the durable helper. PR #18 removes the
+  per-file pins for the two UI sources (`ui.wordmark`, `ui.numbers`,
+  `ui.arrows`); the physics pins remain.
 - Determinism and replay identity are only as strong as the table, rules and
   asset fingerprints; keep them wired into the release build.
 
@@ -604,3 +636,8 @@ Evidence gathered:
   program counts, allocation rates.
 - An independent rules review of the default game path (scoring, inventory,
   results boundary, determinism, recovery).
+- A concurrent Codex pass: `npm run test:browser` 43/43 locally (Metal),
+  `npm run test:unit` 211, `npm run assets:validate` after refreshing the
+  code-built entries, `npm run bench:physics` clean and under load, and a
+  vision-model critique of the polished lobby, settings, gameplay and pause
+  screens at 1280×720.
