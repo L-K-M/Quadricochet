@@ -538,8 +538,16 @@ test("artwork that arrives during play does not compile new shaders", async ({
 // real countdown. A fixed sleep can leave the game running in software WebGL
 // long enough to trigger the intentional performance pause before the fixture.
 async function advanceFullMatch(page: Page, heldCode?: string) {
+  return advanceAfterCountdown(page, 43200, heldCode);
+}
+
+async function advanceAfterCountdown(
+  page: Page,
+  ticks: number,
+  heldCode?: string,
+) {
   return page.evaluate(
-    (heldCode) =>
+    ({ ticks, heldCode }) =>
       new Promise<{ tick: number; phase: string }>((resolve, reject) => {
         let finished = false;
         const timeout = setTimeout(() => {
@@ -567,7 +575,7 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
                     bubbles: true,
                   }),
                 );
-              resolve(window.__quadricochetFixture!.advance(43200));
+              resolve(window.__quadricochetFixture!.advance(ticks));
             } catch (error) {
               reject(error);
             }
@@ -577,7 +585,7 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
         };
         requestAnimationFrame(wait);
       }),
-    heldCode,
+    { ticks, heldCode },
   );
 }
 
@@ -2371,6 +2379,42 @@ test("four-seat match reaches results and requires rematch readiness", async ({
       { timeout: 10000 },
     )
     .toBe("running");
+});
+
+test("a scored feature floats its points in the scorer's color", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  await expect(ready).toBeVisible();
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await ready.click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  // The opening launch knocks down one of the seat's own drop targets within
+  // a second. Step it with the fixture so slow software rendering cannot
+  // pause the game first, and read the short-lived pops in one evaluation.
+  await advanceAfterCountdown(page, 240);
+  const pops = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>(".score-pop")].map((pop) => ({
+      text: pop.textContent,
+      seat: pop.dataset.seatColor,
+      hidden: pop.getAttribute("aria-hidden"),
+    })),
+  );
+  // Today the launch scores a drop target (+250); any gain will do, so the
+  // test survives changes to what the opening shot hits first.
+  expect(
+    pops.some(
+      (pop) =>
+        /^\+\d+/.test(pop.text ?? "") &&
+        pop.seat === "1" &&
+        pop.hidden === "true",
+    ),
+  ).toBe(true);
+  await expect(page.locator(".score-pop")).toHaveCount(0, { timeout: 5000 });
 });
 
 test("a paused match resumes only after every seat readies with its control", async ({

@@ -39,3 +39,26 @@ describe("score attribution", () => {
     expect(ledger.score(1)).toBe(100);
   });
 });
+
+describe("ledger diffs for presentation", () => {
+  it("returns copies of the entries recorded after a position", () => {
+    const ledger = new ScoreLedger();
+    ledger.award("pop-a", "pop", 1);
+    ledger.drain("ball-1", 2, { controller: 3, attackEligible: true });
+    expect(ledger.entriesSince(0).map((entry) => entry.reason)).toEqual([
+      "pop",
+      "drain",
+      "attack",
+    ]);
+    const tail = ledger.entriesSince(1);
+    expect(tail).toEqual([
+      { eventId: "ball-1", reason: "drain", player: 2, points: -1000 },
+      { eventId: "ball-1", reason: "attack", player: 3, points: 2000 },
+    ]);
+    (tail[0] as { points: number }).points = 0;
+    expect(ledger.history()[1].points).toBe(-1000);
+    expect(ledger.entriesSince(3)).toEqual([]);
+    expect(() => ledger.entriesSince(-1)).toThrow(RangeError);
+    expect(() => ledger.entriesSince(0.5)).toThrow(RangeError);
+  });
+});

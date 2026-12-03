@@ -375,3 +375,47 @@
   animation: none !important;
   transition: none !important;
 }
+
+/* Floating score changes in the scoring seat's color, under any overlay
+   panel. With reduced effects they appear still and are removed on a timer. */
+.score-pop {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  transform: translate(-50%, -120%);
+  color: var(--seat);
+  font: 700 1.2rem/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 1px 0 rgb(0 0 0 / 0.65),
+    0 0 10px rgb(0 0 0 / 0.55);
+  pointer-events: none;
+  animation: score-pop 1300ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+.score-pop.loss {
+  color: #ff8f8a;
+}
+.score-pop small {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@keyframes score-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -80%) scale(0.7);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -130%) scale(1.1);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -210%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -270%) scale(1);
+  }
+}
