@@ -1090,7 +1090,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: straight-on brushed steel, even polished bevel, four symmetric slotted chrome screws, no text. The corners outside the rounded bevel are opaque black, so consumers clip with border-radius. A soft vertical highlight band crosses the center; acceptable once stretched behind numerals. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
+        "notes": "Inspected at full resolution: straight-on brushed steel, even polished bevel, four symmetric slotted chrome screws, no text. The corners outside the rounded bevel are opaque black, so consumers clip with border-radius. A soft vertical highlight band crosses the center; acceptable once stretched behind numerals. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
       }
     },
     {
@@ -1128,7 +1128,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: uniform riveted steel band, symmetric riveted corner brackets, cream pinstripe, quiet navy lacquer field, no text. Rivet pitch differs slightly between the long and short sides. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
+        "notes": "Inspected at full resolution: uniform riveted steel band, symmetric riveted corner brackets, cream pinstripe, quiet navy lacquer field, no text. Rivet pitch differs slightly between the long and short sides. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
       }
     },
     {
@@ -1162,7 +1162,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: circular cream cap with concentric turning in a polished chrome bezel, genuine alpha outside the bezel (corner pixels fully transparent), no text. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
+        "notes": "Inspected at full resolution: circular cream cap with concentric turning in a polished chrome bezel, genuine alpha outside the bezel (corner pixels fully transparent), no text. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
       }
     },
     {
@@ -1196,7 +1196,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: domed chrome with knurled ring, genuine alpha outside the knob, no text. Darker than the cabinet rivets in the concept; reads as polished steel at thumb size. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
+        "notes": "Inspected at full resolution: domed chrome with knurled ring, genuine alpha outside the knob, no text. Darker than the cabinet rivets in the concept; reads as polished steel at thumb size. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
       }
     },
     {
@@ -1230,7 +1230,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream triangle outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream triangle outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
       }
     },
     {
@@ -1264,7 +1264,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream square outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream square outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
       }
     },
     {
@@ -1298,7 +1298,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream diamond outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream diamond outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
       }
     },
     {
@@ -1332,7 +1332,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream circle outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream circle outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
       }
     }
   ]
