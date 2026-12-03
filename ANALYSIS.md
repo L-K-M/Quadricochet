@@ -199,7 +199,9 @@ The B-numbers in this section are the Claude pass's local finding numbers.
   (`src/ui/game-view.ts:174-200`), so a player who focused a pause-device
   picker cannot pause with Escape. Minor.
 - **B3. Results omitted most features** and **B4. `reducedEffects` was a
-  no-op**; #23 and #30 close both.
+  no-op**. The photoreal cabinet UI's ranked results close B3 with #23's
+  feature counts. #42 closes B4 with #12's blanket motion opt-out; #30 was
+  not merged.
 - **B5. Music volume is a no-op** and the quality preset cannot change
   antialiasing without a new view. Still open; see B9 and B14.
 
@@ -568,10 +570,9 @@ sessions.
 
 ### B5. In-game help overlay
 
-The rules live in a lobby `<details>` (a popover in #14). Add a pause-menu or
-keyboard-triggered help panel that shows the controls, ownership rules and
-scoring table without leaving the match. Risk: low. Acceptance: the panel
-opens and closes, traps focus correctly and does not advance the simulation.
+Done, from #25: the pause panel has a How to play toggle that shows the
+same rules text as the lobby (`src/ui/rules-text.ts`) and stays open while
+seats ready. The simulation is paused while it is shown.
 
 ### B6. Gamepad button prompts
 
@@ -597,12 +598,11 @@ identity colors and contrast checks pass.
 
 ### B9. Settings cleanup: music and reduced effects
 
-Done in #27 and #35: the music slider and reduced-effects toggle are removed
-from the settings UI and the preferences schema, so every visible setting now
-has an effect. A future generative ambient loop can reintroduce a music
-control, and the trail work in B2 can reintroduce reduced effects with real
-behavior. #12 is the narrower alternative: it removes only the music control
-and implements reduced effects, leaving the toggle in place.
+Partly done. #27 and #35 proposed removing both controls, but neither was
+merged. Reduced flashes and trails now has real behavior (#42, from #12): it
+turns off DOM flashes and motion, while render quality stays with the
+Quality preset. The music slider stays in settings and is still a no-op
+until the game has music.
 
 ### B10. Terminology consistency
 
