@@ -2220,6 +2220,123 @@ test("blocked Web Audio does not prevent a practice game", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("quick mute on the bottom rail persists and restores rolling audio after a muted start", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // The match starts muted, as persisted by the settings or a prior game.
+    window.localStorage.setItem(
+      "quadricochet.preferences.v1",
+      JSON.stringify({
+        version: 1,
+        master: 0.8,
+        music: 0.5,
+        mechanical: 0.8,
+        muted: true,
+        reducedEffects: false,
+        vibration: false,
+        quality: "medium",
+        keys: {
+          1: { left: "KeyQ", right: "KeyW", launch: "KeyE" },
+          2: { left: "KeyU", right: "KeyI", launch: "KeyO" },
+          3: { left: "KeyJ", right: "KeyK", launch: "KeyL" },
+          4: { left: "KeyA", right: "KeyS", launch: "KeyD" },
+        },
+        gamepads: {
+          1: { left: [4, 6], right: [5, 7], launch: [0] },
+          2: { left: [4, 6], right: [5, 7], launch: [0] },
+          3: { left: [4, 6], right: [5, 7], launch: [0] },
+          4: { left: [4, 6], right: [5, 7], launch: [0] },
+        },
+      }),
+    );
+    // Rolling loops are the only looping voices, so record their starts.
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const state = window as unknown as { startedSoundLoops?: boolean[] };
+      (state.startedSoundLoops ??= []).push(this.loop);
+      return start.apply(this, args);
+    };
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  const mute = page.locator("[data-hud-bottom] .game-actions [data-mute]");
+  await expect(mute).toBeVisible();
+  // The match started muted, so the rail button offers Unmute.
+  await expect(mute).toHaveText("Unmute");
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  const rollingLoops = () =>
+    page.evaluate(
+      () =>
+        (
+          (window as unknown as { startedSoundLoops?: boolean[] })
+            .startedSoundLoops ?? []
+        ).filter(Boolean).length,
+    );
+  // Launching while muted starts no voice at all, rolling included.
+  await page.keyboard.down("e");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("e");
+  await page.waitForTimeout(2500);
+  expect(await rollingLoops()).toBe(0);
+  // Unmute from the rail; the accessible name and persisted state follow.
+  await mute.click();
+  await expect(mute).toHaveText("Mute");
+  await expect(mute).toHaveAttribute("aria-pressed", "false");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            JSON.parse(
+              window.localStorage.getItem("quadricochet.preferences.v1") ??
+                "{}",
+            ) as { muted?: boolean }
+          ).muted,
+      ),
+    )
+    .toBe(false);
+  // A rolling ball now starts its looping voice.
+  for (
+    let attempt = 0;
+    attempt < 8 && (await rollingLoops()) === 0;
+    attempt++
+  ) {
+    await page.keyboard.down("e");
+    await page.waitForTimeout(400);
+    await page.keyboard.up("e");
+    await page.waitForTimeout(1500);
+  }
+  expect(await rollingLoops()).toBeGreaterThan(0);
+  // KeyM toggles back without colliding with the seat keys.
+  await page.keyboard.press("m");
+  await expect(mute).toHaveText("Unmute");
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            JSON.parse(
+              window.localStorage.getItem("quadricochet.preferences.v1") ??
+                "{}",
+            ) as { muted?: boolean }
+          ).muted,
+      ),
+    )
+    .toBe(true);
+});
+
 test("resizing and fullscreen preserve the 16:9 playfield", async ({
   page,
 }) => {

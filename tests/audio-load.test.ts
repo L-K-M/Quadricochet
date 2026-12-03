@@ -382,3 +382,42 @@ it("gives a one-shot cue priority over a rolling loop at the shared voice cap", 
     audio.dispose();
   }
 });
+
+it("keeps rolling-audio telemetry in step with the current mute state", () => {
+  let muted = true,
+    volume = 0;
+  const mixer = {
+    setVolume(nextVolume: number, nextMuted: boolean) {
+      volume = nextVolume;
+      muted = nextMuted;
+    },
+    async unlock() {
+      return false;
+    },
+    get isRunning() {
+      return !muted && volume > 0;
+    },
+    voicesUsed() {
+      return 0;
+    },
+    play() {
+      return false;
+    },
+    playLoop() {
+      return null;
+    },
+    async dispose() {},
+  } as unknown as AudioMixer;
+  // A match that starts muted must still hear rolling once unmuted.
+  const audio = new GameAudio({ ...defaultPreferences(), muted: true }, mixer);
+  try {
+    (audio as unknown as { loaded: Set<string> }).loaded.add("rolling");
+    expect(audio.needsRollingTelemetry).toBe(false);
+    audio.setMuted(false);
+    expect(audio.needsRollingTelemetry).toBe(true);
+    audio.setMuted(true);
+    expect(audio.needsRollingTelemetry).toBe(false);
+  } finally {
+    audio.dispose();
+  }
+});

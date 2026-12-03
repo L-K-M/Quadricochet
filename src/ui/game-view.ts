@@ -29,7 +29,7 @@ import type { Device } from "../input/seats";
 import type { LobbyStart } from "./lobby";
 import type { LedgerEntry, PlayerId } from "../core/scoring";
 import type { Preferences } from "../settings/preferences";
-import { defaultPreferences } from "../settings/preferences";
+import { defaultPreferences, savePreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
 import { formatClock, HudMode, hudRails } from "./hud";
@@ -269,6 +269,22 @@ export class GameView {
       this.pause();
       return;
     }
+    // KeyM is the quick mute; skip it when a keyboard seat remapped onto it.
+    if (
+      event.code === "KeyM" &&
+      !this.activePlayers().some((player) => {
+        const device = this.selection.devices[player - 1];
+        return (
+          device?.kind === "keyboard" &&
+          Object.values(this.preferences.keys[device.layout]).includes(
+            event.code,
+          )
+        );
+      })
+    ) {
+      this.toggleMute();
+      return;
+    }
     this.input.key(event.code, true, event.timeStamp);
     if (!wasHeld)
       for (const player of this.activePlayers()) {
@@ -475,7 +491,7 @@ export class GameView {
       const rails = hudRails(
         practice ? HudMode.Practice : HudMode.Competitive,
         selection.seat,
-        `<div class="game-actions"><button type="button" class="cab-button" data-pause>Pause</button><button type="button" class="cab-button" data-fullscreen>Enter fullscreen</button><button type="button" class="cab-button" data-exit>${practice ? "Exit to lobby" : "Abandon match"}</button>${practice ? '<button type="button" class="cab-button" data-reset>Reset practice</button>' : ""}</div>`,
+        `<div class="game-actions"><button type="button" class="cab-button" data-pause>Pause</button><button type="button" class="cab-button" data-mute aria-pressed="${preferences.muted}">${preferences.muted ? "Unmute" : "Mute"}</button><button type="button" class="cab-button" data-fullscreen>Enter fullscreen</button><button type="button" class="cab-button" data-exit>${practice ? "Exit to lobby" : "Abandon match"}</button>${practice ? '<button type="button" class="cab-button" data-reset>Reset practice</button>' : ""}</div>`,
       );
       root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud rail" data-hud>${rails.top}</div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud rail" data-hud-bottom>${rails.bottom}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
       window.scrollTo(0, 0);
@@ -1528,6 +1544,11 @@ export class GameView {
       root
         .querySelector<HTMLButtonElement>("[data-pause]")!
         .addEventListener("click", () => this.guardAction(() => this.pause()));
+      root
+        .querySelector<HTMLButtonElement>("[data-mute]")!
+        .addEventListener("click", () =>
+          this.guardAction(() => this.toggleMute()),
+        );
       root
         .querySelector<HTMLButtonElement>("[data-fullscreen]")!
         .addEventListener("click", () => {
@@ -2718,6 +2739,17 @@ export class GameView {
           ),
       );
     this.renderPause();
+  }
+  /** Quick mute from the bottom rail or KeyM; persists like the settings toggle. */
+  private toggleMute(): void {
+    this.preferences.muted = !this.preferences.muted;
+    this.tryAudio(() => this.audio.setMuted(this.preferences.muted));
+    savePreferences(window.localStorage, this.preferences);
+    const button = this.root.querySelector<HTMLButtonElement>("[data-mute]");
+    if (button) {
+      button.textContent = this.preferences.muted ? "Unmute" : "Mute";
+      button.setAttribute("aria-pressed", String(this.preferences.muted));
+    }
   }
   private renderPause(): void {
     const focus = focusedKey(this.overlay);
