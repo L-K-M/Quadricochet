@@ -345,6 +345,52 @@ for (const viewport of ["narrow", "short"] as const) {
   });
 }
 
+test("a stationary ball's badge stays inside the frame after a resize", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("combobox", { name: "Corner", exact: true })
+    .selectOption("2");
+  await page.getByRole("button", { name: "Quick practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  // Freeze the ball near the right edge, where the wide frame leaves room
+  // for the badge beside it but a narrow frame does not.
+  const foundEdge = await page.evaluate(() => {
+    const frame = document.querySelector<HTMLElement>("[data-frame]")!;
+    for (let i = 0; i < 130; i++) {
+      window.__quadricochetFixture!.advance(8);
+      const marker = frame.querySelector<HTMLElement>(
+        ".ball-marker:not([hidden])",
+      );
+      if (!marker || Number.parseFloat(marker.style.left) < 94) continue;
+      document.querySelector<HTMLButtonElement>("[data-pause]")!.click();
+      return true;
+    }
+    return false;
+  });
+  expect(foundEdge).toBe(true);
+  const marker = page.locator(".ball-marker:not([hidden])").first();
+  const left = await marker.evaluate((element) => element.style.left);
+  const clipped = () =>
+    marker.evaluate((element) => {
+      const box = element.getBoundingClientRect(),
+        bounds = element.closest("[data-frame]")!.getBoundingClientRect();
+      return box.left < bounds.left - 0.5 || box.right > bounds.right + 0.5;
+    });
+  expect(await clipped()).toBe(false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (let frame = 0; frame < 3; frame++)
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+  expect(await clipped()).toBe(false);
+  expect(await marker.evaluate((element) => element.style.left)).toBe(left);
+});
+
 test("a delayed art load cannot affect a later practice session", async ({
   page,
 }) => {
@@ -438,6 +484,52 @@ test("a delayed art load cannot affect a later practice session", async ({
     await page.getByRole("button", { name: "Pause", exact: true }).click();
     await expect(page.getByText("Paused", { exact: true })).toBeVisible();
     expect(errors).toEqual([]);
+  } finally {
+    release();
+  }
+});
+
+test("artwork that arrives during play does not compile new shaders", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    /\/assets\/textures\/playfield-base-v\d+\.png$/,
+    async (route) => {
+      await held;
+      await route.continue().catch(() => {});
+    },
+  );
+  try {
+    await page.goto("/");
+    const ready = page
+      .locator('[data-player="1"]')
+      .getByRole("button", { name: "Ready" });
+    await expect(ready).toBeVisible();
+    for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+      for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+    await ready.click();
+    await page.getByRole("button", { name: "Start practice" }).click();
+    const canvas = page.locator("[data-frame] canvas");
+    // The countdown may wait for artwork, but not forever.
+    await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 15000 });
+    await expect(canvas).toHaveAttribute("data-playfield-art", "loading");
+    const programs = () =>
+      page.evaluate(() => window.__quadricochetFixture!.renderStats().programs);
+    const before = await programs();
+    expect(before).toBeGreaterThan(0);
+    release();
+    await expect(canvas).toHaveAttribute("data-playfield-art", "ready");
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await programs()).toBe(before);
   } finally {
     release();
   }
@@ -1097,6 +1189,62 @@ test("held flipper survives lobby start and practice reset", async ({
   expect(await initialLaunch()).toMatchObject({ tick: 0, pressed: false });
   await page.keyboard.up("q");
   await page.keyboard.up("e");
+});
+
+test("repeated practice resets release their WebGL contexts", async ({
+  page,
+}) => {
+  // Detached canvases are only reclaimed by garbage collection, which is
+  // too late and unobservable. Retaining every context the page creates
+  // makes a leak deterministic: a disposed view must have lost its context.
+  await page.addInitScript(() => {
+    const contexts: WebGL2RenderingContext[] = [];
+    (window as unknown as { __webglContexts: unknown }).__webglContexts =
+      contexts;
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...args: Parameters<typeof getContext>
+    ) {
+      const context = getContext.apply(this, args);
+      if (args[0] === "webgl2" && context)
+        contexts.push(context as WebGL2RenderingContext);
+      return context;
+    } as typeof getContext;
+  });
+  const resets = 10;
+  test.setTimeout(120000);
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quick practice" }).click();
+  const canvas = page.locator("[data-frame] canvas");
+  await expect(canvas).toBeVisible();
+  for (let reset = 0; reset < resets; reset++) {
+    await page.getByRole("button", { name: "Reset practice" }).click();
+    await expect(canvas).toHaveCount(1);
+  }
+  await expect(canvas).toBeVisible();
+  await expect
+    .poll(
+      () => page.evaluate(() => window.__quadricochetFixture!.state().phase),
+      { timeout: 15000 },
+    )
+    .toBe("running");
+  const before = await page.evaluate(
+    () => window.__quadricochetFixture!.state().tick,
+  );
+  await expect
+    .poll(() => page.evaluate(() => window.__quadricochetFixture!.state().tick))
+    .toBeGreaterThan(before);
+  await expect(page.getByText("Game stopped")).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+  const lost = await page.evaluate(() =>
+    (
+      window as unknown as { __webglContexts: WebGL2RenderingContext[] }
+    ).__webglContexts.map((context) => context.isContextLost()),
+  );
+  expect(lost).toEqual([...Array<boolean>(resets).fill(true), false]);
 });
 
 test("fresh games carry a held gamepad flipper but require launch to be released", async ({

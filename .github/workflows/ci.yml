@@ -29,7 +29,10 @@ jobs:
   web:
     name: Web build when implementation exists
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The hosted runner has spent up to 7.5 min on npm run check and 9.5 min
+    # installing Chromium before the browser suite starts, so 30 min left
+    # too little for the suite itself.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
