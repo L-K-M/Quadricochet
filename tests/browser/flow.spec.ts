@@ -345,6 +345,52 @@ for (const viewport of ["narrow", "short"] as const) {
   });
 }
 
+test("a stationary ball's badge stays inside the frame after a resize", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("combobox", { name: "Corner", exact: true })
+    .selectOption("2");
+  await page.getByRole("button", { name: "Quick practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  // Freeze the ball near the right edge, where the wide frame leaves room
+  // for the badge beside it but a narrow frame does not.
+  const foundEdge = await page.evaluate(() => {
+    const frame = document.querySelector<HTMLElement>("[data-frame]")!;
+    for (let i = 0; i < 130; i++) {
+      window.__quadricochetFixture!.advance(8);
+      const marker = frame.querySelector<HTMLElement>(
+        ".ball-marker:not([hidden])",
+      );
+      if (!marker || Number.parseFloat(marker.style.left) < 94) continue;
+      document.querySelector<HTMLButtonElement>("[data-pause]")!.click();
+      return true;
+    }
+    return false;
+  });
+  expect(foundEdge).toBe(true);
+  const marker = page.locator(".ball-marker:not([hidden])").first();
+  const left = await marker.evaluate((element) => element.style.left);
+  const clipped = () =>
+    marker.evaluate((element) => {
+      const box = element.getBoundingClientRect(),
+        bounds = element.closest("[data-frame]")!.getBoundingClientRect();
+      return box.left < bounds.left - 0.5 || box.right > bounds.right + 0.5;
+    });
+  expect(await clipped()).toBe(false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (let frame = 0; frame < 3; frame++)
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+  expect(await clipped()).toBe(false);
+  expect(await marker.evaluate((element) => element.style.left)).toBe(left);
+});
+
 test("a delayed art load cannot affect a later practice session", async ({
   page,
 }) => {

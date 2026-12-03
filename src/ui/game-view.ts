@@ -49,6 +49,9 @@ interface Snapshot {
 const colors = [0xe8aa43, 0x49c8dc, 0xe15ca3, 0x74cb81];
 const VIEW_HALF_WIDTH = 1.27;
 const VIEW_HALF_DEPTH = 0.714375;
+// Rolling-audio contact queries are the expensive part of the frame's audio
+// work; take a fresh sample on this frame interval and reuse it in between.
+const ROLLING_TELEMETRY_SAMPLE_FRAMES = 3;
 interface DevelopmentFixture {
   state(): { tick: number; phase: string };
   useRealClock(): void;
@@ -167,6 +170,12 @@ export class GameView {
   private animation = 0;
   private lastHud = "";
   private disposed = false;
+  private rollingTelemetry: ReturnType<GameSimulation["surfaceMotion"]> | null =
+    null;
+  private rollingTelemetryAge = 0;
+  // Last written marker styles, so unchanged frames skip style writes.
+  private readonly markerPositions = new Map<string, string>();
+  private readonly markerOffsets = new Map<string, string>();
   private fullscreenAttempt = 0;
   private fixture: DevelopmentFixture | null = null;
   private deterministicFixture =
@@ -1882,9 +1891,20 @@ export class GameView {
         !this.countdownMode &&
         this.game.rules.match.phase === "running" &&
         this.audio.needsRollingTelemetry
-      )
-        this.audio.updateRolling(this.game.surfaceMotion(), now);
-      else this.audio.stopRolling();
+      ) {
+        if (
+          this.rollingTelemetry === null ||
+          ++this.rollingTelemetryAge >= ROLLING_TELEMETRY_SAMPLE_FRAMES
+        ) {
+          this.rollingTelemetry = this.game.surfaceMotion();
+          this.rollingTelemetryAge = 0;
+        }
+        this.audio.updateRolling(this.rollingTelemetry, now);
+      } else {
+        // A snapshot from before a pause or countdown must not be replayed.
+        this.rollingTelemetry = null;
+        this.audio.stopRolling();
+      }
       if (!this.paused) this.audio.play(cues);
     });
     if (!this.paused && this.preferences.vibration)
@@ -2125,8 +2145,12 @@ export class GameView {
       }
       const x = p.x / (2 * VIEW_HALF_WIDTH) + 0.5;
       const y = p.z / (2 * VIEW_HALF_DEPTH) + 0.5;
-      marker.style.left = `${x * 100}%`;
-      marker.style.top = `${y * 100}%`;
+      const positionKey = `${x.toFixed(4)}:${y.toFixed(4)}`;
+      if (this.markerPositions.get(id) !== positionKey) {
+        marker.style.left = `${x * 100}%`;
+        marker.style.top = `${y * 100}%`;
+        this.markerPositions.set(id, positionKey);
+      }
       if (!marker.hidden) {
         let size = this.markerSizes.get(id);
         if (!size) {
@@ -2145,14 +2169,20 @@ export class GameView {
           extent: number,
           size: number,
         ) => Math.max(-anchor, Math.min(value, extent - anchor - size));
-        marker.style.setProperty(
-          "--marker-x",
-          `${clampOffset(preferredX, anchorX, this.frameWidth, size.width)}px`,
-        );
-        marker.style.setProperty(
-          "--marker-y",
-          `${clampOffset(preferredY, anchorY, this.frameHeight, size.height)}px`,
-        );
+        // The clamped offsets depend on the frame size as well as the
+        // anchor, so a resize must invalidate an otherwise unchanged key.
+        const offsetKey = `${positionKey}:${size.width}:${size.height}:${this.frameWidth}:${this.frameHeight}`;
+        if (this.markerOffsets.get(id) !== offsetKey) {
+          marker.style.setProperty(
+            "--marker-x",
+            `${clampOffset(preferredX, anchorX, this.frameWidth, size.width)}px`,
+          );
+          marker.style.setProperty(
+            "--marker-y",
+            `${clampOffset(preferredY, anchorY, this.frameHeight, size.height)}px`,
+          );
+          this.markerOffsets.set(id, offsetKey);
+        }
       }
     }
     const tick = this.game.rules.match.tick;
