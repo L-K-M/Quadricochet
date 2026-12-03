@@ -1066,7 +1066,7 @@
       "alphaRequired": false,
       "colorSpace": "sRGB",
       "uvLayout": "CSS border-image 9-slice, slice 52 px on all sides; center stretched",
-      "consumer": "HUD score plates, central clock, select and stepper plates (docs/design/photoreal-ui.md)",
+      "consumer": "HUD score plates and cabinet clock (.steel-plate in src/ui/cabinet.css)",
       "byteBudget": 191620,
       "generator": "Codex imagegen skill / built-in tool",
       "promptPath": "assets/prompts/ui-steel-plate-v1.txt",
@@ -1090,7 +1090,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: straight-on brushed steel, even polished bevel, four symmetric slotted chrome screws, no text. The corners outside the rounded bevel are opaque black, so consumers clip with border-radius. A soft vertical highlight band crosses the center; acceptable once stretched behind numerals. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+        "notes": "Inspected at full resolution: straight-on brushed steel, even polished bevel, four symmetric slotted chrome screws, no text. The corners outside the rounded bevel are opaque black, so consumers clip with border-radius. A soft vertical highlight band crosses the center; acceptable once stretched behind numerals. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
       }
     },
     {
@@ -1104,7 +1104,7 @@
       "alphaRequired": false,
       "colorSpace": "sRGB",
       "uvLayout": "CSS border-image 9-slice, slice 56 px on all sides; edges round-repeated",
-      "consumer": "pause, results, lobby and settings panels (docs/design/photoreal-ui.md)",
+      "consumer": "pause and results panels (.riveted-panel in src/ui/cabinet.css)",
       "byteBudget": 432817,
       "generator": "Codex imagegen skill / built-in tool",
       "promptPath": "assets/prompts/ui-panel-frame-v1.txt",
@@ -1128,7 +1128,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: uniform riveted steel band, symmetric riveted corner brackets, cream pinstripe, quiet navy lacquer field, no text. Rivet pitch differs slightly between the long and short sides. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+        "notes": "Inspected at full resolution: uniform riveted steel band, symmetric riveted corner brackets, cream pinstripe, quiet navy lacquer field, no text. Rivet pitch differs slightly between the long and short sides. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
       }
     },
     {
@@ -1142,7 +1142,7 @@
       "alphaRequired": true,
       "colorSpace": "sRGB",
       "uvLayout": "CSS background-image, contain; circular cutout with real alpha",
-      "consumer": "round cabinet buttons and countdown dial (docs/design/photoreal-ui.md)",
+      "consumer": "rail push buttons and countdown dial (.cab-button and .countdown-dial)",
       "byteBudget": 99709,
       "generator": "Codex imagegen skill / built-in tool",
       "promptPath": "assets/prompts/ui-button-cap-v1.txt",
@@ -1162,7 +1162,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: circular cream cap with concentric turning in a polished chrome bezel, genuine alpha outside the bezel (corner pixels fully transparent), no text. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+        "notes": "Inspected at full resolution: circular cream cap with concentric turning in a polished chrome bezel, genuine alpha outside the bezel (corner pixels fully transparent), no text. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
       }
     },
     {
@@ -1176,7 +1176,7 @@
       "alphaRequired": true,
       "colorSpace": "sRGB",
       "uvLayout": "CSS background-image, contain; circular cutout with real alpha",
-      "consumer": "slider thumbs and toggle knobs in settings (docs/design/photoreal-ui.md)",
+      "consumer": "chrome lockdown bolts at the HUD rail ends (src/ui/game.css)",
       "byteBudget": 95432,
       "generator": "Codex imagegen skill / built-in tool",
       "promptPath": "assets/prompts/ui-chrome-knob-v1.txt",
@@ -1196,7 +1196,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: domed chrome with knurled ring, genuine alpha outside the knob, no text. Darker than the cabinet rivets in the concept; reads as polished steel at thumb size. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+        "notes": "Inspected at full resolution: domed chrome with knurled ring, genuine alpha outside the knob, no text. Darker than the cabinet rivets in the concept; reads as polished steel at thumb size. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
       }
     },
     {
@@ -1210,7 +1210,7 @@
       "alphaRequired": false,
       "colorSpace": "sRGB",
       "uvLayout": "CSS background-image, cover; fixed 4:3 badge",
-      "consumer": "seat 1 identity badge on HUD plates, lobby seat cards and results rows (docs/design/photoreal-ui.md)",
+      "consumer": "seat 1 identity badge on HUD plates, lobby seat legends and pause and results rows (.enamel in src/ui/cabinet.css)",
       "byteBudget": 136765,
       "generator": "Codex imagegen skill / built-in tool",
       "promptPath": "assets/prompts/ui-enamel-amber-triangle-v1.txt",
@@ -1230,7 +1230,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream triangle outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream triangle outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
       }
     },
     {
@@ -1244,7 +1244,7 @@
       "alphaRequired": false,
       "colorSpace": "sRGB",
       "uvLayout": "CSS background-image, cover; fixed 4:3 badge",
-      "consumer": "seat 2 identity badge on HUD plates, lobby seat cards and results rows (docs/design/photoreal-ui.md)",
+      "consumer": "seat 2 identity badge on HUD plates, lobby seat legends and pause and results rows (.enamel in src/ui/cabinet.css)",
       "byteBudget": 124432,
       "generator": "Codex imagegen skill / built-in tool",
       "promptPath": "assets/prompts/ui-enamel-cyan-square-v1.txt",
@@ -1264,7 +1264,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream square outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream square outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
       }
     },
     {
@@ -1278,7 +1278,7 @@
       "alphaRequired": false,
       "colorSpace": "sRGB",
       "uvLayout": "CSS background-image, cover; fixed 4:3 badge",
-      "consumer": "seat 3 identity badge on HUD plates, lobby seat cards and results rows (docs/design/photoreal-ui.md)",
+      "consumer": "seat 3 identity badge on HUD plates, lobby seat legends and pause and results rows (.enamel in src/ui/cabinet.css)",
       "byteBudget": 152025,
       "generator": "Codex imagegen skill / built-in tool",
       "promptPath": "assets/prompts/ui-enamel-magenta-diamond-v1.txt",
@@ -1298,7 +1298,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream diamond outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream diamond outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
       }
     },
     {
@@ -1312,7 +1312,7 @@
       "alphaRequired": false,
       "colorSpace": "sRGB",
       "uvLayout": "CSS background-image, cover; fixed 4:3 badge",
-      "consumer": "seat 4 identity badge on HUD plates, lobby seat cards and results rows (docs/design/photoreal-ui.md)",
+      "consumer": "seat 4 identity badge on HUD plates, lobby seat legends and pause and results rows (.enamel in src/ui/cabinet.css)",
       "byteBudget": 142692,
       "generator": "Codex imagegen skill / built-in tool",
       "promptPath": "assets/prompts/ui-enamel-green-circle-v1.txt",
@@ -1332,7 +1332,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream circle outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream circle outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset and inspected in the running game at 1280x720 in Chromium (HUD, countdown, pause, results, lobby); 1080p review remains open."
       }
     }
   ]

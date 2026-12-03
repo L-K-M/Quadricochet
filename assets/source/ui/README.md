@@ -1,7 +1,8 @@
 # Photoreal UI sources
 
 These are Codex built-in image-generation outputs created on 2026-12-03 for
-the photoreal UI direction in `docs/design/photoreal-ui.md`. Each was
+the photoreal cabinet UI (`src/ui/cabinet.css`), which follows the approved
+`assets/source/concepts/concept-machine-v3.png`. Each was
 generated headlessly through `codex exec` with the imagegen skill in built-in
 mode, from the exact prompt retained under `assets/prompts/`, and copied
 unmodified from the generator's output directory (byte-identical, checked with
