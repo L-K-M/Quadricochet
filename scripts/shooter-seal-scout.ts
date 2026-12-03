@@ -56,10 +56,11 @@ try {
         name: `barrier-${i}`,
         collider,
       })),
-      ...game.kickers.map((kicker, i) => ({
-        name: `kicker-${i}`,
-        collider: kicker.collider,
-      })),
+      ...game.kickers.flatMap((kicker, i) =>
+        kicker.collider
+          ? [{ name: `kicker-${i}`, collider: kicker.collider }]
+          : [],
+      ),
       ...game.serviceChutes.flatMap((chute, i) =>
         [...chute.passage.tunnel, ...chute.fixed].map((collider, j) => ({
           name: `chute-${i}-${j}`,

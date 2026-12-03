@@ -225,7 +225,7 @@ it("rejects moving roller housings and a rotated center pad", () => {
     expect(() => lab.step(0, [])).toThrow(/roller geometry/);
     expectHeld(lab);
     expect(lab.bodies[0].linvel()).toEqual({ x: 0, y: 0, z: 0 });
-    lab.center.collider.setRotation({
+    lab.center.requireCollider().setRotation({
       x: Math.SQRT1_2,
       y: 0,
       z: 0,

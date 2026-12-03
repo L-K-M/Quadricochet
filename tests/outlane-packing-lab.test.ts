@@ -13,7 +13,9 @@ it("keeps the lowered outlane solids clear of the playfield, guards and shooter 
     const hardware = [
       game.crownCollider,
       ...game.barriers,
-      ...game.kickers.map((kicker) => kicker.collider),
+      ...game.kickers.flatMap((kicker) =>
+        kicker.collider ? [kicker.collider] : [],
+      ),
       ...game.lanes.flatMap((lane) => lane.colliders),
       ...game.feeds.flatMap((feed) => [
         ...feed.fixed,
