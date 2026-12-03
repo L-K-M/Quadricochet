@@ -1054,6 +1054,286 @@
         "date": "2026-12-01",
         "notes": "Updated after the renderable-collider and deterministic test-clock fixes; typography and DOM unchanged."
       }
+    },
+    {
+      "id": "ui.plate.steel-v1",
+      "status": "approved",
+      "kind": "ui-texture",
+      "sourcePaths": ["assets/source/ui/ui-steel-plate-v1.png"],
+      "runtimePath": "ui/steel-plate-v1.png",
+      "targetDimensions": [512, 256],
+      "actualDimensions": [512, 256],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "CSS border-image 9-slice, slice 52 px on all sides; center stretched",
+      "consumer": "HUD score plates, central clock, select and stepper plates (docs/design/photoreal-ui.md)",
+      "byteBudget": 191620,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/ui-steel-plate-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        },
+        {
+          "path": "assets/source/concepts/material-board-v1.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-12-03",
+      "revision": 1,
+      "sha256": "913fde2707717c2098deeebff3e20f19309ee251f01240f4af867ab19cfb895f",
+      "sourceSha256": "06fa7ad9937d7a63c3f7fb7b29dc4bbb9713d9f51545c1c29db241269d4662a2",
+      "sourceDimensions": [1774, 887],
+      "rightsNotes": "Generated original from the retained project concept references; no external images supplied. Runtime derivative resized from the 1774x887 source with macOS sips. Source SHA-256: 06fa7ad9937d7a63c3f7fb7b29dc4bbb9713d9f51545c1c29db241269d4662a2.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-03",
+        "notes": "Inspected at full resolution: straight-on brushed steel, even polished bevel, four symmetric slotted chrome screws, no text. The corners outside the rounded bevel are opaque black, so consumers clip with border-radius. A soft vertical highlight band crosses the center; acceptable once stretched behind numerals. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+      }
+    },
+    {
+      "id": "ui.panel.frame-v1",
+      "status": "approved",
+      "kind": "ui-texture",
+      "sourcePaths": ["assets/source/ui/ui-panel-frame-v1.png"],
+      "runtimePath": "ui/panel-frame-v1.png",
+      "targetDimensions": [720, 480],
+      "actualDimensions": [720, 480],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "CSS border-image 9-slice, slice 56 px on all sides; edges round-repeated",
+      "consumer": "pause, results, lobby and settings panels (docs/design/photoreal-ui.md)",
+      "byteBudget": 432817,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/ui-panel-frame-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        },
+        {
+          "path": "assets/source/concepts/material-board-v1.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-12-03",
+      "revision": 1,
+      "sha256": "28cc752ab79ecca9620611ab1d60d0473148245010084b74ff8a1b943e202f4f",
+      "sourceSha256": "6a34bc05e71ecf72b7d723251ab9f609621b140568c374bb12a257794e986875",
+      "sourceDimensions": [1536, 1024],
+      "rightsNotes": "Generated original from the retained project concept references; no external images supplied. Runtime derivative resized from the 1536x1024 source with macOS sips. Source SHA-256: 6a34bc05e71ecf72b7d723251ab9f609621b140568c374bb12a257794e986875.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-03",
+        "notes": "Inspected at full resolution: uniform riveted steel band, symmetric riveted corner brackets, cream pinstripe, quiet navy lacquer field, no text. Rivet pitch differs slightly between the long and short sides. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+      }
+    },
+    {
+      "id": "ui.button.cap-v1",
+      "status": "approved",
+      "kind": "ui-texture",
+      "sourcePaths": ["assets/source/ui/ui-button-cap-v1.png"],
+      "runtimePath": "ui/button-cap-v1.png",
+      "targetDimensions": [256, 256],
+      "actualDimensions": [256, 256],
+      "alphaRequired": true,
+      "colorSpace": "sRGB",
+      "uvLayout": "CSS background-image, contain; circular cutout with real alpha",
+      "consumer": "round cabinet buttons and countdown dial (docs/design/photoreal-ui.md)",
+      "byteBudget": 99709,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/ui-button-cap-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-12-03",
+      "revision": 1,
+      "sha256": "34becf6deb14f8019129c8847056408414ef5e8f0af4dbf85c17bee4ab5725cc",
+      "sourceSha256": "85034bbe1df3913a4689ebd13707aa13556dc8f9dc196c0461148b2aad9ba3fa",
+      "sourceDimensions": [1254, 1254],
+      "rightsNotes": "Generated original from the retained project concept references; no external images supplied. Runtime derivative resized from the 1254x1254 source with macOS sips. Source SHA-256: 85034bbe1df3913a4689ebd13707aa13556dc8f9dc196c0461148b2aad9ba3fa.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-03",
+        "notes": "Inspected at full resolution: circular cream cap with concentric turning in a polished chrome bezel, genuine alpha outside the bezel (corner pixels fully transparent), no text. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+      }
+    },
+    {
+      "id": "ui.knob.chrome-v1",
+      "status": "approved",
+      "kind": "ui-texture",
+      "sourcePaths": ["assets/source/ui/ui-chrome-knob-v1.png"],
+      "runtimePath": "ui/chrome-knob-v1.png",
+      "targetDimensions": [256, 256],
+      "actualDimensions": [256, 256],
+      "alphaRequired": true,
+      "colorSpace": "sRGB",
+      "uvLayout": "CSS background-image, contain; circular cutout with real alpha",
+      "consumer": "slider thumbs and toggle knobs in settings (docs/design/photoreal-ui.md)",
+      "byteBudget": 95432,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/ui-chrome-knob-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-12-03",
+      "revision": 1,
+      "sha256": "ee6dff714941393ec51905870aea000dadc51b9167f7509739d0b416c2465b1a",
+      "sourceSha256": "e64b087c1adfe861d8e330a81374fd8f01159ea55797d8156b14f219ecc8b80f",
+      "sourceDimensions": [1254, 1254],
+      "rightsNotes": "Generated original from the retained project concept references; no external images supplied. Runtime derivative resized from the 1254x1254 source with macOS sips. Source SHA-256: e64b087c1adfe861d8e330a81374fd8f01159ea55797d8156b14f219ecc8b80f.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-03",
+        "notes": "Inspected at full resolution: domed chrome with knurled ring, genuine alpha outside the knob, no text. Darker than the cabinet rivets in the concept; reads as polished steel at thumb size. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+      }
+    },
+    {
+      "id": "ui.identity.amber-triangle-v1",
+      "status": "approved",
+      "kind": "ui-texture",
+      "sourcePaths": ["assets/source/ui/ui-enamel-amber-triangle-v1.png"],
+      "runtimePath": "ui/enamel-amber-triangle-v1.png",
+      "targetDimensions": [384, 288],
+      "actualDimensions": [384, 288],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "CSS background-image, cover; fixed 4:3 badge",
+      "consumer": "seat 1 identity badge on HUD plates, lobby seat cards and results rows (docs/design/photoreal-ui.md)",
+      "byteBudget": 136765,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/ui-enamel-amber-triangle-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-12-03",
+      "revision": 1,
+      "sha256": "8fd130bb73fe243dc0e3ec8540bcfcef523f0d1acae8ed5f9160d55e46ea2412",
+      "sourceSha256": "0b5dcacd4018c3679af4ed77c056959e4800b0f79de7c7c535f2440c542419e9",
+      "sourceDimensions": [1448, 1086],
+      "rightsNotes": "Generated original from the retained project concept references; no external images supplied. Runtime derivative resized from the 1448x1086 source with macOS sips. Source SHA-256: 0b5dcacd4018c3679af4ed77c056959e4800b0f79de7c7c535f2440c542419e9.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-03",
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream triangle outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+      }
+    },
+    {
+      "id": "ui.identity.cyan-square-v1",
+      "status": "approved",
+      "kind": "ui-texture",
+      "sourcePaths": ["assets/source/ui/ui-enamel-cyan-square-v1.png"],
+      "runtimePath": "ui/enamel-cyan-square-v1.png",
+      "targetDimensions": [384, 288],
+      "actualDimensions": [384, 288],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "CSS background-image, cover; fixed 4:3 badge",
+      "consumer": "seat 2 identity badge on HUD plates, lobby seat cards and results rows (docs/design/photoreal-ui.md)",
+      "byteBudget": 124432,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/ui-enamel-cyan-square-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-12-03",
+      "revision": 1,
+      "sha256": "a2f464e63298084d270763cd383cb0bc172a54a266d134e339f7acd8baa1a4c5",
+      "sourceSha256": "235cbc9485d82be2e89adf7da4099073e25d0fdf1e8360a21b70e4f916306022",
+      "sourceDimensions": [1448, 1086],
+      "rightsNotes": "Generated original from the retained project concept references; no external images supplied. Runtime derivative resized from the 1448x1086 source with macOS sips. Source SHA-256: 235cbc9485d82be2e89adf7da4099073e25d0fdf1e8360a21b70e4f916306022.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-03",
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream square outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+      }
+    },
+    {
+      "id": "ui.identity.magenta-diamond-v1",
+      "status": "approved",
+      "kind": "ui-texture",
+      "sourcePaths": ["assets/source/ui/ui-enamel-magenta-diamond-v1.png"],
+      "runtimePath": "ui/enamel-magenta-diamond-v1.png",
+      "targetDimensions": [384, 288],
+      "actualDimensions": [384, 288],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "CSS background-image, cover; fixed 4:3 badge",
+      "consumer": "seat 3 identity badge on HUD plates, lobby seat cards and results rows (docs/design/photoreal-ui.md)",
+      "byteBudget": 152025,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/ui-enamel-magenta-diamond-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-12-03",
+      "revision": 1,
+      "sha256": "d9600a0da85b673952aa5818881c87da916ae3f9570e7234b3c9d6022f838a48",
+      "sourceSha256": "2b0b6e6f412c318c3c716409558a2ce4976fe6db5ddc270d02b561f20276f5d7",
+      "sourceDimensions": [1448, 1086],
+      "rightsNotes": "Generated original from the retained project concept references; no external images supplied. Runtime derivative resized from the 1448x1086 source with macOS sips. Source SHA-256: 2b0b6e6f412c318c3c716409558a2ce4976fe6db5ddc270d02b561f20276f5d7.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-03",
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream diamond outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+      }
+    },
+    {
+      "id": "ui.identity.green-circle-v1",
+      "status": "approved",
+      "kind": "ui-texture",
+      "sourcePaths": ["assets/source/ui/ui-enamel-green-circle-v1.png"],
+      "runtimePath": "ui/enamel-green-circle-v1.png",
+      "targetDimensions": [384, 288],
+      "actualDimensions": [384, 288],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "CSS background-image, cover; fixed 4:3 badge",
+      "consumer": "seat 4 identity badge on HUD plates, lobby seat cards and results rows (docs/design/photoreal-ui.md)",
+      "byteBudget": 142692,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/ui-enamel-green-circle-v1.txt",
+      "references": [
+        {
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
+        }
+      ],
+      "creationDate": "2026-12-03",
+      "revision": 1,
+      "sha256": "8faa3e47ef35688b43c8bd6ca66335171f3963a0e82a212808f63b7e93573706",
+      "sourceSha256": "a4e021415417a60429b6981597879bfa99bbf977d85674e826fba4672e16accc",
+      "sourceDimensions": [1448, 1086],
+      "rightsNotes": "Generated original from the retained project concept references; no external images supplied. Runtime derivative resized from the 1448x1086 source with macOS sips. Source SHA-256: a4e021415417a60429b6981597879bfa99bbf977d85674e826fba4672e16accc.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-03",
+        "notes": "Inspected at full resolution: flat enamel plate with a single clean cream circle outline, chrome rim and four screws, no text or numerals; the seat number is DOM text. Screw heads are not consistent across the four plates (slotted or cross), a minor mismatch. Approved as a UI design asset; not yet consumed by game code, so in-game 720p/1080p review remains open."
+      }
     }
   ]
 }
