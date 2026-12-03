@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   shippedAssetNotices,
@@ -54,8 +55,11 @@ describe("third-party notices", () => {
       withFileTypes: true,
     })
       .filter((entry) => entry.isFile() && entry.name !== ".DS_Store")
+      // Manifest runtime paths always use "/", whatever the platform.
       .map((entry) =>
-        `${entry.parentPath}/${entry.name}`.replace(/^public\/assets\//, ""),
+        relative("public/assets", join(entry.parentPath, entry.name))
+          .split(sep)
+          .join("/"),
       );
 
     expect(shipped.length).toBeGreaterThan(0);
