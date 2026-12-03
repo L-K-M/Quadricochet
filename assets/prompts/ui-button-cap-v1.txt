@@ -1,0 +1,8 @@
+Use case: product-mockup
+Asset type: photorealistic UI button sprite for a pinball game menu; output one square PNG with a genuinely transparent background (real alpha channel, not a painted checkerboard).
+Primary request: one round cream phenolic pinball cabinet push button seen exactly from the front: a slightly domed, satin cream/ivory cap with a very fine concentric turned texture, seated in a polished chrome bezel ring with a thin bright outer lip, exactly like the four round cabinet buttons on the front rail of the reference machine.
+Input images: image 1 (assets/source/concepts/concept-machine-v3.png) is a STYLE REFERENCE ONLY; match its cream cabinet buttons with chrome bezels on the front rail.
+Composition: one button, perfectly circular, centered, filling about 92 percent of the square frame; exactly perpendicular top-down orthographic view; no tilt or ellipse distortion.
+Lighting: soft neutral white studio light from the upper left; realistic chrome reflections confined to the bezel; no cast shadow outside the bezel.
+Constraints: transparent background outside the bezel; a crisp clean circular silhouette suitable for a UI cutout.
+Avoid: text, numbers, symbols, icons, logos, watermark, colored lighting, multiple buttons, mounting plate, background surface, checkerboard pattern.

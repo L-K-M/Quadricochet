@@ -1,0 +1,8 @@
+Use case: product-mockup
+Asset type: photorealistic UI slider thumb and toggle knob sprite for a pinball game settings screen; output one square PNG with a genuinely transparent background (real alpha channel, not a painted checkerboard).
+Primary request: one small round polished chrome knob seen exactly from the front, like a domed chrome rivet or lockdown-bar bolt head on a premium electromechanical pinball cabinet: a smooth convex chrome dome with a thin knurled chrome outer ring. Pure neutral chrome, no colored parts.
+Input images: image 1 (assets/source/concepts/concept-machine-v3.png) is a STYLE REFERENCE ONLY for the chrome rivets, screw heads and steel ball finish of the machine.
+Composition: one knob, perfectly circular, centered, filling about 90 percent of the square frame; exactly perpendicular top-down orthographic view; no tilt or ellipse distortion.
+Lighting: soft neutral white studio light from the upper left; realistic chrome reflections of a plain neutral studio; no cast shadow outside the knob.
+Constraints: transparent background outside the knob; a crisp clean circular silhouette suitable for a UI cutout.
+Avoid: text, numbers, symbols, slot or cross recess, logos, watermark, colored reflections, multiple knobs, background surface, checkerboard pattern.
