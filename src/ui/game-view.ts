@@ -5,7 +5,7 @@ import { DiagnosticReplaySession } from "../simulation/diagnostic-replay";
 import { browserReplayIdentity } from "../build-identity";
 import type { ReplayV2 } from "../input/replay-v2";
 import { downloadReplay } from "./download-replay";
-import type { AbandonedMatch } from "../core/match";
+import { openingOrder, type AbandonedMatch } from "../core/match";
 import { frozenDrainMesh } from "../table/frozen-drain";
 import { HALF_DEPTH, HALF_WIDTH } from "../table/crown";
 import { cornerFrame, cornerPoint } from "../table/corners";
@@ -33,6 +33,8 @@ import { defaultPreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
 import { formatClock, HudMode, hudRails } from "./hud";
+import { resultRows } from "./results";
+import { SEAT_GLYPHS } from "./brand";
 import { isRenderableCuboid, renderableCuboids } from "./renderable-colliders";
 const players: PlayerId[] = [1, 2, 3, 4];
 interface Pose {
@@ -2399,22 +2401,21 @@ export class GameView {
   private renderResults(): void {
     const focus = focusedKey(this.overlay);
     this.root.querySelector<HTMLButtonElement>("[data-exit]")!.hidden = true;
-    const history = this.game.rules.ledger.history();
-    const scores = players
-      .map((player) => ({
-        player,
-        score: this.game.rules.ledger.score(player),
-      }))
-      .sort((a, b) => b.score - a.score || a.player - b.player);
-    const winners = scores
-      .filter((entry) => entry.score === scores[0].score)
-      .map((entry) => `Player ${entry.player}`)
-      .join(" and ");
-    const stats = (player: PlayerId, reason: string) =>
-      history.filter(
-        (entry) => entry.player === player && entry.reason === reason,
-      ).length;
-    this.overlay.innerHTML = `<div class="results-panel riveted-panel"><h2 class="engraved-title">Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li data-seat-color="${player}"><span class="enamel" data-seat="${player}" aria-hidden="true"></span>Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")} · ramps ${stats(player, "ramp")} · multiballs ${stats(player, "multiball")}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch. The rematch starts when all four are ready.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" class="phenolic-button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" class="phenolic-button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
+    const rows = resultRows(
+      players,
+      (player) => this.game.rules.ledger.score(player),
+      this.game.rules.ledger.history(),
+    );
+    const winners = rows.filter((row) => row.winner);
+    const verdict = `${winners.map((row) => `Player ${row.player}`).join(" and ")} ${winners.length === 1 ? "wins" : "share the win"}`;
+    const nextOpener = openingOrder(this.game.seed, (this.rotation + 1) % 4)[0];
+    const ranking = rows
+      .map(
+        (row) =>
+          `<li data-seat-color="${row.player}"${row.winner ? ' class="winner"' : ""}><span class="result-rank">${row.rank}</span><span class="enamel" data-seat="${row.player}" aria-hidden="true"></span><span class="result-name">${SEAT_GLYPHS[row.player]} Player ${row.player}</span><span class="result-score">${row.score}</span><span class="result-detail">${row.tallies} · ${row.features}</span><span class="result-detail">${row.breakdown}</span></li>`,
+      )
+      .join("");
+    this.overlay.innerHTML = `<div class="results-panel riveted-panel"><h2 class="engraved-title">Match complete</h2><p class="result-verdict">${verdict}. Next match opens with Player ${nextOpener}.</p><ol>${ranking}</ol><p>Each player: press launch or select Ready for rematch. The rematch starts when all four are ready.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" class="phenolic-button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" class="phenolic-button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
     this.overlay
       .querySelector<HTMLButtonElement>("[data-save-replay]")
       ?.addEventListener("click", () => {

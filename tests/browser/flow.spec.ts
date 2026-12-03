@@ -2808,6 +2808,13 @@ test("a controller disconnected at results can be reassigned before rematch", as
   await expect(
     page.getByRole("heading", { name: "Match complete" }),
   ).toBeVisible();
+  await expect(page.locator(".result-verdict")).toContainText(
+    /Next match opens with Player [1-4]\./,
+  );
+  await expect(page.locator(".results-panel li")).toHaveCount(4);
+  await expect(page.locator(".results-panel li").first()).toHaveClass(
+    /\bwinner\b/,
+  );
   // Abandoning is no longer offered once the match is over.
   await expect(
     page.getByRole("button", { name: "Abandon match" }),

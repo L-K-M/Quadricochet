@@ -228,33 +228,55 @@
   opacity: 0.8;
 }
 
-/* Results ranking: the winner's row carries a brass wash. */
+/* Results: ranked cards, two per row, the winner's carrying a brass wash. */
 .results-panel .engraved-title {
   margin-bottom: 0.25em;
   font-size: 1.6em;
 }
+.result-verdict {
+  color: var(--cream) !important;
+  font-weight: 600;
+}
 .results-panel ol {
   display: grid;
-  gap: 0.3em;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4em 0.6em;
   margin: 0 0 0.5em;
   padding: 0;
   list-style: none;
   font-variant-numeric: tabular-nums;
 }
 .results-panel li {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.7em;
-  padding: 0.2em 0.6em;
-  border-top: 1px solid rgb(239 227 198 / 0.18);
+  gap: 0.15em 0.6em;
+  padding: 0.35em 0.6em;
+  border-left: 3px solid var(--seat);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.28);
   text-align: left;
 }
-.results-panel li:first-child {
-  background: linear-gradient(90deg, rgb(184 145 63 / 0.3), transparent);
-  color: var(--cream);
-  font-weight: 700;
+.results-panel li.winner {
+  background: linear-gradient(90deg, rgb(184 145 63 / 0.35), rgb(0 0 0 / 0.28));
 }
-
+.result-rank {
+  font: 700 1.4em/1 var(--font-display);
+  color: var(--brass);
+}
+.result-name {
+  font: 700 1.05em/1 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.result-score {
+  font: 700 1.5em/1 var(--font-display);
+}
+.result-detail {
+  grid-column: 1 / -1;
+  font-size: 0.78em;
+  color: var(--cream-dim);
+}
 .results-panel [data-rematch-seats] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
