@@ -94,22 +94,6 @@
   border-top: 3px solid var(--seat, #92a8ae);
 }
 
-.lobby [data-player="1"] {
-  --seat: #e8aa43;
-}
-
-.lobby [data-player="2"] {
-  --seat: #49c8dc;
-}
-
-.lobby [data-player="3"] {
-  --seat: #e15ca3;
-}
-
-.lobby [data-player="4"] {
-  --seat: #74cb81;
-}
-
 .lobby legend {
   padding: 0 0.4rem;
   font-weight: 700;
@@ -317,6 +301,17 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 1.25rem;
+}
+
+.key-grid kbd {
+  font: inherit;
+  font-weight: 700;
+}
+
+.lobby .key-grid button.capturing {
+  border-color: var(--seat, #ffe184);
+  color: #18242a;
+  background: var(--seat, #ffe184);
 }
 
 @media (max-height: 780px) and (min-width: 721px) {
