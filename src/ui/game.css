@@ -202,6 +202,16 @@
   margin: 0.3em 0.25em 0;
 }
 
+/* Rules help inside the pause panel. */
+.pause-help {
+  max-width: 34rem;
+  margin: 0.6em auto 0;
+  text-align: left;
+}
+.pause-help p {
+  font-size: 0.9em;
+}
+
 /* Seat rows in pause and results. */
 .seat-row {
   display: flex;

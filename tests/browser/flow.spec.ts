@@ -915,6 +915,36 @@ test("the cabinet HUD places four corner plates and dims only panels", async ({
   await expect(overlay).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });
 
+test("pause help shares the lobby rules and stays open while seats ready", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.goto("/");
+  await expect(page.locator(".lobby details")).toContainText(
+    "a drain costs the defending corner 1,000 points",
+  );
+  await readySeats(page, [1, 2, 3, 4]);
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 15000 });
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const help = page.getByRole("button", { name: "How to play" });
+  await expect(help).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#pause-help")).toBeHidden();
+  await help.click();
+  const hide = page.getByRole("button", { name: "Hide help" });
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#pause-help")).toContainText(
+    "2,000-point attack bonus",
+  );
+  // Readying a seat rebuilds the pause panel; the help must stay open.
+  await page.keyboard.press("e");
+  await expect(page.getByRole("button", { name: "Ready ✓" })).toHaveCount(1);
+  await expect(page.locator("#pause-help")).toBeVisible();
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
+  await hide.click();
+  await expect(page.locator("#pause-help")).toBeHidden();
+});
+
 test("lobby match actions fit a 720p viewport", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");

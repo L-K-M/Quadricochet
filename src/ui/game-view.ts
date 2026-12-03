@@ -34,6 +34,7 @@ import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
 import { formatClock, HudMode, hudRails } from "./hud";
 import { resultRows } from "./results";
+import { DEVELOPMENT_SCOPE_NOTE, RULES_PARAGRAPHS } from "./rules-text";
 import { SEAT_GLYPHS } from "./brand";
 import { isRenderableCuboid, renderableCuboids } from "./renderable-colliders";
 const players: PlayerId[] = [1, 2, 3, 4];
@@ -189,6 +190,8 @@ export class GameView {
   private readonly clockCell: HTMLElement;
   /** The countdown numeral currently shown, reused while its value holds. */
   private countdownDial: HTMLElement | null = null;
+  /** Whether the pause panel's rules help is expanded. */
+  private pauseHelpOpen = false;
   private countdownStart: number | null = null;
   private countdownMode: "start" | "resume" | null = "start";
   /** Shaders are compiled and textures settled; the start countdown may run. */
@@ -2661,7 +2664,22 @@ export class GameView {
       (this.hasMissingDevice()
         ? "A controller disconnected. Reassign it and ready each seat."
         : (this.pauseReason ?? "Each player: press launch or select Ready."));
-    this.overlay.innerHTML = `<div class="pause-panel riveted-panel"><h2 class="engraved-title">Paused</h2><p data-pause-reason></p><p>Play resumes with a three-second countdown once every seat is ready.</p><div data-pause-seats></div></div>`;
+    this.overlay.innerHTML = `<div class="pause-panel riveted-panel"><h2 class="engraved-title">Paused</h2><p data-pause-reason></p><p>Play resumes with a three-second countdown once every seat is ready.</p><div data-pause-seats></div><button type="button" class="phenolic-button" data-pause-help data-focus-key="pause-help" aria-controls="pause-help" aria-expanded="${this.pauseHelpOpen}">${this.pauseHelpOpen ? "Hide help" : "How to play"}</button><div class="pause-help" id="pause-help" ${this.pauseHelpOpen ? "" : "hidden"}>${RULES_PARAGRAPHS.map((text) => `<p>${text}</p>`).join("")}<p>${DEVELOPMENT_SCOPE_NOTE}</p></div></div>`;
+    const helpButton =
+      this.overlay.querySelector<HTMLButtonElement>("[data-pause-help]")!;
+    helpButton.addEventListener("click", () =>
+      this.guardAction(() => {
+        // Readying another seat rebuilds this panel, so the open state lives
+        // on the view rather than in the DOM.
+        this.pauseHelpOpen = !this.pauseHelpOpen;
+        const panel = this.overlay.querySelector<HTMLElement>("#pause-help")!;
+        panel.hidden = !this.pauseHelpOpen;
+        helpButton.setAttribute("aria-expanded", String(this.pauseHelpOpen));
+        helpButton.textContent = this.pauseHelpOpen
+          ? "Hide help"
+          : "How to play";
+      }),
+    );
     this.overlay.querySelector<HTMLElement>(
       "[data-pause-reason]",
     )!.textContent = reason;
