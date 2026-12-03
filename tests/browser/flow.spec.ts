@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { defaultPreferences } from "../../src/settings/preferences";
+import { MIN_COMPRESSION } from "../../src/core/shooter";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -538,8 +539,16 @@ test("artwork that arrives during play does not compile new shaders", async ({
 // real countdown. A fixed sleep can leave the game running in software WebGL
 // long enough to trigger the intentional performance pause before the fixture.
 async function advanceFullMatch(page: Page, heldCode?: string) {
+  return advanceAfterCountdown(page, 43200, heldCode);
+}
+
+async function advanceAfterCountdown(
+  page: Page,
+  ticks: number,
+  heldCode?: string,
+) {
   return page.evaluate(
-    (heldCode) =>
+    ({ ticks, heldCode }) =>
       new Promise<{ tick: number; phase: string }>((resolve, reject) => {
         let finished = false;
         const timeout = setTimeout(() => {
@@ -567,7 +576,7 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
                     bubbles: true,
                   }),
                 );
-              resolve(window.__quadricochetFixture!.advance(43200));
+              resolve(window.__quadricochetFixture!.advance(ticks));
             } catch (error) {
               reject(error);
             }
@@ -577,7 +586,7 @@ async function advanceFullMatch(page: Page, heldCode?: string) {
         };
         requestAnimationFrame(wait);
       }),
-    heldCode,
+    { ticks, heldCode },
   );
 }
 
@@ -913,6 +922,60 @@ test("the cabinet HUD places four corner plates and dims only panels", async ({
   for (const key of ["e", "o", "l", "d"]) await page.keyboard.press(key);
   await expect(overlay).toContainText(/^[123]$/);
   await expect(overlay).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
+test("pause help shares the lobby rules and stays open while seats ready", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.goto("/");
+  await expect(page.locator(".lobby details")).toContainText(
+    "a drain costs the defending corner 1,000 points",
+  );
+  await readySeats(page, [1, 2, 3, 4]);
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 15000 });
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  const help = page.getByRole("button", { name: "How to play" });
+  await expect(help).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#pause-help")).toBeHidden();
+  await help.click();
+  const hide = page.getByRole("button", { name: "Hide help" });
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#pause-help")).toContainText(
+    "2,000-point attack bonus",
+  );
+  // Readying a seat rebuilds the pause panel; the help must stay open.
+  await page.keyboard.press("e");
+  await expect(page.getByRole("button", { name: "Ready ✓" })).toHaveCount(1);
+  await expect(page.locator("#pause-help")).toBeVisible();
+  await expect(hide).toHaveAttribute("aria-expanded", "true");
+  await hide.click();
+  await expect(page.locator("#pause-help")).toBeHidden();
+});
+
+test("quick mute works when the browser blocks storage", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Storage is disabled", "SecurityError");
+      },
+    });
+  });
+  await page.goto("/");
+  await readySeats(page, [1]);
+  await page.getByRole("button", { name: "Start practice" }).click();
+  const mute = page.getByRole("button", { name: "Mute", exact: true });
+  await expect(mute).toHaveAttribute("aria-pressed", "false");
+  await mute.click();
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test("lobby match actions fit a 720p viewport", async ({ page }) => {
@@ -2182,6 +2245,121 @@ test("blocked Web Audio does not prevent a practice game", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("quick mute on the bottom rail persists and restores rolling audio after a muted start", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    // The match starts muted, as persisted by the settings or a prior game.
+    window.localStorage.setItem(
+      "quadricochet.preferences.v1",
+      JSON.stringify({
+        version: 1,
+        master: 0.8,
+        music: 0.5,
+        mechanical: 0.8,
+        muted: true,
+        reducedEffects: false,
+        vibration: false,
+        quality: "medium",
+        keys: {
+          1: { left: "KeyQ", right: "KeyW", launch: "KeyE" },
+          2: { left: "KeyU", right: "KeyI", launch: "KeyO" },
+          3: { left: "KeyJ", right: "KeyK", launch: "KeyL" },
+          4: { left: "KeyA", right: "KeyS", launch: "KeyD" },
+        },
+        gamepads: {
+          1: { left: [4, 6], right: [5, 7], launch: [0] },
+          2: { left: [4, 6], right: [5, 7], launch: [0] },
+          3: { left: [4, 6], right: [5, 7], launch: [0] },
+          4: { left: [4, 6], right: [5, 7], launch: [0] },
+        },
+      }),
+    );
+    // Rolling loops are the only looping voices, so record their starts.
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const state = window as unknown as { startedSoundLoops?: boolean[] };
+      (state.startedSoundLoops ??= []).push(this.loop);
+      return start.apply(this, args);
+    };
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  const mute = page.locator("[data-hud-bottom] .game-actions [data-mute]");
+  await expect(mute).toBeVisible();
+  // The label stays "Mute"; the pressed state shows the match started muted.
+  await expect(mute).toHaveText("Mute");
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  const rollingLoops = () =>
+    page.evaluate(
+      () =>
+        (
+          (window as unknown as { startedSoundLoops?: boolean[] })
+            .startedSoundLoops ?? []
+        ).filter(Boolean).length,
+    );
+  // Launching while muted starts no voice at all, rolling included.
+  await page.keyboard.down("e");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("e");
+  await page.waitForTimeout(2500);
+  expect(await rollingLoops()).toBe(0);
+  // Unmute from the rail; the pressed and persisted state follow.
+  await mute.click();
+  await expect(mute).toHaveAttribute("aria-pressed", "false");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            JSON.parse(
+              window.localStorage.getItem("quadricochet.preferences.v1") ??
+                "{}",
+            ) as { muted?: boolean }
+          ).muted,
+      ),
+    )
+    .toBe(false);
+  // A rolling ball now starts its looping voice.
+  for (
+    let attempt = 0;
+    attempt < 8 && (await rollingLoops()) === 0;
+    attempt++
+  ) {
+    await page.keyboard.down("e");
+    await page.waitForTimeout(400);
+    await page.keyboard.up("e");
+    await page.waitForTimeout(1500);
+  }
+  expect(await rollingLoops()).toBeGreaterThan(0);
+  // KeyM toggles back without colliding with the seat keys.
+  await page.keyboard.press("m");
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            JSON.parse(
+              window.localStorage.getItem("quadricochet.preferences.v1") ??
+                "{}",
+            ) as { muted?: boolean }
+          ).muted,
+      ),
+    )
+    .toBe(true);
+});
+
 test("resizing and fullscreen preserve the 16:9 playfield", async ({
   page,
 }) => {
@@ -2341,6 +2519,42 @@ test("four-seat match reaches results and requires rematch readiness", async ({
       { timeout: 10000 },
     )
     .toBe("running");
+});
+
+test("a scored feature floats its points in the scorer's color", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  await expect(ready).toBeVisible();
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await ready.click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  // The opening launch knocks down one of the seat's own drop targets within
+  // a second. Step it with the fixture so slow software rendering cannot
+  // pause the game first, and read the short-lived pops in one evaluation.
+  await advanceAfterCountdown(page, 240);
+  const pops = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>(".score-pop")].map((pop) => ({
+      text: pop.textContent,
+      seat: pop.dataset.seatColor,
+      hidden: pop.getAttribute("aria-hidden"),
+    })),
+  );
+  // Today the launch scores a drop target (+250); any gain will do, so the
+  // test survives changes to what the opening shot hits first.
+  expect(
+    pops.some(
+      (pop) =>
+        /^\+\d+/.test(pop.text ?? "") &&
+        pop.seat === "1" &&
+        pop.hidden === "true",
+    ),
+  ).toBe(true);
+  await expect(page.locator(".score-pop")).toHaveCount(0, { timeout: 5000 });
 });
 
 test("a paused match resumes only after every seat readies with its control", async ({
@@ -2990,4 +3204,91 @@ test("a presentation failure after the final tick keeps the results and rematch 
   ).toBeVisible();
   await page.waitForTimeout(100);
   expect(errors).toEqual([]);
+});
+
+test("holding a seat's launch key shows its power meter and grows the fill", async ({
+  page,
+}) => {
+  await page.goto("/");
+  // Four practice balls so a drain-return reaches the launcher quickly.
+  await page.locator("[data-balls]").selectOption("4");
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  await expect(page.locator(".launch-meter")).toHaveCount(4);
+  // No flash of empty meters at load: every tube starts hidden, carries its
+  // seat color, and places its minimum-launch tick from MIN_COMPRESSION.
+  const initial = await page.evaluate(() => ({
+    hidden: [...document.querySelectorAll<HTMLElement>(".launch-meter")].map(
+      (meter) => meter.hidden,
+    ),
+    seats: [...document.querySelectorAll<HTMLElement>(".launch-meter")].map(
+      (meter) => meter.dataset.seatColor,
+    ),
+    ticks: [
+      ...document.querySelectorAll<HTMLElement>(".launch-meter .tick"),
+    ].map((tick) => Number.parseFloat(tick.style.bottom)),
+  }));
+  expect(initial.hidden).toEqual([true, true, true, true]);
+  expect(initial.seats).toEqual(["1", "2", "3", "4"]);
+  for (const tick of initial.ticks)
+    expect(Math.abs(tick - MIN_COMPRESSION * 100)).toBeLessThan(1e-9);
+
+  await page.keyboard.down("e");
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          window
+            .__quadricochetFixture!.appliedCommands()
+            .some(
+              (command) =>
+                command.player === 1 &&
+                command.action === "launch" &&
+                command.pressed,
+            ),
+        ),
+      { timeout: 10000 },
+    )
+    .toBe(true);
+  // Fast-forward the simulation until seat 1 is charging its launcher, then
+  // sample the fill height across one contiguous visible charge cycle.
+  const samples = await page.evaluate(() => {
+    const fixture = window.__quadricochetFixture!;
+    const meter = document.querySelector<HTMLElement>(".launch-meter.m1")!;
+    const fill = meter.querySelector<HTMLElement>(".fill")!;
+    const heights: number[] = [];
+    for (let i = 0; i < 720 && heights.length < 6; i++) {
+      fixture.advance(60);
+      if (!meter.hidden) heights.push(Number.parseFloat(fill.style.height));
+      else if (heights.length > 0) break;
+    }
+    return {
+      heights,
+      hidden: meter.hidden,
+      others: [
+        ...document.querySelectorAll<HTMLElement>(".launch-meter:not(.m1)"),
+      ].map((other) => other.hidden),
+    };
+  });
+  expect(samples.heights.length).toBeGreaterThanOrEqual(3);
+  for (const height of samples.heights)
+    expect(height).toBeGreaterThanOrEqual(MIN_COMPRESSION * 100 - 1e-9);
+  expect(samples.heights.at(-1)).toBeGreaterThan(samples.heights[0]);
+  expect(samples.others).toEqual([true, true, true]);
+
+  await page.keyboard.up("e");
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => document.querySelector<HTMLElement>(".launch-meter.m1")!.hidden,
+        ),
+      { timeout: 10000 },
+    )
+    .toBe(true);
 });

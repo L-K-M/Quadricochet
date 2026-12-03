@@ -11,6 +11,7 @@ import { Seats, type Device } from "../input/seats";
 import type { PlayerId } from "../core/scoring";
 import { focusedKey, restoreFocus } from "./focus";
 import { SEAT_GLYPHS, SEAT_NAMES } from "./brand";
+import { DEVELOPMENT_SCOPE_NOTE, RULES_PARAGRAPHS } from "./rules-text";
 export interface LobbyStart {
   mode: "competitive" | "practice";
   seat: PlayerId;
@@ -158,11 +159,8 @@ export class Lobby {
         </header>
         <details>
           <summary data-focus-key="lobby-help">How to play</summary>
-          <div class="help-grid">
-            <p>Everyone shares the same table. Use your left and right controls to move both flippers on that side; hold and release launch to use your shooter. The numbered marker shows who last controlled each ball.</p>
-            <p>A flipper hit takes ownership. Features score for the ball's owner. In a match, a drain costs the defending corner points; an opponent can earn an attack bonus after a qualifying flipper hit. A returned ball is served by its new corner. Practice has no drain penalties.</p>
-          </div>
-          <p class="muted">The development build does not yet include the planned ramp routes, locks, or multiball.</p>
+          <div class="help-grid">${RULES_PARAGRAPHS.map((text) => `<p>${text}</p>`).join("")}</div>
+          <p class="muted">${DEVELOPMENT_SCOPE_NOTE}</p>
         </details>
         <p role="status" aria-live="polite" data-status></p>
         <div class="seat-grid" data-seats></div>

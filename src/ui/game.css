@@ -202,6 +202,16 @@
   margin: 0.3em 0.25em 0;
 }
 
+/* Rules help inside the pause panel. */
+.pause-help {
+  max-width: 34rem;
+  margin: 0.6em auto 0;
+  text-align: left;
+}
+.pause-help p {
+  font-size: 0.9em;
+}
+
 /* Seat rows in pause and results. */
 .seat-row {
   display: flex;
@@ -354,6 +364,81 @@
   pointer-events: none;
 }
 
+/* Launch power meters: narrow steel tubes with chrome bezels, one over each
+   playfield corner near its launcher. Hidden until that seat charges. */
+.launch-meter {
+  position: absolute;
+  width: 0.55rem;
+  height: 3.75rem;
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(
+        180deg,
+        rgb(0 0 0 / 0) 0 calc(10% - 1px),
+        rgb(0 0 0 / 0.55) calc(10% - 1px) 10%
+      )
+      padding-box,
+    linear-gradient(var(--navy), var(--navy)) padding-box,
+    var(--chrome-ring) border-box;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.6),
+    inset 0 0 6px rgb(0 0 0 / 0.8),
+    0 2px 5px rgb(0 0 0 / 0.5);
+  overflow: hidden;
+  pointer-events: none;
+}
+/* The component display rules above must not defeat the hidden attribute. */
+.launch-meter[hidden] {
+  display: none;
+}
+/* Thin seat-colored strip marking which launcher the tube belongs to. */
+.launch-meter::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--seat);
+}
+/* Cream phenolic fill rising from the bottom of the tube. */
+.launch-meter .fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: var(--phenolic);
+  box-shadow: 0 -1px 0 rgb(255 255 255 / 0.45);
+}
+/* Engraved minimum-launch mark; bottom is set inline from MIN_COMPRESSION. */
+.launch-meter .tick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-bottom: -1px;
+  background: #05080d;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.22);
+}
+.launch-meter.m1 {
+  top: 0.5rem;
+  left: 0.5rem;
+}
+.launch-meter.m2 {
+  top: 0.5rem;
+  right: 0.5rem;
+}
+.launch-meter.m3 {
+  bottom: 0.5rem;
+  right: 0.5rem;
+}
+.launch-meter.m4 {
+  bottom: 0.5rem;
+  left: 0.5rem;
+}
+
 /* "Reduce flashes and trails" covers DOM flashes and motion only; render
    quality (shadows, reflections, pixel ratio) belongs to the Quality preset.
    The rule is blanket and !important so later HUD, countdown or overlay
@@ -364,4 +449,48 @@
 .game-shell.reduced-effects *::after {
   animation: none !important;
   transition: none !important;
+}
+
+/* Floating score changes in the scoring seat's color, under any overlay
+   panel. With reduced effects they appear still and are removed on a timer. */
+.score-pop {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  transform: translate(-50%, -120%);
+  color: var(--seat);
+  font: 700 1.2rem/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 1px 0 rgb(0 0 0 / 0.65),
+    0 0 10px rgb(0 0 0 / 0.55);
+  pointer-events: none;
+  animation: score-pop 1300ms cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+.score-pop.loss {
+  color: #ff8f8a;
+}
+.score-pop small {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@keyframes score-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -80%) scale(0.7);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, -130%) scale(1.1);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(-50%, -210%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -270%) scale(1);
+  }
 }

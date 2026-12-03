@@ -25,18 +25,27 @@ import {
   type GamepadHysteresis,
 } from "../input/bindings";
 import { CommandQueue, type InputCommand } from "../input/commands";
+import { MIN_COMPRESSION } from "../core/shooter";
 import type { Device } from "../input/seats";
 import type { LobbyStart } from "./lobby";
-import type { PlayerId } from "../core/scoring";
+import type { LedgerEntry, PlayerId } from "../core/scoring";
 import type { Preferences } from "../settings/preferences";
-import { defaultPreferences } from "../settings/preferences";
+import { defaultPreferences, savePreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
 import { formatClock, HudMode, hudRails } from "./hud";
 import { resultRows } from "./results";
+import { DEVELOPMENT_SCOPE_NOTE, RULES_PARAGRAPHS } from "./rules-text";
 import { SEAT_GLYPHS } from "./brand";
 import { isRenderableCuboid, renderableCuboids } from "./renderable-colliders";
 const players: PlayerId[] = [1, 2, 3, 4];
+/** One launch power tube per seat, with its fill cached and last-write state. */
+interface LaunchMeter {
+  readonly root: HTMLElement;
+  readonly fill: HTMLElement;
+  lastHidden: boolean;
+  lastHeight: string | null;
+}
 interface Pose {
   body: object;
   position: THREE.Vector3;
@@ -57,6 +66,8 @@ const VIEW_HALF_DEPTH = 0.714375;
 // Rolling-audio contact queries are the expensive part of the frame's audio
 // work; take a fresh sample on this frame interval and reuse it in between.
 const ROLLING_TELEMETRY_SAMPLE_FRAMES = 3;
+/** Score pops shown per frame; a fixture or long stall can add many entries. */
+const MAX_SCORE_POPS_PER_FRAME = 6;
 interface DevelopmentFixture {
   state(): { tick: number; phase: string };
   useRealClock(): void;
@@ -96,6 +107,18 @@ declare global {
   }
 }
 /** Greybox game view. Production mechanisms, art and release UI are still in progress. */
+/** Development builds step deterministically when tests ask via storage. */
+function integrationFixtureRequested(): boolean {
+  try {
+    return (
+      window.localStorage.getItem("quadricochet:fixture") === "integration"
+    );
+  } catch {
+    // Storage may be disabled; play normally.
+    return false;
+  }
+}
+
 /** A pause or results row headed by the seat's enamel identity plate. */
 function seatRow(player: PlayerId): HTMLDivElement {
   const row = document.createElement("div");
@@ -161,6 +184,7 @@ export class GameView {
   private markerObserver: ResizeObserver | null = null;
   private readonly flippers: THREE.Mesh[] = [];
   private readonly plungers: THREE.Mesh[] = [];
+  private readonly launchMeters: LaunchMeter[] = [];
   private readonly shooterFlaps: THREE.Group[] = [];
   private readonly feedParts: THREE.Mesh[] = [];
   private readonly targets: THREE.Mesh[] = [];
@@ -189,12 +213,16 @@ export class GameView {
   private readonly clockCell: HTMLElement;
   /** The countdown numeral currently shown, reused while its value holds. */
   private countdownDial: HTMLElement | null = null;
+  /** Whether the pause panel's rules help is expanded. */
+  private pauseHelpOpen = false;
   private countdownStart: number | null = null;
   private countdownMode: "start" | "resume" | null = "start";
   /** Shaders are compiled and textures settled; the start countdown may run. */
   private warm = false;
   private animation = 0;
   private lastHud = "";
+  /** Ledger entries already shown as score pops. */
+  private ledgerSeen = 0;
   private disposed = false;
   private rollingTelemetry: ReturnType<GameSimulation["surfaceMotion"]> | null =
     null;
@@ -205,8 +233,7 @@ export class GameView {
   private fullscreenAttempt = 0;
   private fixture: DevelopmentFixture | null = null;
   private deterministicFixture =
-    import.meta.env.DEV &&
-    window.localStorage.getItem("quadricochet:fixture") === "integration";
+    import.meta.env.DEV && integrationFixtureRequested();
   private fixtureClock = 0;
   private readonly fixtureCommands: InputCommand[] = [];
   private readonly fixtureFrames: ReturnType<
@@ -260,6 +287,22 @@ export class GameView {
     this.tryAudio(() => this.audio.unlock());
     if (event.code === "Escape") {
       this.pause();
+      return;
+    }
+    // KeyM is the quick mute; skip it when a keyboard seat remapped onto it.
+    if (
+      event.code === "KeyM" &&
+      !this.activePlayers().some((player) => {
+        const device = this.selection.devices[player - 1];
+        return (
+          device?.kind === "keyboard" &&
+          Object.values(this.preferences.keys[device.layout]).includes(
+            event.code,
+          )
+        );
+      })
+    ) {
+      this.toggleMute();
       return;
     }
     this.input.key(event.code, true, event.timeStamp);
@@ -468,7 +511,7 @@ export class GameView {
       const rails = hudRails(
         practice ? HudMode.Practice : HudMode.Competitive,
         selection.seat,
-        `<div class="game-actions"><button type="button" class="cab-button" data-pause>Pause</button><button type="button" class="cab-button" data-fullscreen>Enter fullscreen</button><button type="button" class="cab-button" data-exit>${practice ? "Exit to lobby" : "Abandon match"}</button>${practice ? '<button type="button" class="cab-button" data-reset>Reset practice</button>' : ""}</div>`,
+        `<div class="game-actions"><button type="button" class="cab-button" data-pause>Pause</button><button type="button" class="cab-button" data-mute aria-pressed="${preferences.muted}">Mute</button><button type="button" class="cab-button" data-fullscreen>Enter fullscreen</button><button type="button" class="cab-button" data-exit>${practice ? "Exit to lobby" : "Abandon match"}</button>${practice ? '<button type="button" class="cab-button" data-reset>Reset practice</button>' : ""}</div>`,
       );
       root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud rail" data-hud>${rails.top}</div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud rail" data-hud-bottom>${rails.bottom}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
       window.scrollTo(0, 0);
@@ -477,6 +520,31 @@ export class GameView {
       this.clockCell = root.querySelector<HTMLElement>("[data-clock]")!;
       for (const cell of root.querySelectorAll<HTMLElement>("[data-score]"))
         this.scoreCells.set(Number(cell.dataset.score) as PlayerId, cell);
+      // Launch power tubes live over the playfield corners, one per launcher,
+      // independent of the HUD rails. They start hidden so no empty meter
+      // flashes before the first charge.
+      for (const player of players) {
+        const meter = document.createElement("div");
+        meter.className = `launch-meter m${player}`;
+        meter.dataset.seatColor = String(player);
+        meter.setAttribute("aria-hidden", "true");
+        meter.hidden = true;
+        const fill = document.createElement("div");
+        fill.className = "fill";
+        const tick = document.createElement("div");
+        tick.className = "tick";
+        // The minimum-launch mark is placed from the launcher's own constant
+        // so the tick and the physical minimum can never drift apart.
+        tick.style.bottom = `${(MIN_COMPRESSION * 100).toFixed(1)}%`;
+        meter.append(fill, tick);
+        this.frame.append(meter);
+        this.launchMeters.push({
+          root: meter,
+          fill,
+          lastHidden: true,
+          lastHeight: null,
+        });
+      }
       root
         .querySelector<HTMLElement>(".game-shell")!
         .classList.toggle("reduced-effects", preferences.reducedEffects);
@@ -1522,6 +1590,11 @@ export class GameView {
         .querySelector<HTMLButtonElement>("[data-pause]")!
         .addEventListener("click", () => this.guardAction(() => this.pause()));
       root
+        .querySelector<HTMLButtonElement>("[data-mute]")!
+        .addEventListener("click", () =>
+          this.guardAction(() => this.toggleMute()),
+        );
+      root
         .querySelector<HTMLButtonElement>("[data-fullscreen]")!
         .addEventListener("click", () => {
           const shell = this.root.querySelector<HTMLElement>(".game-shell")!;
@@ -2319,6 +2392,24 @@ export class GameView {
       }
     }
     const tick = this.game.rules.match.tick;
+    for (const player of players) {
+      const meter = this.launchMeters[player - 1];
+      const compression = this.game.rules.shooters.chargingCompression(
+        player,
+        tick,
+      );
+      const hidden = compression === null;
+      if (hidden !== meter.lastHidden) {
+        meter.root.hidden = hidden;
+        meter.lastHidden = hidden;
+      }
+      if (hidden) continue;
+      const height = `${(compression * 100).toFixed(1)}%`;
+      if (height !== meter.lastHeight) {
+        meter.fill.style.height = height;
+        meter.lastHeight = height;
+      }
+    }
     const time =
       this.selection.mode === "practice"
         ? Math.floor(tick / TICKS_PER_SECOND)
@@ -2331,6 +2422,7 @@ export class GameView {
       this.clockCell.textContent = formatClock(time);
       this.lastHud = hud;
     }
+    this.showScorePops();
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
       this.publishReplay();
       this.resultsRendered = true;
@@ -2345,6 +2437,63 @@ export class GameView {
       this.renderResults();
     }
   }
+  /**
+   * Floating score changes at the ball (or drained corner) that produced
+   * them, in the scoring seat's color. Decorative: the HUD carries the value.
+   */
+  private showScorePops(): void {
+    const fresh = this.game.rules.ledger.entriesSince(this.ledgerSeen);
+    if (!fresh.length) return;
+    this.ledgerSeen += fresh.length;
+    if (this.resultsRendered) return;
+    const drains = new Map<string, { x: number; z: number }>();
+    for (const entry of fresh.slice(-MAX_SCORE_POPS_PER_FRAME)) {
+      const position = this.scorePosition(entry, drains);
+      if (!position) continue;
+      const pop = document.createElement("span");
+      pop.className = `score-pop ${entry.points < 0 ? "loss" : "gain"}`;
+      pop.dataset.seatColor = String(entry.player);
+      pop.setAttribute("aria-hidden", "true");
+      pop.textContent = `${entry.points < 0 ? "−" : "+"}${Math.abs(entry.points)}`;
+      const label = { drain: "Drain", attack: "Attack", bank: "Bank" }[
+        entry.reason as "drain" | "attack" | "bank"
+      ];
+      if (label) {
+        const caption = document.createElement("small");
+        caption.textContent = label;
+        pop.append(caption);
+      }
+      pop.style.left = `${(position.x / (2 * VIEW_HALF_WIDTH) + 0.5) * 100}%`;
+      pop.style.top = `${(position.z / (2 * VIEW_HALF_DEPTH) + 0.5) * 100}%`;
+      pop.addEventListener("animationend", () => pop.remove(), { once: true });
+      // Animations may be disabled; never leave a pop behind.
+      setTimeout(() => pop.remove(), 1800);
+      this.frame.append(pop);
+    }
+  }
+  private scorePosition(
+    entry: LedgerEntry,
+    drains: Map<string, { x: number; z: number }>,
+  ): { x: number; z: number } | null {
+    if (entry.reason === "drain" || entry.reason === "attack") {
+      // Drains and their attack bonus share an event id; both appear at the
+      // defending corner, which is the drain entry's player.
+      if (entry.reason === "drain") {
+        const origin = cornerFrame(entry.player).origin;
+        drains.set(entry.eventId, { x: origin.x, z: origin.z });
+      }
+      return drains.get(entry.eventId) ?? null;
+    }
+    const [featureId, ballId] = entry.eventId.split(":");
+    const ball = this.balls.get(ballId);
+    if (ball?.visible) return { x: ball.position.x, z: ball.position.z };
+    const spinner = this.game.spinners.findIndex(
+      (rotor) => `spinner-${rotor.player}` === featureId,
+    );
+    const mesh = spinner >= 0 ? this.spinnerMeshes[spinner] : null;
+    return mesh ? { x: mesh.position.x, z: mesh.position.z } : null;
+  }
+  /** Lets the overlay style itself for the countdown, pause sheet or results. */
   private readyRematch(player: PlayerId): void {
     if (!this.selection.devices[player - 1] || this.rematchReady.has(player))
       return;
@@ -2654,6 +2803,22 @@ export class GameView {
       );
     this.renderPause();
   }
+  /** Quick mute from the bottom rail or KeyM; persists like the settings toggle. */
+  private toggleMute(): void {
+    this.preferences.muted = !this.preferences.muted;
+    this.tryAudio(() => this.audio.setMuted(this.preferences.muted));
+    // Reading localStorage throws when the browser blocks storage; the mute
+    // then lasts for this session only, as the lobby's boot fallback does.
+    try {
+      savePreferences(window.localStorage, this.preferences);
+    } catch {
+      /* Storage may be disabled. */
+    }
+    // The label stays "Mute"; aria-pressed carries the state.
+    this.root
+      .querySelector<HTMLButtonElement>("[data-mute]")
+      ?.setAttribute("aria-pressed", String(this.preferences.muted));
+  }
   private renderPause(): void {
     const focus = focusedKey(this.overlay);
     const reason =
@@ -2661,7 +2826,22 @@ export class GameView {
       (this.hasMissingDevice()
         ? "A controller disconnected. Reassign it and ready each seat."
         : (this.pauseReason ?? "Each player: press launch or select Ready."));
-    this.overlay.innerHTML = `<div class="pause-panel riveted-panel"><h2 class="engraved-title">Paused</h2><p data-pause-reason></p><p>Play resumes with a three-second countdown once every seat is ready.</p><div data-pause-seats></div></div>`;
+    this.overlay.innerHTML = `<div class="pause-panel riveted-panel"><h2 class="engraved-title">Paused</h2><p data-pause-reason></p><p>Play resumes with a three-second countdown once every seat is ready.</p><div data-pause-seats></div><button type="button" class="phenolic-button" data-pause-help data-focus-key="pause-help" aria-controls="pause-help" aria-expanded="${this.pauseHelpOpen}">${this.pauseHelpOpen ? "Hide help" : "How to play"}</button><div class="pause-help" id="pause-help" ${this.pauseHelpOpen ? "" : "hidden"}>${RULES_PARAGRAPHS.map((text) => `<p>${text}</p>`).join("")}<p>${DEVELOPMENT_SCOPE_NOTE}</p></div></div>`;
+    const helpButton =
+      this.overlay.querySelector<HTMLButtonElement>("[data-pause-help]")!;
+    helpButton.addEventListener("click", () =>
+      this.guardAction(() => {
+        // Readying another seat rebuilds this panel, so the open state lives
+        // on the view rather than in the DOM.
+        this.pauseHelpOpen = !this.pauseHelpOpen;
+        const panel = this.overlay.querySelector<HTMLElement>("#pause-help")!;
+        panel.hidden = !this.pauseHelpOpen;
+        helpButton.setAttribute("aria-expanded", String(this.pauseHelpOpen));
+        helpButton.textContent = this.pauseHelpOpen
+          ? "Hide help"
+          : "How to play";
+      }),
+    );
     this.overlay.querySelector<HTMLElement>(
       "[data-pause-reason]",
     )!.textContent = reason;

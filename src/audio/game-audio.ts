@@ -44,20 +44,16 @@ export class GameAudio {
   private readonly loaded = new Set<string>();
   private pending: Promise<void> | null = null;
   private readonly rolling: RollingAudio;
-  private readonly rollingAudible: boolean;
+  private readonly mechanicalVolume: number;
+  private muted: boolean;
   constructor(
     preferences: Preferences,
     private readonly mixer = new AudioMixer(),
   ) {
+    this.mechanicalVolume = preferences.master * preferences.mechanical;
+    this.muted = preferences.muted;
     this.rolling = new RollingAudio(this.mixer, { sampleId: "rolling" });
-    this.rollingAudible =
-      !preferences.muted &&
-      preferences.master > 0 &&
-      preferences.mechanical > 0;
-    this.mixer.setVolume(
-      preferences.master * preferences.mechanical,
-      preferences.muted,
-    );
+    this.mixer.setVolume(this.mechanicalVolume, this.muted);
     this.unlock();
   }
   unlock(): void {
@@ -134,7 +130,8 @@ export class GameAudio {
   get needsRollingTelemetry(): boolean {
     return (
       !this.disposed &&
-      this.rollingAudible &&
+      !this.muted &&
+      this.mechanicalVolume > 0 &&
       this.loaded.has("rolling") &&
       this.mixer.isRunning
     );
@@ -148,6 +145,12 @@ export class GameAudio {
   stop(): void {
     this.rolling.stop();
     this.mixer.stop();
+  }
+  /** Quick mute used by the in-game control. Volume is owned by preferences. */
+  setMuted(muted: boolean): void {
+    if (this.disposed) return;
+    this.muted = muted;
+    this.mixer.setVolume(this.mechanicalVolume, muted);
   }
   dispose(): void {
     this.disposed = true;
