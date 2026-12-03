@@ -107,6 +107,18 @@ declare global {
   }
 }
 /** Greybox game view. Production mechanisms, art and release UI are still in progress. */
+/** Development builds step deterministically when tests ask via storage. */
+function integrationFixtureRequested(): boolean {
+  try {
+    return (
+      window.localStorage.getItem("quadricochet:fixture") === "integration"
+    );
+  } catch {
+    // Storage may be disabled; play normally.
+    return false;
+  }
+}
+
 /** A pause or results row headed by the seat's enamel identity plate. */
 function seatRow(player: PlayerId): HTMLDivElement {
   const row = document.createElement("div");
@@ -221,8 +233,7 @@ export class GameView {
   private fullscreenAttempt = 0;
   private fixture: DevelopmentFixture | null = null;
   private deterministicFixture =
-    import.meta.env.DEV &&
-    window.localStorage.getItem("quadricochet:fixture") === "integration";
+    import.meta.env.DEV && integrationFixtureRequested();
   private fixtureClock = 0;
   private readonly fixtureCommands: InputCommand[] = [];
   private readonly fixtureFrames: ReturnType<
@@ -500,7 +511,7 @@ export class GameView {
       const rails = hudRails(
         practice ? HudMode.Practice : HudMode.Competitive,
         selection.seat,
-        `<div class="game-actions"><button type="button" class="cab-button" data-pause>Pause</button><button type="button" class="cab-button" data-mute aria-pressed="${preferences.muted}">${preferences.muted ? "Unmute" : "Mute"}</button><button type="button" class="cab-button" data-fullscreen>Enter fullscreen</button><button type="button" class="cab-button" data-exit>${practice ? "Exit to lobby" : "Abandon match"}</button>${practice ? '<button type="button" class="cab-button" data-reset>Reset practice</button>' : ""}</div>`,
+        `<div class="game-actions"><button type="button" class="cab-button" data-pause>Pause</button><button type="button" class="cab-button" data-mute aria-pressed="${preferences.muted}">Mute</button><button type="button" class="cab-button" data-fullscreen>Enter fullscreen</button><button type="button" class="cab-button" data-exit>${practice ? "Exit to lobby" : "Abandon match"}</button>${practice ? '<button type="button" class="cab-button" data-reset>Reset practice</button>' : ""}</div>`,
       );
       root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud rail" data-hud>${rails.top}</div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud rail" data-hud-bottom>${rails.bottom}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
       window.scrollTo(0, 0);
@@ -2796,12 +2807,17 @@ export class GameView {
   private toggleMute(): void {
     this.preferences.muted = !this.preferences.muted;
     this.tryAudio(() => this.audio.setMuted(this.preferences.muted));
-    savePreferences(window.localStorage, this.preferences);
-    const button = this.root.querySelector<HTMLButtonElement>("[data-mute]");
-    if (button) {
-      button.textContent = this.preferences.muted ? "Unmute" : "Mute";
-      button.setAttribute("aria-pressed", String(this.preferences.muted));
+    // Reading localStorage throws when the browser blocks storage; the mute
+    // then lasts for this session only, as the lobby's boot fallback does.
+    try {
+      savePreferences(window.localStorage, this.preferences);
+    } catch {
+      /* Storage may be disabled. */
     }
+    // The label stays "Mute"; aria-pressed carries the state.
+    this.root
+      .querySelector<HTMLButtonElement>("[data-mute]")
+      ?.setAttribute("aria-pressed", String(this.preferences.muted));
   }
   private renderPause(): void {
     const focus = focusedKey(this.overlay);

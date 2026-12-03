@@ -954,6 +954,30 @@ test("pause help shares the lobby rules and stays open while seats ready", async
   await expect(page.locator("#pause-help")).toBeHidden();
 });
 
+test("quick mute works when the browser blocks storage", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("Storage is disabled", "SecurityError");
+      },
+    });
+  });
+  await page.goto("/");
+  await readySeats(page, [1]);
+  await page.getByRole("button", { name: "Start practice" }).click();
+  const mute = page.getByRole("button", { name: "Mute", exact: true });
+  await expect(mute).toHaveAttribute("aria-pressed", "false");
+  await mute.click();
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Pause", exact: true }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("lobby match actions fit a 720p viewport", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
@@ -2272,8 +2296,8 @@ test("quick mute on the bottom rail persists and restores rolling audio after a 
   await expect(page.locator("[data-frame] canvas")).toBeVisible();
   const mute = page.locator("[data-hud-bottom] .game-actions [data-mute]");
   await expect(mute).toBeVisible();
-  // The match started muted, so the rail button offers Unmute.
-  await expect(mute).toHaveText("Unmute");
+  // The label stays "Mute"; the pressed state shows the match started muted.
+  await expect(mute).toHaveText("Mute");
   await expect(mute).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
   const rollingLoops = () =>
@@ -2290,9 +2314,8 @@ test("quick mute on the bottom rail persists and restores rolling audio after a 
   await page.keyboard.up("e");
   await page.waitForTimeout(2500);
   expect(await rollingLoops()).toBe(0);
-  // Unmute from the rail; the accessible name and persisted state follow.
+  // Unmute from the rail; the pressed and persisted state follow.
   await mute.click();
-  await expect(mute).toHaveText("Mute");
   await expect(mute).toHaveAttribute("aria-pressed", "false");
   await expect
     .poll(() =>
@@ -2321,7 +2344,6 @@ test("quick mute on the bottom rail persists and restores rolling audio after a 
   expect(await rollingLoops()).toBeGreaterThan(0);
   // KeyM toggles back without colliding with the seat keys.
   await page.keyboard.press("m");
-  await expect(mute).toHaveText("Unmute");
   await expect(mute).toHaveAttribute("aria-pressed", "true");
   await expect
     .poll(() =>
