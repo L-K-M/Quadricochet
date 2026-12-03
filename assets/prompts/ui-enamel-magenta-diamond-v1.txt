@@ -1,0 +1,8 @@
+Use case: product-mockup
+Asset type: photorealistic UI identity plate for a four-player pinball game HUD (seat 3); output one landscape PNG.
+Primary request: one flat rectangular vitreous-enamel plate in deep glossy magenta (crimson-pink) enamel on steel, as the magenta corner identity plate of a premium electromechanical pinball machine. Centered on the plate is one large diamond (a square rotated 45 degrees, corners pointing up, down, left and right) drawn as a thick cream enamel outline (outline only, not filled). The plate has a thin polished chrome rim, softly rounded corners, and exactly one small domed chrome screw head near each of its four corners. Subtle authentic wear: tiny chips and fine scratches near the edges only.
+Input images: image 1 (assets/source/concepts/concept-machine-v3.png) is a STYLE REFERENCE ONLY; match the color, enamel finish and outlined cream shape of its magenta diamond corner plate and the identity swatches beside the machine.
+Composition: exactly perpendicular, straight-on orthographic view; the plate fills the frame edge to edge; landscape aspect about 4:3; the diamond centered and about 60 percent of the plate height; no tilt, no perspective, no background visible.
+Lighting: soft, even, diffuse studio light; a gentle glossy sheen only; no hot spots and no diagonal reflection band across the shape.
+Constraints: the diamond must be geometrically clean and unmistakable so identity reads without color.
+Avoid: text, numbers, letters, logos, extra shapes, watermark, drop shadow outside the plate, other colors on the plate.

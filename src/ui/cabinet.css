@@ -1,0 +1,169 @@
+/*
+ * Cabinet materials shared by the HUD, overlays and menus. The look follows
+ * assets/source/concepts/concept-machine-v3.png: brushed steel rails and
+ * plates, riveted navy panels, cream phenolic push buttons, enamel seat
+ * plates and cream engraved lettering. Numerals and labels stay in the DOM
+ * so they remain sharp, selectable and readable by assistive technology.
+ */
+@import "@fontsource/barlow-condensed/latin-500.css";
+@import "@fontsource/barlow-condensed/latin-700.css";
+
+:root {
+  --font-display:
+    "Barlow Condensed", "Avenir Next Condensed", "Arial Narrow", sans-serif;
+  --ink: #131c26;
+  --cream: #efe3c6;
+  --cream-dim: #cdbf9f;
+  --brass: #b8913f;
+  --navy: #0b1622;
+  --chrome-ring: linear-gradient(
+    180deg,
+    #f7f8f9 0%,
+    #a9afb5 38%,
+    #eef0f2 52%,
+    #6f767d 100%
+  );
+  --phenolic: linear-gradient(180deg, #f6eedb 0%, #e8dcbd 55%, #d4c6a2 100%);
+  --brushed-steel: url("/assets/textures/brushed-steel-v1.png");
+  --steel-plate: url("/assets/ui/steel-plate-v1.png");
+  --panel-frame: url("/assets/ui/panel-frame-v1.png");
+  --button-cap: url("/assets/ui/button-cap-v1.png");
+  --chrome-knob: url("/assets/ui/chrome-knob-v1.png");
+}
+
+/* Enamel identity plate. The DOM glyph next to it carries the exact shape. */
+.enamel {
+  display: inline-block;
+  flex: none;
+  width: 2.5em;
+  height: 1.875em;
+  border-radius: 3px;
+  background: center / cover no-repeat;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.55),
+    0 1px 2px rgb(0 0 0 / 0.5);
+}
+.enamel[data-seat="1"] {
+  background-image: url("/assets/ui/enamel-amber-triangle-v1.png");
+}
+.enamel[data-seat="2"] {
+  background-image: url("/assets/ui/enamel-cyan-square-v1.png");
+}
+.enamel[data-seat="3"] {
+  background-image: url("/assets/ui/enamel-magenta-diamond-v1.png");
+}
+.enamel[data-seat="4"] {
+  background-image: url("/assets/ui/enamel-green-circle-v1.png");
+}
+
+/* Brushed steel plate, 9-sliced from the generated plate. The texture's
+   corners outside its rounded bevel are opaque black and border-radius does
+   not clip a border image, so the clip path trims them (about 2px here). */
+.steel-plate {
+  border: 12px solid transparent;
+  border-image: var(--steel-plate) 52 fill / 12px stretch;
+  clip-path: inset(0 round 3px);
+  color: var(--ink);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.5);
+}
+
+/* Riveted navy panel, 9-sliced from the generated frame. */
+.riveted-panel {
+  border: 30px solid transparent;
+  border-image: var(--panel-frame) 56 fill / 30px round;
+  color: var(--cream);
+  filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.7));
+}
+.engraved-title {
+  margin: 0 0 0.5em;
+  font: 700 1.9em/1 var(--font-display);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--cream);
+  text-shadow:
+    0 1px 0 #6d5420,
+    0 2px 6px rgb(0 0 0 / 0.6);
+}
+
+/* Rectangular cream phenolic push plate in a chrome bezel. */
+.phenolic-button {
+  min-height: 2.4em;
+  padding: 0 1.1em;
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background:
+    var(--phenolic) padding-box,
+    var(--chrome-ring) border-box;
+  color: var(--ink);
+  font: 700 1em/1 var(--font-display);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow:
+    0 0 0 1px #2a2f35,
+    0 3px 6px rgb(0 0 0 / 0.55);
+  cursor: pointer;
+}
+.phenolic-button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    0 0 0 1px #2a2f35,
+    0 1px 3px rgb(0 0 0 / 0.55);
+}
+.phenolic-button:disabled {
+  filter: saturate(0.3) brightness(0.65);
+  cursor: default;
+}
+
+/* Round cabinet push button with an engraved caption below the cap. */
+.cab-button {
+  display: inline-grid;
+  justify-items: center;
+  gap: 2px;
+  border: 0;
+  padding: 0 2px;
+  background: none;
+  color: var(--ink);
+  font: 700 0.68rem/1 var(--font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.5);
+  cursor: pointer;
+}
+.cab-button::before {
+  content: "";
+  width: 2rem;
+  height: 2rem;
+  background: var(--button-cap) center / contain no-repeat;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.6));
+}
+.cab-button:active:not(:disabled)::before {
+  transform: translateY(1px) scale(0.97);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6));
+}
+.cab-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The component display rules above must not defeat the hidden attribute. */
+.cab-button[hidden],
+.phenolic-button[hidden] {
+  display: none;
+}
+
+/* Small incandescent lamp; .lit switches it on. */
+.lamp {
+  display: inline-block;
+  flex: none;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #59616a, #23282e 60%);
+  box-shadow: 0 0 0 2px #9aa1a8;
+}
+.lamp.lit {
+  background: radial-gradient(circle at 35% 35%, #fff6cf, #e1b24a 45%, #6b4a10);
+  box-shadow:
+    0 0 0 2px #9aa1a8,
+    0 0 8px #f2c25a;
+}

@@ -1,0 +1,8 @@
+Use case: product-mockup
+Asset type: photorealistic UI plate texture for a pinball game HUD, sliced as a CSS 9-slice (border-image); output one landscape PNG.
+Primary request: a single flat rectangular brushed stainless-steel nameplate as mounted on a premium 1960s/1970s electromechanical pinball cabinet. Fine horizontal brushing, a narrow polished chamfered bevel running evenly around all four edges, softly rounded corners, and exactly one domed chrome slotted screw head inset near each of the four corners. The central field is plain, evenly brushed steel with no ornament, so it can be stretched behind score numerals.
+Input images: image 1 (assets/source/concepts/concept-machine-v3.png) is a STYLE REFERENCE ONLY for the steel, chrome screws and riveted trim of the cabinet; image 2 (assets/source/concepts/material-board-v1.png) is a STYLE REFERENCE ONLY for the brushed-steel and chrome finishes.
+Composition: exactly perpendicular, straight-on orthographic view; the plate fills the whole frame edge to edge with its bevel touching the image border; no tilt, no perspective, no background visible. Bevel width and screw inset identical on all four sides; the four screws mirror-symmetric. Landscape aspect about 2:1.
+Lighting: soft, even, diffuse studio light from straight above; only a gentle consistent highlight on the top bevel and a gentle shade on the bottom bevel; no hot spots or diagonal reflections across the field.
+Constraints: realistic metal only; mid-grey value so dark engraved-style numerals and cream text stay legible on it. Subtle authentic wear only.
+Avoid: text, numbers, letters, logos, labels, engraving, watermark, frame mockup, drop shadow outside the plate, colored tint, extra screws or holes.

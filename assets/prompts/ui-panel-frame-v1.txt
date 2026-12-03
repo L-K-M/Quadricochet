@@ -1,0 +1,8 @@
+Use case: product-mockup
+Asset type: photorealistic UI panel frame for a pinball game's pause, results, lobby and settings overlays, sliced as a CSS 9-slice (border-image); output one landscape PNG.
+Primary request: a rectangular riveted brushed-steel trim frame, like the cabinet side rails and lockdown trim of a premium electromechanical pinball machine, surrounding a recessed panel of deep midnight-navy lacquer. The steel frame band is of uniform width on all four sides, with chamfered inner and outer edges, evenly spaced small domed chrome rivets along every side, and a slightly heavier riveted corner bracket at each of the four corners. Just inside the steel band runs one thin cream art-deco pinstripe parallel to the frame. The navy center field is plain lacquer with subtle authentic clearcoat wear and no other artwork.
+Input images: image 1 (assets/source/concepts/concept-machine-v3.png) is a STYLE REFERENCE ONLY for the riveted steel trim, navy lacquer and cream linework; image 2 (assets/source/concepts/material-board-v1.png) is a STYLE REFERENCE ONLY for navy lacquer and brushed steel finishes.
+Composition: exactly perpendicular, straight-on orthographic view; the frame fills the whole image edge to edge; no tilt, no perspective, no surroundings. Frame band, rivet spacing and corner brackets mirror-symmetric left/right and top/bottom. Landscape aspect about 3:2.
+Lighting: soft, even, diffuse studio light; only gentle bevel highlights; no hot spots and no diagonal reflections across the navy field.
+Constraints: realistic materials only; the navy field must stay dark and quiet so cream text is legible on it.
+Avoid: text, numbers, letters, logos, emblems, ornaments in the center, watermark, mockup, drop shadow outside the frame.
