@@ -108,3 +108,14 @@
   padding: 2px 4px;
   pointer-events: none;
 }
+/* "Reduce flashes and trails" covers DOM flashes and motion only; render
+   quality (shadows, reflections, pixel ratio) belongs to the Quality preset.
+   The rule is blanket and !important so later HUD, countdown or overlay
+   animations, including inline ones, inherit the opt-out automatically. */
+.game-shell.reduced-effects,
+.game-shell.reduced-effects *,
+.game-shell.reduced-effects *::before,
+.game-shell.reduced-effects *::after {
+  animation: none !important;
+  transition: none !important;
+}

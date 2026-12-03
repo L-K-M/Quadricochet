@@ -863,6 +863,41 @@ test("quick practice starts the selected corner without a control diagnostic", a
   ).toHaveCount(0);
 });
 
+test("reduce flashes and trails disables game UI motion", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByLabel("Reduce flashes and trails").check();
+  await page.getByRole("button", { name: "Back to lobby" }).click();
+  await page.getByRole("button", { name: "Quick practice" }).click();
+  const shell = page.locator(".game-shell");
+  await expect(shell).toHaveClass(/\breduced-effects\b/);
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  // Main has no built-in game UI animation yet, so probe the opt-out with a
+  // representative pulsing, transitioning overlay element.
+  const probe = () =>
+    page.evaluate(() => {
+      const element = document.createElement("div");
+      element.style.animation = "probe-pulse 1s infinite";
+      element.style.transition = "opacity 300ms";
+      document.querySelector("[data-overlay]")!.append(element);
+      const style = getComputedStyle(element);
+      const result = {
+        animation: style.animationName,
+        transition: style.transitionDuration,
+      };
+      element.remove();
+      return result;
+    });
+  expect(await probe()).toEqual({ animation: "none", transition: "0s" });
+  await shell.evaluate((element) =>
+    element.classList.remove("reduced-effects"),
+  );
+  expect(await probe()).toEqual({
+    animation: "probe-pulse",
+    transition: "0.3s",
+  });
+});
+
 test("settings categories are compact, keyboard navigable, and preserve controls", async ({
   page,
 }) => {

@@ -451,6 +451,9 @@ export class GameView {
       this.overlay = root.querySelector<HTMLElement>("[data-overlay]")!;
       this.hud = root.querySelector<HTMLElement>("[data-hud]")!;
       this.hudBottom = root.querySelector<HTMLElement>("[data-hud-bottom]")!;
+      root
+        .querySelector<HTMLElement>(".game-shell")!
+        .classList.toggle("reduced-effects", preferences.reducedEffects);
     } catch (error) {
       try {
         this.game.dispose();
