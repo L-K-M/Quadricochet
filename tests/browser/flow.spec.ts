@@ -154,7 +154,6 @@ test("a stalled frame explains the performance pause and freezes the clock", asy
     () => window.__quadricochetFixture!.appliedCommands().length,
   );
   await page.getByRole("button", { name: "Ready player 1" }).click();
-  await page.getByRole("button", { name: "Resume countdown" }).click();
   await expect
     .poll(
       () =>
@@ -812,13 +811,10 @@ test("keyboard practice lobby, pause and exit", async ({ page }) => {
   await page.waitForTimeout(3500);
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(page.getByText("Paused", { exact: true })).toBeVisible();
-  const resume = page.getByRole("button", { name: "Resume countdown" });
-  await expect(resume).toBeDisabled();
+  await page.waitForTimeout(200);
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Ready player 1" }).focus();
   await page.keyboard.press("Enter");
-  await expect(resume).toBeEnabled();
-  await expect(resume).toBeFocused();
-  await resume.click();
   await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
   await page.getByRole("button", { name: "Exit to lobby" }).click();
   await expect(
@@ -1059,9 +1055,7 @@ test("a repeated held launch after blur does not acknowledge a paused seat", asy
     page.getByRole("button", { name: "Ready player 1" }),
   ).toBeEnabled();
   await page.keyboard.press("e");
-  await expect(
-    page.getByRole("button", { name: "Resume countdown" }),
-  ).toBeEnabled();
+  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
 });
 
 test("a tap after countdown is applied on the first simulation tick", async ({
@@ -1501,7 +1495,6 @@ test("a gamepad reconnected before the first launch still releases an inherited 
   await expect(picker.locator('option[value="gamepad:0"]')).toHaveCount(1);
   await picker.selectOption("gamepad:0");
   await page.getByRole("button", { name: "Ready player 1" }).click();
-  await page.getByRole("button", { name: "Resume countdown" }).click();
   await expect
     .poll(
       () =>
@@ -1639,7 +1632,6 @@ test("disconnecting one seat preserves another seat's held analog flipper", asyn
   const before = await page.evaluate(
     () => window.__quadricochetFixture!.appliedCommands().length,
   );
-  await page.getByRole("button", { name: "Resume countdown" }).click();
   await expect
     .poll(
       () =>
@@ -1734,7 +1726,6 @@ test("a held remapped flipper from a pause picker resumes without acknowledging"
     page.getByRole("button", { name: "Ready player 1" }),
   ).toBeEnabled();
   await page.getByRole("button", { name: "Ready player 1" }).click();
-  await page.getByRole("button", { name: "Resume countdown" }).click();
   await expect
     .poll(
       () =>
@@ -1790,7 +1781,6 @@ test("a held remapped flipper from a pause picker resumes without acknowledging"
     () => window.__quadricochetFixture!.appliedCommands().length,
   );
   await page.getByRole("button", { name: "Ready player 1" }).click();
-  await page.getByRole("button", { name: "Resume countdown" }).click();
   await expect
     .poll(
       () =>
@@ -1894,7 +1884,7 @@ test("gamepad menu pauses practice and disconnect requires reassignment", async 
   });
   await expect(page.getByText(/controller disconnected/i)).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Resume countdown" }),
+    page.getByRole("button", { name: "Ready player 1" }),
   ).toBeDisabled();
   await page.evaluate(() => {
     const state = (
@@ -1934,7 +1924,8 @@ test("gamepad menu pauses practice and disconnect requires reassignment", async 
       window as unknown as { testPad: { buttons: { value: number }[] } }
     ).testPad.buttons[0].value = 0.6;
   });
-  await expect(page.getByRole("button", { name: "Ready ✓" })).toBeVisible();
+  // The gamepad alone readies the seat and starts the resume countdown.
+  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
 });
 
 test("disconnecting an unassigned gamepad updates the pause device list", async ({
@@ -2162,8 +2153,6 @@ test("four-seat match reaches results and requires rematch readiness", async ({
   await expect(
     page.getByRole("heading", { name: "Match complete" }),
   ).toBeVisible();
-  const rematch = page.getByRole("button", { name: "Rematch", exact: true });
-  await expect(rematch).toBeDisabled();
   await expect(
     page.getByRole("button", { name: "Ready player 1" }),
   ).toBeEnabled();
@@ -2175,13 +2164,61 @@ test("four-seat match reaches results and requires rematch readiness", async ({
   await expect(
     page.getByRole("button", { name: "Player 1 ready ✓" }),
   ).toBeVisible();
-  for (let seat = 2; seat <= 4; seat++) {
+  for (let seat = 2; seat <= 3; seat++) {
     await page.getByRole("button", { name: `Ready player ${seat}` }).focus();
     await page.keyboard.press("Enter");
   }
-  await expect(rematch).toBeEnabled();
-  await expect(rematch).toBeFocused();
-  await rematch.click();
+  await page.waitForTimeout(200);
+  await expect(
+    page.getByRole("heading", { name: "Match complete" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Ready player 4" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
+  await expect
+    .poll(
+      () => page.evaluate(() => window.__quadricochetFixture!.advance(0).phase),
+      { timeout: 10000 },
+    )
+    .toBe("running");
+});
+
+test("a paused match resumes only after every seat readies with its control", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.goto("/");
+  const keys = [
+    ["q", "w", "e"],
+    ["u", "i", "o"],
+    ["j", "k", "l"],
+    ["a", "s", "d"],
+  ];
+  for (let seat = 1; seat <= 4; seat++) {
+    const ready = page
+      .locator(`[data-player="${seat}"]`)
+      .getByRole("button", { name: "Ready" });
+    await expect(ready).toBeVisible();
+    // A press right after load can be missed; repeat the test sequence.
+    for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+      for (const key of keys[seat - 1]) await page.keyboard.press(key);
+    await ready.click();
+  }
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  await expect
+    .poll(
+      () => page.evaluate(() => window.__quadricochetFixture!.advance(0).phase),
+      { timeout: 10000 },
+    )
+    .toBe("running");
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  for (const key of ["e", "o", "l"]) await page.keyboard.press(key);
+  await page.waitForTimeout(200);
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ready ✓" })).toHaveCount(3);
+  await page.keyboard.press("d");
+  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
   await expect
     .poll(
       () => page.evaluate(() => window.__quadricochetFixture!.advance(0).phase),
@@ -2313,7 +2350,6 @@ test("a missing competitive controller enables abandonment after thirty seconds"
   await device.selectOption("gamepad:0");
   for (let seat = 1; seat <= 4; seat++)
     await page.getByRole("button", { name: `Ready player ${seat}` }).click();
-  await page.getByRole("button", { name: "Resume countdown" }).click();
   await expect
     .poll(
       () =>
@@ -2620,11 +2656,27 @@ test("a controller disconnected at results can be reassigned before rematch", as
   await select.selectOption("gamepad:0");
   await expect(page.locator('[data-result-player="1"] select')).toBeFocused();
   expect(await page.locator(".results-panel ol").textContent()).toBe(ranking);
+  for (let seat = 1; seat <= 3; seat++)
+    await page.getByRole("button", { name: `Ready player ${seat}` }).click();
+  // A disconnect in the same task as the last ready must cancel the
+  // queued rematch instead of starting it with a missing controller.
+  await page.evaluate(() => {
+    document
+      .querySelector<HTMLButtonElement>('[data-result-player="4"] button')!
+      .click();
+    const event = new Event("gamepaddisconnected");
+    Object.defineProperty(event, "gamepad", { value: { index: 0 } });
+    window.dispatchEvent(event);
+  });
+  await page.waitForTimeout(200);
+  await expect(
+    page.getByRole("heading", { name: "Match complete" }),
+  ).toBeVisible();
+  await expect(select).toHaveValue("");
+  await select.selectOption("gamepad:0");
   for (let seat = 1; seat <= 4; seat++)
     await page.getByRole("button", { name: `Ready player ${seat}` }).click();
-  await expect(
-    page.getByRole("button", { name: "Rematch", exact: true }),
-  ).toBeEnabled();
+  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
 });
 
 test("a presentation failure after the final tick keeps the results and rematch controls", async ({
@@ -2751,10 +2803,10 @@ test("a presentation failure after the final tick keeps the results and rematch 
   await page
     .locator('[data-result-player="1"] select')
     .selectOption("keyboard:1");
-  for (let seat = 1; seat <= 4; seat++)
+  for (let seat = 1; seat <= 3; seat++)
     await page.getByRole("button", { name: `Ready player ${seat}` }).click();
   await expect(
-    page.getByRole("button", { name: "Rematch", exact: true }),
+    page.getByRole("button", { name: "Ready player 4" }),
   ).toBeEnabled();
   await page.getByRole("button", { name: "Return to lobby" }).click();
   await expect(
