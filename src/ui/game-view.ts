@@ -25,6 +25,7 @@ import {
   type GamepadHysteresis,
 } from "../input/bindings";
 import { CommandQueue, type InputCommand } from "../input/commands";
+import { MIN_COMPRESSION } from "../core/shooter";
 import type { Device } from "../input/seats";
 import type { LobbyStart } from "./lobby";
 import type { LedgerEntry, PlayerId } from "../core/scoring";
@@ -38,6 +39,13 @@ import { DEVELOPMENT_SCOPE_NOTE, RULES_PARAGRAPHS } from "./rules-text";
 import { SEAT_GLYPHS } from "./brand";
 import { isRenderableCuboid, renderableCuboids } from "./renderable-colliders";
 const players: PlayerId[] = [1, 2, 3, 4];
+/** One launch power tube per seat, with its fill cached and last-write state. */
+interface LaunchMeter {
+  readonly root: HTMLElement;
+  readonly fill: HTMLElement;
+  lastHidden: boolean;
+  lastHeight: string | null;
+}
 interface Pose {
   body: object;
   position: THREE.Vector3;
@@ -164,6 +172,7 @@ export class GameView {
   private markerObserver: ResizeObserver | null = null;
   private readonly flippers: THREE.Mesh[] = [];
   private readonly plungers: THREE.Mesh[] = [];
+  private readonly launchMeters: LaunchMeter[] = [];
   private readonly shooterFlaps: THREE.Group[] = [];
   private readonly feedParts: THREE.Mesh[] = [];
   private readonly targets: THREE.Mesh[] = [];
@@ -500,6 +509,31 @@ export class GameView {
       this.clockCell = root.querySelector<HTMLElement>("[data-clock]")!;
       for (const cell of root.querySelectorAll<HTMLElement>("[data-score]"))
         this.scoreCells.set(Number(cell.dataset.score) as PlayerId, cell);
+      // Launch power tubes live over the playfield corners, one per launcher,
+      // independent of the HUD rails. They start hidden so no empty meter
+      // flashes before the first charge.
+      for (const player of players) {
+        const meter = document.createElement("div");
+        meter.className = `launch-meter m${player}`;
+        meter.dataset.seatColor = String(player);
+        meter.setAttribute("aria-hidden", "true");
+        meter.hidden = true;
+        const fill = document.createElement("div");
+        fill.className = "fill";
+        const tick = document.createElement("div");
+        tick.className = "tick";
+        // The minimum-launch mark is placed from the launcher's own constant
+        // so the tick and the physical minimum can never drift apart.
+        tick.style.bottom = `${(MIN_COMPRESSION * 100).toFixed(1)}%`;
+        meter.append(fill, tick);
+        this.frame.append(meter);
+        this.launchMeters.push({
+          root: meter,
+          fill,
+          lastHidden: true,
+          lastHeight: null,
+        });
+      }
       root
         .querySelector<HTMLElement>(".game-shell")!
         .classList.toggle("reduced-effects", preferences.reducedEffects);
@@ -2347,6 +2381,24 @@ export class GameView {
       }
     }
     const tick = this.game.rules.match.tick;
+    for (const player of players) {
+      const meter = this.launchMeters[player - 1];
+      const compression = this.game.rules.shooters.chargingCompression(
+        player,
+        tick,
+      );
+      const hidden = compression === null;
+      if (hidden !== meter.lastHidden) {
+        meter.root.hidden = hidden;
+        meter.lastHidden = hidden;
+      }
+      if (hidden) continue;
+      const height = `${(compression * 100).toFixed(1)}%`;
+      if (height !== meter.lastHeight) {
+        meter.fill.style.height = height;
+        meter.lastHeight = height;
+      }
+    }
     const time =
       this.selection.mode === "practice"
         ? Math.floor(tick / TICKS_PER_SECOND)

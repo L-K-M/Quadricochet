@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { defaultPreferences } from "../../src/settings/preferences";
+import { MIN_COMPRESSION } from "../../src/core/shooter";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -3181,4 +3182,91 @@ test("a presentation failure after the final tick keeps the results and rematch 
   ).toBeVisible();
   await page.waitForTimeout(100);
   expect(errors).toEqual([]);
+});
+
+test("holding a seat's launch key shows its power meter and grows the fill", async ({
+  page,
+}) => {
+  await page.goto("/");
+  // Four practice balls so a drain-return reaches the launcher quickly.
+  await page.locator("[data-balls]").selectOption("4");
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" })
+    .click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  await expect(page.locator(".launch-meter")).toHaveCount(4);
+  // No flash of empty meters at load: every tube starts hidden, carries its
+  // seat color, and places its minimum-launch tick from MIN_COMPRESSION.
+  const initial = await page.evaluate(() => ({
+    hidden: [...document.querySelectorAll<HTMLElement>(".launch-meter")].map(
+      (meter) => meter.hidden,
+    ),
+    seats: [...document.querySelectorAll<HTMLElement>(".launch-meter")].map(
+      (meter) => meter.dataset.seatColor,
+    ),
+    ticks: [
+      ...document.querySelectorAll<HTMLElement>(".launch-meter .tick"),
+    ].map((tick) => Number.parseFloat(tick.style.bottom)),
+  }));
+  expect(initial.hidden).toEqual([true, true, true, true]);
+  expect(initial.seats).toEqual(["1", "2", "3", "4"]);
+  for (const tick of initial.ticks)
+    expect(Math.abs(tick - MIN_COMPRESSION * 100)).toBeLessThan(1e-9);
+
+  await page.keyboard.down("e");
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          window
+            .__quadricochetFixture!.appliedCommands()
+            .some(
+              (command) =>
+                command.player === 1 &&
+                command.action === "launch" &&
+                command.pressed,
+            ),
+        ),
+      { timeout: 10000 },
+    )
+    .toBe(true);
+  // Fast-forward the simulation until seat 1 is charging its launcher, then
+  // sample the fill height across one contiguous visible charge cycle.
+  const samples = await page.evaluate(() => {
+    const fixture = window.__quadricochetFixture!;
+    const meter = document.querySelector<HTMLElement>(".launch-meter.m1")!;
+    const fill = meter.querySelector<HTMLElement>(".fill")!;
+    const heights: number[] = [];
+    for (let i = 0; i < 720 && heights.length < 6; i++) {
+      fixture.advance(60);
+      if (!meter.hidden) heights.push(Number.parseFloat(fill.style.height));
+      else if (heights.length > 0) break;
+    }
+    return {
+      heights,
+      hidden: meter.hidden,
+      others: [
+        ...document.querySelectorAll<HTMLElement>(".launch-meter:not(.m1)"),
+      ].map((other) => other.hidden),
+    };
+  });
+  expect(samples.heights.length).toBeGreaterThanOrEqual(3);
+  for (const height of samples.heights)
+    expect(height).toBeGreaterThanOrEqual(MIN_COMPRESSION * 100 - 1e-9);
+  expect(samples.heights.at(-1)).toBeGreaterThan(samples.heights[0]);
+  expect(samples.others).toEqual([true, true, true]);
+
+  await page.keyboard.up("e");
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => document.querySelector<HTMLElement>(".launch-meter.m1")!.hidden,
+        ),
+      { timeout: 10000 },
+    )
+    .toBe(true);
 });
