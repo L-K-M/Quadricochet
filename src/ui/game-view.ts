@@ -2408,14 +2408,17 @@ export class GameView {
     );
     const winners = rows.filter((row) => row.winner);
     const verdict = `${winners.map((row) => `Player ${row.player}`).join(" and ")} ${winners.length === 1 ? "wins" : "share the win"}`;
-    const nextOpener = openingOrder(this.game.seed, (this.rotation + 1) % 4)[0];
+    const rematchOpener = openingOrder(
+      this.game.seed,
+      (this.rotation + 1) % 4,
+    )[0];
     const ranking = rows
       .map(
         (row) =>
           `<li data-seat-color="${row.player}"${row.winner ? ' class="winner"' : ""}><span class="result-rank">${row.rank}</span><span class="enamel" data-seat="${row.player}" aria-hidden="true"></span><span class="result-name">${SEAT_GLYPHS[row.player]} Player ${row.player}</span><span class="result-score">${row.score}</span><span class="result-detail">${row.tallies} · ${row.features}</span><span class="result-detail">${row.breakdown}</span></li>`,
       )
       .join("");
-    this.overlay.innerHTML = `<div class="results-panel riveted-panel"><h2 class="engraved-title">Match complete</h2><p class="result-verdict">${verdict}. Next match opens with Player ${nextOpener}.</p><ol>${ranking}</ol><p>Each player: press launch or select Ready for rematch. The rematch starts when all four are ready.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" class="phenolic-button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" class="phenolic-button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
+    this.overlay.innerHTML = `<div class="results-panel riveted-panel"><h2 class="engraved-title">Match complete</h2><p class="result-verdict">${verdict}. The rematch opens with Player ${rematchOpener}.</p><ol>${ranking}</ol><p>Each player: press launch or select Ready for rematch. The rematch starts when all four are ready.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" class="phenolic-button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" class="phenolic-button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
     this.overlay
       .querySelector<HTMLButtonElement>("[data-save-replay]")
       ?.addEventListener("click", () => {

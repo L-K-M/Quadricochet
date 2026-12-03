@@ -56,13 +56,15 @@
   background-image: url("/assets/ui/enamel-green-circle-v1.png");
 }
 
-/* Brushed steel plate, 9-sliced from the generated plate. */
+/* Brushed steel plate, 9-sliced from the generated plate. The texture's
+   corners outside its rounded bevel are opaque black and border-radius does
+   not clip a border image, so the clip path trims them (about 2px here). */
 .steel-plate {
   border: 12px solid transparent;
   border-image: var(--steel-plate) 52 fill / 12px stretch;
+  clip-path: inset(0 round 3px);
   color: var(--ink);
   text-shadow: 0 1px 0 rgb(255 255 255 / 0.5);
-  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.55));
 }
 
 /* Riveted navy panel, 9-sliced from the generated frame. */

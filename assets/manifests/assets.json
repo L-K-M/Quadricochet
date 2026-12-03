@@ -1041,12 +1041,12 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "route and ownership markers",
-      "byteBudget": 110710,
+      "byteBudget": 110736,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
       "revision": 6,
-      "sha256": "368a6c704f622ca46f4ce6b70c72f1ad2ece924c66328b5788ab69f3a786eefe",
+      "sha256": "c2f445ca819d16b68a0e90e69a19d89b2801c6e0800ceea3dd07e3e54113384b",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
@@ -1090,7 +1090,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-03",
-        "notes": "Inspected at full resolution: straight-on brushed steel, even polished bevel, four symmetric slotted chrome screws, no text. The corners outside the rounded bevel are opaque black, so consumers clip with border-radius. A soft vertical highlight band crosses the center; acceptable once stretched behind numerals. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
+        "notes": "Inspected at full resolution: straight-on brushed steel, even polished bevel, four symmetric slotted chrome screws, no text. The corners outside the rounded bevel are opaque black, so .steel-plate trims them with a rounded clip-path. A soft vertical highlight band crosses the center; acceptable once stretched behind numerals. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
       }
     },
     {

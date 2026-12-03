@@ -2810,7 +2810,7 @@ test("a controller disconnected at results can be reassigned before rematch", as
     page.getByRole("heading", { name: "Match complete" }),
   ).toBeVisible();
   await expect(page.locator(".result-verdict")).toContainText(
-    /Next match opens with Player [1-4]\./,
+    /The rematch opens with Player [1-4]\./,
   );
   await expect(page.locator(".results-panel li")).toHaveCount(4);
   await expect(page.locator(".results-panel li").first()).toHaveClass(
