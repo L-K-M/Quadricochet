@@ -998,7 +998,8 @@ test("settings categories are compact, keyboard navigable, and preserve controls
   await expect(page.getByLabel("Quality")).toBeVisible();
   const audioTab = page.getByRole("tab", { name: "Audio & Display" });
   await audioTab.hover();
-  await expect(audioTab).toHaveCSS("background-color", "rgb(242, 219, 169)");
+  // The selected tab keeps its cream phenolic plate while hovered.
+  await expect(audioTab).toHaveCSS("background-color", "rgb(232, 220, 189)");
   await expect(
     page.getByRole("button", { name: "Player 1 left: KeyQ" }),
   ).toBeHidden();

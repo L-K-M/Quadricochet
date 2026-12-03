@@ -198,7 +198,7 @@ export class Lobby {
       const launcherSide = player === 1 || player === 3 ? "right" : "left";
       const launcherX = launcherSide === "right" ? 116 : 4;
       seat.innerHTML = `
-        <legend>Player ${player} ${SEAT_GLYPHS[player]} ${SEAT_NAMES[player]}</legend>
+        <legend><span class="enamel" data-seat="${player}" aria-hidden="true"></span>Player ${player} ${SEAT_GLYPHS[player]} ${SEAT_NAMES[player]}</legend>
         <label>Device <select data-device><option value="">Choose device</option>${players.map((p) => `<option value="keyboard:${p}">Keyboard ${p}</option>`).join("")}${this.connectedPads.map((i) => `<option value="gamepad:${i}">Gamepad ${i + 1}</option>`).join("")}</select></label>
         <p class="seat-test">Test: <span data-check="left">Left</span> · <span data-check="right">Right</span> · <span data-check="launch">Launch</span></p>
         <p class="seat-progress muted" data-seat-progress></p>

@@ -1,10 +1,16 @@
+/* The lobby is the machine's navy lacquer apron inside a chrome rim; see
+   cabinet.css for the shared materials. */
 .lobby {
-  color: #edf3f4;
+  color: var(--cream);
   background:
-    radial-gradient(circle at 15% 0%, #29424b 0%, transparent 34rem),
-    linear-gradient(145deg, #172a33, #101d25 58%, #0b151c);
-  border: 1px solid #ffffff14;
-  box-shadow: 0 24px 80px #00000045;
+    radial-gradient(circle at 15% 0%, #1d3348 0%, transparent 34rem) padding-box,
+    linear-gradient(160deg, #0f2133, #0b1622 58%, #08111a) padding-box,
+    var(--chrome-ring) border-box;
+  border: 3px solid transparent;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px #2a2f35,
+    0 24px 80px #000000a0;
   padding: clamp(1rem, 3vw, 2.5rem);
   max-width: 78rem;
   margin: auto;
@@ -23,17 +29,19 @@
 
 .lobby h1 {
   margin: 0.1rem 0 0.35rem;
-  font-size: clamp(2.4rem, 5vw, 4.5rem);
-  font-weight: 650;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  font: 700 clamp(2.4rem, 5vw, 4.5rem) / 1 var(--font-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-shadow:
+    0 2px 0 #6d5420,
+    0 3px 0 #3b2c0e,
+    0 6px 14px rgb(0 0 0 / 0.7);
 }
 
 .eyebrow {
   margin: 0;
-  color: #e6c999;
-  font-size: 0.72rem;
-  font-weight: 700;
+  color: var(--brass);
+  font: 700 0.8rem/1.2 var(--font-display);
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -41,7 +49,7 @@
 .lobby-intro {
   max-width: 38rem;
   margin: 0;
-  color: #b9cbd0;
+  color: var(--cream-dim);
 }
 
 .lobby-hero-actions {
@@ -49,7 +57,7 @@
   flex: 0 0 auto;
   gap: 0.45rem;
   max-width: 15rem;
-  color: #9fb3b9;
+  color: var(--cream-dim);
   font-size: 0.78rem;
   text-align: center;
 }
@@ -57,21 +65,23 @@
 .lobby details {
   margin: 0 0 1rem;
   padding: 0.85rem 1rem;
-  border: 1px solid #92a8ae33;
-  border-radius: 0.75rem;
-  background: #08111738;
+  border: 1px solid rgb(239 227 198 / 0.18);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.28);
 }
 
 .lobby summary {
   cursor: pointer;
-  font-weight: 650;
+  font: 700 1.05rem/1.3 var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .help-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
   gap: 0 1.5rem;
-  color: #c7d6d9;
+  color: var(--cream-dim);
   font-size: 0.9rem;
 }
 
@@ -83,11 +93,15 @@
 
 .lobby fieldset {
   min-width: 0;
-  border: 1px solid #92a8ae38;
-  border-radius: 0.85rem;
+  border: 1px solid rgb(239 227 198 / 0.22);
+  border-radius: 6px;
   margin: 0;
   padding: 1rem;
-  background: #142630b8;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(0 0 0 / 0.25)), #0d1a26;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 3px 8px rgb(0 0 0 / 0.5);
 }
 
 .lobby .seat-grid fieldset {
@@ -95,8 +109,17 @@
 }
 
 .lobby legend {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   padding: 0 0.4rem;
-  font-weight: 700;
+  font: 700 1.05rem/1.2 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lobby legend .enamel {
+  font-size: 0.8rem;
 }
 
 .lobby label {
@@ -111,40 +134,48 @@
 
 .lobby select {
   padding: 0.45rem 0.85rem;
-  border: 1px solid #92a8ae55;
-  border-radius: 0.55rem;
-  color: #edf3f4;
-  background: #22353f;
+  border: 2px solid #9aa1a8;
+  border-radius: 4px;
+  color: var(--cream);
+  background: #0d1824;
 }
 
+/* Secondary controls: navy push plates in a chrome bezel. */
 .lobby button {
   min-height: 2.35rem;
   padding: 0.45rem 0.85rem;
-  border: 1px solid #92a8ae55;
-  border-radius: 0.55rem;
-  color: #edf3f4;
-  background: #22353f;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  color: var(--cream);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(0 0 0 / 0.2))
+      padding-box,
+    linear-gradient(#16283a, #16283a) padding-box,
+    var(--chrome-ring) border-box;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.5);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.08em;
   cursor: pointer;
 }
 
 .lobby button:hover:not(:disabled) {
-  border-color: #c7d6d9;
-  background: #2b424d;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(0 0 0 / 0.15))
+      padding-box,
+    linear-gradient(#1d3550, #1d3550) padding-box,
+    var(--chrome-ring) border-box;
 }
 
+/* Primary actions: cream phenolic push plates. */
 .lobby button.primary,
-.game-actions button.primary,
-.game-overlay button.primary {
-  border-color: #e6c999;
-  color: #18242a;
-  background: #e6c999;
-  font-weight: 700;
-}
-
-.lobby button.primary:hover:not(:disabled),
-.game-actions button.primary:hover:not(:disabled),
-.game-overlay button.primary:hover:not(:disabled) {
-  background: #f2dba9;
+.lobby button.primary:hover:not(:disabled) {
+  color: var(--ink);
+  background:
+    var(--phenolic) padding-box,
+    var(--chrome-ring) border-box #e8dcbd;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
 }
 
 .lobby button:disabled {
@@ -154,7 +185,7 @@
 
 .lobby :focus-visible,
 .game-shell :focus-visible {
-  outline: 3px solid #ffe184;
+  outline: 3px solid #ffd76a;
   outline-offset: 3px;
 }
 
@@ -179,7 +210,7 @@
 }
 
 .muted {
-  color: #9fb3b9;
+  color: var(--cream-dim);
 }
 
 .control-diagram {
@@ -191,14 +222,14 @@
 
 .control-outline {
   fill: none;
-  stroke: #92a8ae;
+  stroke: var(--brass);
   stroke-width: 1.5;
 }
 
 .control-flipper,
 .control-launcher {
   fill: none;
-  stroke: #d5e2e4;
+  stroke: var(--cream);
   stroke-width: 5;
   stroke-linecap: round;
   transition:
@@ -260,31 +291,29 @@
   gap: 0.35rem;
   margin: 1rem 0;
   padding: 0.3rem;
-  border: 1px solid #92a8ae33;
-  border-radius: 0.75rem;
-  background: #08111738;
+  border: 1px solid rgb(239 227 198 / 0.18);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.28);
 }
 
 .settings-nav button {
   flex: 1;
   min-height: 2.4rem;
   white-space: nowrap;
-  border: 0;
-  border-radius: 0.55rem;
-  color: #b9cbd0;
-  background: transparent;
-  font: inherit;
+  border-radius: 4px;
+  color: var(--cream-dim);
+  font: 700 1rem/1 var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
-.lobby .settings-nav button[aria-selected="true"] {
-  color: #18242a;
-  background: #e6c999;
-  font-weight: 700;
-}
-
+.lobby .settings-nav button[aria-selected="true"],
 .lobby .settings-nav button[aria-selected="true"]:hover:not(:disabled) {
-  background: #f2dba9;
+  color: var(--ink);
+  background:
+    var(--phenolic) padding-box,
+    var(--chrome-ring) border-box #e8dcbd;
 }
 
 .settings-panel[hidden] {
@@ -303,14 +332,29 @@
   gap: 0 1.25rem;
 }
 
+/* Keycaps are small cream phenolic keys. */
 .key-grid kbd {
-  font: inherit;
-  font-weight: 700;
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0.05em 0.35em;
+  border-radius: 3px;
+  color: var(--ink);
+  background: var(--phenolic);
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 0.25),
+    0 1px 2px #000;
+  font: 700 0.95em/1.2 var(--font-display);
+  text-align: center;
+}
+
+.lobby input[type="range"],
+.lobby input[type="checkbox"] {
+  accent-color: var(--brass);
 }
 
 .lobby .key-grid button.capturing {
   border-color: var(--seat, #ffe184);
-  color: #18242a;
+  color: var(--ink);
   background: var(--seat, #ffe184);
 }
 
