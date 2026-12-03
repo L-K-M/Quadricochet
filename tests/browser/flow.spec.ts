@@ -489,6 +489,52 @@ test("a delayed art load cannot affect a later practice session", async ({
   }
 });
 
+test("artwork that arrives during play does not compile new shaders", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    /\/assets\/textures\/playfield-base-v\d+\.png$/,
+    async (route) => {
+      await held;
+      await route.continue().catch(() => {});
+    },
+  );
+  try {
+    await page.goto("/");
+    const ready = page
+      .locator('[data-player="1"]')
+      .getByRole("button", { name: "Ready" });
+    await expect(ready).toBeVisible();
+    for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+      for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+    await ready.click();
+    await page.getByRole("button", { name: "Start practice" }).click();
+    const canvas = page.locator("[data-frame] canvas");
+    // The countdown may wait for artwork, but not forever.
+    await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 15000 });
+    await expect(canvas).toHaveAttribute("data-playfield-art", "loading");
+    const programs = () =>
+      page.evaluate(() => window.__quadricochetFixture!.renderStats().programs);
+    const before = await programs();
+    expect(before).toBeGreaterThan(0);
+    release();
+    await expect(canvas).toHaveAttribute("data-playfield-art", "ready");
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await programs()).toBe(before);
+  } finally {
+    release();
+  }
+});
+
 // Start the accelerated match on the same animation frame as the end of the
 // real countdown. A fixed sleep can leave the game running in software WebGL
 // long enough to trigger the intentional performance pause before the fixture.
