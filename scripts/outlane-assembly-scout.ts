@@ -13,7 +13,9 @@ try {
   game.cornerFillers.forEach((part, i) =>
     labels.set(part.collider.handle, `filler-${i}`),
   );
-  game.kickers.forEach((c, i) => labels.set(c.collider.handle, `kicker-${i}`));
+  game.kickers.forEach((c, i) => {
+    if (c.collider) labels.set(c.collider.handle, `kicker-${i}`);
+  });
   game.lanes.forEach((lane, i) =>
     lane.colliders.forEach((c, j) => labels.set(c.handle, `lane-${i}-${j}`)),
   );

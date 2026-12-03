@@ -25,7 +25,7 @@ try {
   const world = game.world;
   for (const old of game.getBallBodies()) world.removeRigidBody(old.body);
   for (const kicker of game.kickers)
-    world.removeCollider(kicker.collider, true);
+    if (kicker.collider) world.removeCollider(kicker.collider, true);
   const obstacles: RAPIER.Collider[] = [];
   world.forEachCollider((c) => {
     if (!c.parent()?.isDynamic()) obstacles.push(c);

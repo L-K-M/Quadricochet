@@ -5,9 +5,8 @@ import { PocketKicker } from "./pocket-kicker";
 import { searchSwitchContact } from "./contact-switch";
 /** Visible sensed boundary kicker for otherwise low-slope midpoint rail sections. */
 export class SideKicker {
-  // Collider-free variants use proximity sensing; the field stays non-null in
-  // the public type so existing contact-query callers keep their signature.
-  readonly collider: RAPIER.Collider;
+  /** Null for collider-free variants, which sense balls by proximity instead. */
+  readonly collider: RAPIER.Collider | null;
   readonly axis: "x" | "z";
   private readonly coil: ContactCoil;
   private readonly switchBottom: number;
@@ -62,7 +61,7 @@ export class SideKicker {
     this.senseRadius = senseRadius;
     this.halfLength = halfLength;
     this.collider = colliderFree
-      ? (null as unknown as RAPIER.Collider)
+      ? null
       : world.createCollider(
           axis === "x"
             ? RAPIER.ColliderDesc.cuboid(
@@ -103,6 +102,12 @@ export class SideKicker {
         ? { colliderFree: true, senseRadius: this.senseRadius }
         : {}),
     };
+  }
+  /** The physical collider; collider-free proximity variants have none. */
+  requireCollider(): RAPIER.Collider {
+    if (!this.collider)
+      throw new Error("This side kicker is collider-free and has no collider");
+    return this.collider;
   }
   /** Caller invokes after stepping; contacts are collected before applying a coil impulse. */
   step(
