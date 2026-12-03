@@ -32,6 +32,7 @@ import type { Preferences } from "../settings/preferences";
 import { defaultPreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
+import { formatClock, HudMode, hudRails } from "./hud";
 import { isRenderableCuboid, renderableCuboids } from "./renderable-colliders";
 const players: PlayerId[] = [1, 2, 3, 4];
 interface Pose {
@@ -93,6 +94,19 @@ declare global {
   }
 }
 /** Greybox game view. Production mechanisms, art and release UI are still in progress. */
+/** A pause or results row headed by the seat's enamel identity plate. */
+function seatRow(player: PlayerId): HTMLDivElement {
+  const row = document.createElement("div");
+  row.className = "seat-row";
+  row.dataset.seatColor = String(player);
+  const enamel = document.createElement("span");
+  enamel.className = "enamel";
+  enamel.dataset.seat = String(player);
+  enamel.setAttribute("aria-hidden", "true");
+  row.append(enamel);
+  return row;
+}
+
 export class GameView {
   private readonly game: GameSimulation;
   private readonly recording: DiagnosticReplaySession | null;
@@ -168,8 +182,11 @@ export class GameView {
   private readonly instances: THREE.InstancedMesh[] = [];
   private readonly frame: HTMLElement;
   private readonly overlay: HTMLElement;
-  private readonly hud: HTMLElement;
-  private readonly hudBottom: HTMLElement;
+  /** Score numerals on the rail plates, written only when a score changes. */
+  private readonly scoreCells = new Map<PlayerId, HTMLElement>();
+  private readonly clockCell: HTMLElement;
+  /** The countdown numeral currently shown, reused while its value holds. */
+  private countdownDial: HTMLElement | null = null;
   private countdownStart: number | null = null;
   private countdownMode: "start" | "resume" | null = "start";
   /** Shaders are compiled and textures settled; the start countdown may run. */
@@ -445,12 +462,19 @@ export class GameView {
         this.input.key(code, true, performance.now());
       }
       this.input.discardPending();
-      root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud" data-hud></div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud" data-hud-bottom></div><div class="game-actions"><button type="button" data-pause>Pause</button><button type="button" data-fullscreen>Enter fullscreen</button><button type="button" data-exit>${selection.mode === "practice" ? "Exit to lobby" : "Abandon match"}</button>${selection.mode === "practice" ? '<button type="button" data-reset>Reset practice</button>' : ""}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
+      const practice = selection.mode === "practice";
+      const rails = hudRails(
+        practice ? HudMode.Practice : HudMode.Competitive,
+        selection.seat,
+        `<div class="game-actions"><button type="button" class="cab-button" data-pause>Pause</button><button type="button" class="cab-button" data-fullscreen>Enter fullscreen</button><button type="button" class="cab-button" data-exit>${practice ? "Exit to lobby" : "Abandon match"}</button>${practice ? '<button type="button" class="cab-button" data-reset>Reset practice</button>' : ""}</div>`,
+      );
+      root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud rail" data-hud>${rails.top}</div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud rail" data-hud-bottom>${rails.bottom}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
       window.scrollTo(0, 0);
       this.frame = root.querySelector<HTMLElement>("[data-frame]")!;
       this.overlay = root.querySelector<HTMLElement>("[data-overlay]")!;
-      this.hud = root.querySelector<HTMLElement>("[data-hud]")!;
-      this.hudBottom = root.querySelector<HTMLElement>("[data-hud-bottom]")!;
+      this.clockCell = root.querySelector<HTMLElement>("[data-clock]")!;
+      for (const cell of root.querySelectorAll<HTMLElement>("[data-score]"))
+        this.scoreCells.set(Number(cell.dataset.score) as PlayerId, cell);
       root
         .querySelector<HTMLElement>(".game-shell")!
         .classList.toggle("reduced-effects", preferences.reducedEffects);
@@ -1927,7 +1951,7 @@ export class GameView {
         this.countdownStart === null
           ? 3
           : Math.ceil(3 - (now - this.countdownStart) / 1000);
-      this.overlay.textContent = seconds > 0 ? String(seconds) : "";
+      this.showCountdown(seconds);
       if (seconds <= 0) {
         if (this.countdownMode === "start") {
           if (this.recording) this.recording.start();
@@ -2246,6 +2270,8 @@ export class GameView {
       const label = pose.controller === null ? "–" : String(pose.controller);
       if (marker.textContent !== label) {
         marker.textContent = label;
+        if (pose.controller === null) delete marker.dataset.seatColor;
+        else marker.dataset.seatColor = String(pose.controller);
         this.markerSizes.delete(id);
       }
       const x = p.x / (2 * VIEW_HALF_WIDTH) + 0.5;
@@ -2298,8 +2324,9 @@ export class GameView {
     const hud = `${players.map((p) => this.game.rules.ledger.score(p)).join(":")}:${time}`;
     if (hud !== this.lastHud) {
       const score = (player: PlayerId) => this.game.rules.ledger.score(player);
-      this.hud.innerHTML = `<span>▲ Player 1: ${score(1)}</span><span>${time}s</span><span>■ Player 2: ${score(2)}</span>`;
-      this.hudBottom.innerHTML = `<span>● Player 4: ${score(4)}</span><span></span><span>◆ Player 3: ${score(3)}</span>`;
+      for (const [player, cell] of this.scoreCells)
+        cell.textContent = String(score(player));
+      this.clockCell.textContent = formatClock(time);
       this.lastHud = hud;
     }
     if (this.game.rules.match.phase === "results" && !this.resultsRendered) {
@@ -2343,6 +2370,32 @@ export class GameView {
         this.rematchReady.has(player) && !!this.selection.devices[player - 1],
     );
   }
+  /**
+   * Shows the countdown numeral on a cabinet button cap. The dial element is
+   * rebuilt only when the number changes, not on every frame; its caption is
+   * CSS-generated so the overlay text stays exactly the numeral.
+   */
+  private showCountdown(seconds: number): void {
+    if (seconds <= 0) {
+      this.overlay.textContent = "";
+      this.countdownDial = null;
+      return;
+    }
+
+    const numeral = String(seconds);
+    if (
+      this.countdownDial?.isConnected &&
+      this.countdownDial.textContent === numeral
+    )
+      return;
+
+    const dial = document.createElement("div");
+    dial.className = "countdown-dial";
+    dial.dataset.mode = this.countdownMode ?? "start";
+    dial.textContent = numeral;
+    this.overlay.replaceChildren(dial);
+    this.countdownDial = dial;
+  }
   private renderResults(): void {
     const focus = focusedKey(this.overlay);
     this.root.querySelector<HTMLButtonElement>("[data-exit]")!.hidden = true;
@@ -2361,7 +2414,7 @@ export class GameView {
       history.filter(
         (entry) => entry.player === player && entry.reason === reason,
       ).length;
-    this.overlay.innerHTML = `<div class="results-panel"><h2>Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li>Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")} · ramps ${stats(player, "ramp")} · multiballs ${stats(player, "multiball")}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch. The rematch starts when all four are ready.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
+    this.overlay.innerHTML = `<div class="results-panel riveted-panel"><h2 class="engraved-title">Match complete</h2><p>${winners} ${scores.filter((entry) => entry.score === scores[0].score).length === 1 ? "wins" : "share the win"}</p><ol>${scores.map(({ player, score }) => `<li data-seat-color="${player}"><span class="enamel" data-seat="${player}" aria-hidden="true"></span>Player ${player}: ${score} · drains ${stats(player, "drain")} · attacks ${stats(player, "attack")} · ramps ${stats(player, "ramp")} · multiballs ${stats(player, "multiball")}</li>`).join("")}</ol><p>Each player: press launch or select Ready for rematch. The rematch starts when all four are ready.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" class="phenolic-button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" class="phenolic-button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
     this.overlay
       .querySelector<HTMLButtonElement>("[data-save-replay]")
       ?.addEventListener("click", () => {
@@ -2371,7 +2424,7 @@ export class GameView {
       "[data-rematch-seats]",
     )!;
     for (const player of players) {
-      const row = document.createElement("div");
+      const row = seatRow(player);
       row.dataset.resultPlayer = String(player);
       const label = document.createElement("label");
       label.textContent = `Player ${player} device `;
@@ -2429,6 +2482,7 @@ export class GameView {
       row.append(label);
       const button = document.createElement("button");
       button.type = "button";
+      button.className = "phenolic-button";
       button.dataset.focusKey = `result-ready-${player}`;
       button.dataset.readyControl = "";
       button.textContent = this.rematchReady.has(player)
@@ -2603,14 +2657,14 @@ export class GameView {
       (this.hasMissingDevice()
         ? "A controller disconnected. Reassign it and ready each seat."
         : (this.pauseReason ?? "Each player: press launch or select Ready."));
-    this.overlay.innerHTML = `<div class="pause-panel"><strong>Paused</strong><p data-pause-reason></p><p>Play resumes with a three-second countdown once every seat is ready.</p><div data-pause-seats></div></div>`;
+    this.overlay.innerHTML = `<div class="pause-panel riveted-panel"><h2 class="engraved-title">Paused</h2><p data-pause-reason></p><p>Play resumes with a three-second countdown once every seat is ready.</p><div data-pause-seats></div></div>`;
     this.overlay.querySelector<HTMLElement>(
       "[data-pause-reason]",
     )!.textContent = reason;
     const container =
       this.overlay.querySelector<HTMLElement>("[data-pause-seats]")!;
     for (const player of this.activePlayers()) {
-      const row = document.createElement("div");
+      const row = seatRow(player);
       const label = document.createElement("label");
       label.textContent = `Player ${player} device `;
       const select = document.createElement("select");
@@ -2689,6 +2743,7 @@ export class GameView {
       row.append(label);
       const ready = document.createElement("button");
       ready.type = "button";
+      ready.className = "phenolic-button";
       ready.dataset.focusKey = `pause-ready-${player}`;
       ready.dataset.readyControl = "";
       ready.textContent = this.pauseReady.has(player)

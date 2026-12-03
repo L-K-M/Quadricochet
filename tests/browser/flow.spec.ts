@@ -823,6 +823,98 @@ test("keyboard practice lobby, pause and exit", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+async function readySeats(page: Page, seats: readonly number[]) {
+  const keys = [
+    ["q", "w", "e"],
+    ["u", "i", "o"],
+    ["j", "k", "l"],
+    ["a", "s", "d"],
+  ];
+  for (const seat of seats) {
+    const ready = page
+      .locator(`[data-player="${seat}"]`)
+      .getByRole("button", { name: "Ready" });
+    await expect(ready).toBeVisible();
+    // A press right after load can be missed; repeat the test sequence.
+    for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+      for (const key of keys[seat - 1]) await page.keyboard.press(key);
+    await ready.click();
+  }
+}
+
+test("practice shows only its seat's plate and ownership colors", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await readySeats(page, [1]);
+  await page.getByRole("button", { name: "Start practice" }).click();
+  const plates = page.locator(".score-plate");
+  await expect(plates).toHaveCount(1);
+  await expect(plates).toContainText("▲ Player 1 Amber");
+  await expect(plates.locator(".enamel")).toHaveCSS(
+    "background-image",
+    /enamel-amber-triangle-v1\.png/,
+  );
+  await expect(page.locator("[data-clock]")).toHaveText(/^\d+:\d\d$/);
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 15000 });
+  // The ball marker carries the controlling seat's palette color.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const marker = document.querySelector<HTMLElement>(
+            ".ball-marker:not([hidden])",
+          );
+          if (!marker || marker.textContent !== "1") return null;
+          return getComputedStyle(marker).backgroundColor;
+        }),
+      { timeout: 10000 },
+    )
+    .toBe("rgb(232, 170, 67)");
+});
+
+test("the cabinet HUD places four corner plates and dims only panels", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.goto("/");
+  await readySeats(page, [1, 2, 3, 4]);
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  for (const [seat, rail] of [
+    [1, "[data-hud]"],
+    [2, "[data-hud]"],
+    [4, "[data-hud-bottom]"],
+    [3, "[data-hud-bottom]"],
+  ] as const)
+    await expect(
+      page.locator(`${rail} .score-plate[data-seat-color="${seat}"]`),
+    ).toHaveCount(1);
+  await expect(page.locator("[data-clock]")).toHaveText("3:00");
+
+  // The countdown numeral is rebuilt only when it changes, not every frame.
+  await expect(page.locator(".countdown-dial")).toHaveText(/^[123]$/);
+  const reused = await page.evaluate(async () => {
+    const first = document.querySelector(".countdown-dial");
+    const numeral = first?.textContent;
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    const second = document.querySelector(".countdown-dial");
+    return second === first || second?.textContent !== numeral;
+  });
+  expect(reused).toBe(true);
+  const overlay = page.locator("[data-overlay]");
+  await expect(overlay).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+  await expect(overlay).toBeEmpty({ timeout: 15000 });
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  await expect(overlay).toHaveCSS("background-color", "rgba(4, 8, 12, 0.45)");
+  for (const key of ["e", "o", "l", "d"]) await page.keyboard.press(key);
+  await expect(overlay).toContainText(/^[123]$/);
+  await expect(overlay).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
 test("lobby match actions fit a 720p viewport", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/");
@@ -2716,6 +2808,10 @@ test("a controller disconnected at results can be reassigned before rematch", as
   await expect(
     page.getByRole("heading", { name: "Match complete" }),
   ).toBeVisible();
+  // Abandoning is no longer offered once the match is over.
+  await expect(
+    page.getByRole("button", { name: "Abandon match" }),
+  ).toBeHidden();
   const ranking = await page.locator(".results-panel ol").textContent();
   await page.evaluate(() => {
     const event = new Event("gamepaddisconnected");

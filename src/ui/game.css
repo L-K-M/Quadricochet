@@ -1,36 +1,143 @@
+/*
+ * The game view is a cabinet: brushed steel rails carry the score plates and
+ * push buttons above and below the playfield, and overlays are riveted
+ * panels. Materials come from cabinet.css.
+ */
 .game-shell {
   box-sizing: border-box;
   width: min(100%, max(22rem, calc((100dvh - 11rem) * 16 / 9 + 1rem)));
   max-width: 110rem;
   margin: auto;
   padding: 0.5rem;
-  color: #eef5f5;
+  color: var(--cream);
   font:
     1rem/1.4 system-ui,
     sans-serif;
 }
-.hud {
+.game-shell *,
+.game-shell *::before,
+.game-shell *::after {
+  box-sizing: border-box;
+}
+.rail {
+  position: relative;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
   width: 100%;
-  min-height: 2rem;
-  text-align: center;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  min-height: 3.6rem;
+  padding: 0.3rem 1.4rem;
+  background:
+    linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.35) 0,
+      rgb(255 255 255 / 0) 4px,
+      rgb(0 0 0 / 0) calc(100% - 5px),
+      rgb(0 0 0 / 0.55) 100%
+    ),
+    var(--brushed-steel) 0 0 / 256px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 3px 10px rgb(0 0 0 / 0.6);
 }
-.hud > :first-child {
-  text-align: left;
+.rail[data-hud] {
+  border-radius: 6px 6px 0 0;
 }
-.hud > :last-child {
+.rail[data-hud-bottom] {
+  border-radius: 0 0 6px 6px;
+}
+/* Chrome lockdown bolts at the rail ends. */
+.rail::before,
+.rail::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-top: -0.4rem;
+  background: var(--chrome-knob) center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6));
+}
+.rail::before {
+  left: 0.3rem;
+}
+.rail::after {
+  right: 0.3rem;
+}
+.rail > :last-child {
+  justify-self: end;
+}
+
+/* Score plates: enamel seat plate, engraved label and stamped numerals. */
+.score-plate {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  justify-self: start;
+  width: min(100%, 15rem);
+  height: 3rem;
+  padding: 0 0.3rem;
+}
+.score-plate[data-side="right"] {
+  justify-self: end;
+  flex-direction: row-reverse;
   text-align: right;
 }
+.plate-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1;
+}
+.plate-label {
+  overflow: hidden;
+  font: 700 0.72rem/1.1 var(--font-display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.plate-name {
+  color: #3d4a57;
+}
+.plate-score {
+  font: 700 1.75rem/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.hud-clock {
+  display: grid;
+  justify-items: center;
+  min-width: 7.5rem;
+  height: 3rem;
+  padding: 0 0.6rem;
+  line-height: 1;
+}
+.hud-clock .plate-score {
+  font-size: 1.9rem;
+}
+
+/* Cabinet push buttons on the bottom rail. */
+.game-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 0.9rem;
+}
+.game-actions .cab-button {
+  white-space: nowrap;
+}
+
+/* Playfield window. */
 .game-frame {
   position: relative;
   width: 100%;
   aspect-ratio: 16/9;
   background: #0d171d;
   overflow: hidden;
+  box-shadow:
+    inset 0 0 0 2px #1b1f24,
+    inset 0 0 24px rgb(0 0 0 / 0.65);
 }
 .game-shell:fullscreen {
   width: 100%;
@@ -40,9 +147,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #101c24;
+  background: #07090c;
 }
-.game-shell:fullscreen .game-frame {
+.game-shell:fullscreen .game-frame,
+.game-shell:fullscreen .rail {
   width: min(100%, calc((100vh - 9rem) * 16 / 9));
   flex: none;
 }
@@ -51,63 +159,179 @@
   width: 100%;
   height: 100%;
 }
+
+/* Overlays: riveted panels over a dimmed table, a bare dial for countdowns. */
 .game-overlay {
   position: absolute;
+  z-index: 1;
   inset: 0;
   display: grid;
   place-items: center;
   pointer-events: none;
-  color: white;
+  color: var(--cream);
   text-align: center;
-  font-size: clamp(1rem, 3vw, 2.5rem);
-  text-shadow: 0 2px 8px #000;
+  font-size: clamp(0.8rem, 1.35vw, 1.05rem);
 }
-.game-overlay > div {
+.game-overlay:has(> .riveted-panel) {
+  background: rgb(4 8 12 / 0.45);
+}
+.game-overlay > .riveted-panel {
   pointer-events: auto;
-  padding: 1rem;
-  background: #102029e8;
-  border: 1px solid #adc2c8;
-  border-radius: 0.5rem;
-}
-.results-panel {
   max-width: 95%;
   max-height: 95%;
   overflow: auto;
-  font-size: clamp(0.85rem, 1.4vw, 1.15rem);
+  padding: 0.2rem 0.6rem 0.4rem;
 }
-.game-actions {
-  display: flex;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+.game-overlay p {
+  margin: 0 0 0.6em;
+  color: var(--cream-dim);
 }
-.game-actions button,
 .game-overlay button {
-  font: inherit;
-  padding: 0.4rem 0.8rem;
+  font-size: inherit;
 }
+.game-overlay select {
+  font: inherit;
+  margin-left: 0.4em;
+  padding: 0.25em 0.4em;
+  border: 2px solid #9aa1a8;
+  border-radius: 4px;
+  background: #0d1824;
+  color: var(--cream);
+}
+.game-overlay .phenolic-button {
+  margin: 0.3em 0.25em 0;
+}
+
+/* Seat rows in pause and results. */
+.seat-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  margin: 0.35em 0;
+  padding: 0.35em 0.6em;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.28);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  text-align: left;
+}
+.seat-row label {
+  flex: 1;
+  font: 700 1em/1.2 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.seat-row .phenolic-button {
+  margin: 0;
+}
+.seat-row [data-ready-control]:disabled {
+  filter: none;
+  opacity: 0.8;
+}
+
+/* Results ranking: the winner's row carries a brass wash. */
+.results-panel .engraved-title {
+  margin-bottom: 0.25em;
+  font-size: 1.6em;
+}
+.results-panel ol {
+  display: grid;
+  gap: 0.3em;
+  margin: 0 0 0.5em;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.results-panel li {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.2em 0.6em;
+  border-top: 1px solid rgb(239 227 198 / 0.18);
+  text-align: left;
+}
+.results-panel li:first-child {
+  background: linear-gradient(90deg, rgb(184 145 63 / 0.3), transparent);
+  color: var(--cream);
+  font-weight: 700;
+}
+
+.results-panel [data-rematch-seats] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 0.6em;
+  font-size: 0.85em;
+}
+.results-panel .seat-row {
+  margin: 0.2em 0;
+  padding: 0.25em 0.5em;
+}
+
+/* Countdown numeral stamped on a cream cabinet button cap. */
+.countdown-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(6rem, 17vw, 13.75rem);
+  aspect-ratio: 1;
+  background: var(--button-cap) center / contain no-repeat;
+  color: var(--ink);
+  font: 700 clamp(3.5rem, 10.5vw, 8.5rem) / 1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 rgb(255 255 255 / 0.6);
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.75));
+  animation: dial-press 280ms ease-out both;
+}
+.countdown-dial::after {
+  content: "Get ready";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--cream);
+  font: 700 clamp(0.9rem, 1.6vw, 1.2rem) / 1 var(--font-display);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 6px #000;
+}
+.countdown-dial[data-mode="resume"]::after {
+  content: "Resuming";
+}
+@keyframes dial-press {
+  from {
+    transform: scale(0.92);
+    opacity: 0.6;
+  }
+}
+
 .game-shell :focus-visible {
-  outline: 3px solid #ffe184;
+  outline: 3px solid #ffd76a;
   outline-offset: 3px;
 }
 .game-note {
+  margin: 0.4rem 0 0;
   font-size: 0.85rem;
   color: #c1d1d3;
 }
+
+/* Ball ownership marker: a small enamel chip in the controlling seat's color. */
 .ball-marker {
   position: absolute;
   --marker-x: 9px;
   --marker-y: -18px;
   transform: translate(var(--marker-x), var(--marker-y));
   font:
-    700 12px/1 system-ui,
+    700 12px/1 var(--font-display),
     sans-serif;
-  color: white;
-  background: #17242b;
-  border: 1px solid white;
+  color: var(--ink);
+  background: var(--seat, #cdbf9f);
+  border: 1px solid #f7f8f9;
   border-radius: 50%;
   padding: 2px 4px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
   pointer-events: none;
 }
+
 /* "Reduce flashes and trails" covers DOM flashes and motion only; render
    quality (shadows, reflections, pixel ratio) belongs to the Quality preset.
    The rule is blanket and !important so later HUD, countdown or overlay

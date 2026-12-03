@@ -8,6 +8,7 @@ import type { ReplayV2 } from "./input/replay-v2";
 import { downloadReplay } from "./ui/download-replay";
 import { ReplayVerifier } from "./ui/replay-verifier";
 import "./style.css";
+import "./ui/cabinet.css";
 import "./ui/lobby.css";
 import "./ui/game.css";
 
