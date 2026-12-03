@@ -1099,6 +1099,62 @@ test("held flipper survives lobby start and practice reset", async ({
   await page.keyboard.up("e");
 });
 
+test("repeated practice resets release their WebGL contexts", async ({
+  page,
+}) => {
+  // Detached canvases are only reclaimed by garbage collection, which is
+  // too late and unobservable. Retaining every context the page creates
+  // makes a leak deterministic: a disposed view must have lost its context.
+  await page.addInitScript(() => {
+    const contexts: WebGL2RenderingContext[] = [];
+    (window as unknown as { __webglContexts: unknown }).__webglContexts =
+      contexts;
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...args: Parameters<typeof getContext>
+    ) {
+      const context = getContext.apply(this, args);
+      if (args[0] === "webgl2" && context)
+        contexts.push(context as WebGL2RenderingContext);
+      return context;
+    } as typeof getContext;
+  });
+  const resets = 10;
+  test.setTimeout(120000);
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quick practice" }).click();
+  const canvas = page.locator("[data-frame] canvas");
+  await expect(canvas).toBeVisible();
+  for (let reset = 0; reset < resets; reset++) {
+    await page.getByRole("button", { name: "Reset practice" }).click();
+    await expect(canvas).toHaveCount(1);
+  }
+  await expect(canvas).toBeVisible();
+  await expect
+    .poll(
+      () => page.evaluate(() => window.__quadricochetFixture!.state().phase),
+      { timeout: 15000 },
+    )
+    .toBe("running");
+  const before = await page.evaluate(
+    () => window.__quadricochetFixture!.state().tick,
+  );
+  await expect
+    .poll(() => page.evaluate(() => window.__quadricochetFixture!.state().tick))
+    .toBeGreaterThan(before);
+  await expect(page.getByText("Game stopped")).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+  const lost = await page.evaluate(() =>
+    (
+      window as unknown as { __webglContexts: WebGL2RenderingContext[] }
+    ).__webglContexts.map((context) => context.isContextLost()),
+  );
+  expect(lost).toEqual([...Array<boolean>(resets).fill(true), false]);
+});
+
 test("fresh games carry a held gamepad flipper but require launch to be released", async ({
   page,
 }) => {
