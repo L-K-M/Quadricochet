@@ -10,13 +10,13 @@ import {
 import { Seats, type Device } from "../input/seats";
 import type { PlayerId } from "../core/scoring";
 import { focusedKey, restoreFocus } from "./focus";
+import { SEAT_GLYPHS, SEAT_NAMES } from "./brand";
 export interface LobbyStart {
   mode: "competitive" | "practice";
   seat: PlayerId;
   baseCount: number;
   devices: (Device | null)[];
 }
-const identities = ["▲ Amber", "■ Cyan", "◆ Magenta", "● Green"];
 const players: PlayerId[] = [1, 2, 3, 4];
 /** Semantic lobby. The caller owns device polling and game lifecycle. */
 export class Lobby {
@@ -198,7 +198,7 @@ export class Lobby {
       const launcherSide = player === 1 || player === 3 ? "right" : "left";
       const launcherX = launcherSide === "right" ? 116 : 4;
       seat.innerHTML = `
-        <legend>Player ${player} ${identities[player - 1]}</legend>
+        <legend>Player ${player} ${SEAT_GLYPHS[player]} ${SEAT_NAMES[player]}</legend>
         <label>Device <select data-device><option value="">Choose device</option>${players.map((p) => `<option value="keyboard:${p}">Keyboard ${p}</option>`).join("")}${this.connectedPads.map((i) => `<option value="gamepad:${i}">Gamepad ${i + 1}</option>`).join("")}</select></label>
         <p class="seat-test">Test: <span data-check="left">Left</span> · <span data-check="right">Right</span> · <span data-check="launch">Launch</span></p>
         <p class="seat-progress muted" data-seat-progress></p>
@@ -258,6 +258,7 @@ export class Lobby {
           ?.focus();
       });
       seat.dataset.player = String(player);
+      seat.dataset.seatColor = String(player);
       container.append(seat);
     }
     this.root

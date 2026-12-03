@@ -949,6 +949,36 @@ test("keyboard remapping persists and is used by the lobby", async ({
   await expect(page.locator('[data-player="1"]')).toContainText("left (Z)");
 });
 
+test("keyboard mappings show keycap labels and highlight capture", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Keyboard" }).click();
+  const left = page.getByRole("button", { name: "Player 1 left: KeyQ" });
+  await expect(left).toHaveText("left: Q");
+  await left.click();
+  await expect(left).toHaveClass(/\bcapturing\b/);
+  // The highlight uses the shared seat palette (P1 amber, #e8aa43).
+  await expect(left).toHaveCSS("background-color", "rgb(232, 170, 67)");
+  await page.keyboard.press("ArrowLeft");
+  const remappedLeft = page.getByRole("button", {
+    name: "Player 1 left: ArrowLeft",
+  });
+  await expect(remappedLeft).toHaveText("left: Left arrow");
+  await expect(remappedLeft).not.toHaveClass(/\bcapturing\b/);
+  await page.getByRole("button", { name: "Player 1 right: KeyW" }).click();
+  await page.keyboard.press("Numpad1");
+  await expect(
+    page.getByRole("button", { name: "Player 1 right: Numpad1" }),
+  ).toHaveText("right: Numpad 1");
+  await page.getByRole("button", { name: "Player 1 launch: KeyE" }).click();
+  await page.keyboard.press("Space");
+  await expect(
+    page.getByRole("button", { name: "Player 1 launch: Space" }),
+  ).toHaveText("launch: Space");
+});
+
 test("keyboard remapping keeps focus and identifies its seat", async ({
   page,
 }) => {
@@ -1022,8 +1052,10 @@ test("remapping activated without a pointer cancels on focus change", async ({
   await other.focus();
   await binding.evaluate((button: HTMLButtonElement) => button.click());
   await expect(binding).toBeFocused();
+  await expect(binding).toHaveClass(/\bcapturing\b/);
   await other.focus();
   await expect(page.getByRole("status")).toContainText("Remapping cancelled");
+  await expect(binding).not.toHaveClass(/\bcapturing\b/);
   await page.keyboard.press("z");
   await expect(other).toBeFocused();
   await expect(binding).toBeVisible();
@@ -2422,6 +2454,11 @@ test("lobby diagrams show both flippers for each held side", async ({
 }) => {
   await page.goto("/");
   await expect(page.locator('[data-player="1"]')).toBeVisible();
+  // Seat accents come from the shared --p1..--p4 palette.
+  await expect(page.locator('[data-player="2"]')).toHaveCSS(
+    "border-top-color",
+    "rgb(73, 200, 220)",
+  );
   for (const [player, keys, launcherSide, launcherX] of [
     [1, ["q", "w", "e"], "right", 116],
     [2, ["u", "i", "o"], "left", 4],

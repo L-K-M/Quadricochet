@@ -1,5 +1,6 @@
 import type { PlayerId } from "../core/scoring";
 import { isReservedKey, type Actions } from "../input/bindings";
+import { SEAT_GLYPHS } from "./brand";
 import {
   defaultPreferences,
   savePreferences,
@@ -14,6 +15,34 @@ const tabs: { id: SettingsTab; label: string }[] = [
   { id: "keyboard", label: "Keyboard" },
   { id: "gamepads", label: "Gamepads" },
 ];
+const CAPTURING_CLASS = "capturing";
+
+/**
+ * Human keycap text for a KeyboardEvent.code, e.g. KeyQ -> Q, Space -> Space,
+ * ArrowLeft -> Left arrow, Numpad1 -> Numpad 1, ShiftLeft -> Left shift.
+ * Codes name physical keys, so this is a layout-independent label; the raw
+ * code stays in the accessible name for unambiguous identification.
+ */
+function keyLabel(code: string): string {
+  const words = (name: string) =>
+    name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
+  const capitalized = (text: string) =>
+    text.charAt(0).toUpperCase() + text.slice(1);
+
+  const character = /^(?:Key|Digit)([A-Z0-9])$/.exec(code);
+  if (character) return character[1];
+
+  const numpad = /^Numpad(.+)$/.exec(code);
+  if (numpad) return `Numpad ${words(numpad[1])}`;
+
+  const arrow = /^Arrow(Up|Down|Left|Right)$/.exec(code);
+  if (arrow) return `${arrow[1]} arrow`;
+
+  const sided = /^(.+)(Left|Right)$/.exec(code);
+  if (sided) return `${sided[2]} ${words(sided[1])}`;
+
+  return capitalized(words(code));
+}
 
 /** Settings are presentation and input preferences; the running simulation never reads storage. */
 export class SettingsView {
@@ -22,6 +51,9 @@ export class SettingsView {
   private cancelCapture(): void {
     if (!this.capturing) return;
     this.capturing = null;
+    this.root
+      .querySelector(`.${CAPTURING_CLASS}`)
+      ?.classList.remove(CAPTURING_CLASS);
     const status = this.root.querySelector<HTMLElement>("[data-status]");
     if (status) status.textContent = "Remapping cancelled.";
   }
@@ -207,11 +239,14 @@ export class SettingsView {
     const bindings = this.root.querySelector<HTMLElement>("[data-bindings]")!;
     for (const player of players) {
       const row = document.createElement("p");
-      row.append(`Player ${player}: `);
+      row.dataset.seatColor = String(player);
+      row.append(`Player ${player} ${SEAT_GLYPHS[player]}: `);
       for (const action of actions) {
         const button = document.createElement("button");
         button.type = "button";
-        button.textContent = `${action}: ${this.preferences.keys[player][action]}`;
+        const keycap = document.createElement("kbd");
+        keycap.textContent = keyLabel(this.preferences.keys[player][action]);
+        button.append(`${action}: `, keycap);
         button.setAttribute(
           "aria-label",
           `Player ${player} ${action}: ${this.preferences.keys[player][action]}`,
@@ -231,6 +266,10 @@ export class SettingsView {
           // focus so that leaving the button reliably cancels it.
           button.focus();
           this.capturing = { player, action };
+          this.root
+            .querySelector(`.${CAPTURING_CLASS}`)
+            ?.classList.remove(CAPTURING_CLASS);
+          button.classList.add(CAPTURING_CLASS);
           this.root.querySelector<HTMLElement>("[data-status]")!.textContent =
             `Press a key for player ${player} ${action}, or Escape to cancel.`;
         });
