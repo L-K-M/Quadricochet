@@ -98,10 +98,13 @@ echo '==> scripts/android.sh'
 scripts/android.sh
 
 echo '==> adb devices'
+# Capture first so a failing adb stops the script under set -e.
+listing=$("$adb" devices)
 ready=()
 unauthorized=()
 emulators=()
 while read -r serial state _; do
+  state=${state%$'\r'}
   [[ -n "$serial" ]] || continue
   # adb names emulators emulator-<port>.
   if [[ -n "${ANDROID_SERIAL:-}" ]]; then
@@ -114,7 +117,7 @@ while read -r serial state _; do
     device) ready+=("$serial") ;;
     unauthorized) unauthorized+=("$serial") ;;
   esac
-done < <("$adb" devices | tail -n +2)
+done < <(tail -n +2 <<<"$listing")
 
 for serial in ${emulators[@]+"${emulators[@]}"}; do
   echo "Skipping emulator $serial; set ANDROID_SERIAL=$serial to install there."
@@ -134,6 +137,12 @@ if [[ ${#ready[@]} -eq 0 ]]; then
 fi
 for serial in ${ready[@]+"${ready[@]}"}; do
   echo "==> adb -s $serial install -r $apk"
-  "$adb" -s "$serial" install -r "$apk"
+  result=$("$adb" -s "$serial" install -r "$apk")
+  echo "$result"
+  # Older adb releases exit 0 even when the install fails.
+  if [[ "$result" != *Success* ]]; then
+    echo "error: installing on $serial failed." >&2
+    exit 1
+  fi
 done
 echo "Installed on ${#ready[@]} device(s)."
