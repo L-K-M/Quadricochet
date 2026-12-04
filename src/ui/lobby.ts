@@ -30,12 +30,15 @@ export interface LobbyStart {
 }
 const players: PlayerId[] = [1, 2, 3, 4];
 /** Semantic lobby. The caller owns device polling and game lifecycle. */
-/** The primary and every other pointer is coarse: a phone or tablet. */
+/**
+ * The primary pointer is a finger: a phone or tablet. Only the primary
+ * pointer counts, because stylus-capable phones also report a fine pointer
+ * and laptops with touchscreens report a coarse one.
+ */
 function touchOnlyScreen(): boolean {
   return (
     typeof window.matchMedia === "function" &&
-    window.matchMedia("(any-pointer: coarse)").matches &&
-    !window.matchMedia("(any-pointer: fine)").matches
+    window.matchMedia("(pointer: coarse)").matches
   );
 }
 export class Lobby {
