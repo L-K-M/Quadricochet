@@ -275,6 +275,67 @@ test("a 240-pixel-tall landscape screen fits the cabinet without scrolling", asy
   ).toMatchAriaSnapshot("- text: /Player 1/");
 });
 
+test("score plates, clock and rail buttons do not overlap on short screens", async ({
+  page,
+}) => {
+  const overlaps = () =>
+    page.evaluate(() => {
+      const items = [
+        ...document.querySelectorAll(
+          ".rail > .score-plate, .rail > .hud-clock, .game-actions > .cab-button",
+        ),
+      ]
+        .filter((e) => !(e as HTMLElement).hidden)
+        .map((e) => ({
+          name: (e.textContent ?? "").trim(),
+          r: e.getBoundingClientRect(),
+        }));
+      const found: string[] = [];
+      for (const [i, a] of items.entries())
+        for (const b of items.slice(i + 1)) {
+          const x =
+            Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+          const y =
+            Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+          if (x > 0.5 && y > 0.5) found.push(`${a.name} / ${b.name}`);
+        }
+      return found;
+    });
+  await page.setViewportSize({ width: 844, height: 240 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quick practice" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  expect(await overlaps()).toEqual([]);
+  await page.getByRole("button", { name: "Exit to lobby" }).click();
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  await expect(ready).toBeVisible();
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await ready.click();
+  await page
+    .getByRole("button", { name: "Computer takes unready seats" })
+    .click();
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  // Four plates share the rails with the clock and four buttons.
+  for (const [width, height] of [
+    [844, 240],
+    [667, 375],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(overlaps).toEqual([]);
+  }
+  // Short labels keep their full accessible names.
+  await expect(
+    page.getByRole("button", { name: "Abandon match" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Enter fullscreen" }),
+  ).toBeVisible();
+});
+
 for (const viewport of ["narrow", "short"] as const) {
   test(`ownership badges remain inside a ${viewport} game frame`, async ({
     page,

@@ -46,6 +46,17 @@ import { DEVELOPMENT_SCOPE_NOTE, RULES_PARAGRAPHS } from "./rules-text";
 import { SEAT_GLYPHS } from "./brand";
 import { isRenderableCuboid, renderableCuboids } from "./renderable-colliders";
 const players: PlayerId[] = [1, 2, 3, 4];
+/**
+ * A rail push-button label whose key word stays visible on short screens.
+ * The words around it are hidden there only visually, so the button keeps
+ * its full accessible name. One wrapper keeps the label a single grid item
+ * under the button's knob.
+ */
+function cabLabel(before: string, key: string, after = ""): string {
+  const more = (text: string) =>
+    text ? `<span class="cab-more">${text}</span>` : "";
+  return `<span class="cab-label">${more(before)}${key}${more(after)}</span>`;
+}
 /** One launch power tube per seat, with its fill cached and last-write state. */
 interface LaunchMeter {
   readonly root: HTMLElement;
@@ -461,7 +472,7 @@ export class GameView {
       this.root.querySelector<HTMLButtonElement>("[data-fullscreen]");
     if (!shell || !button) return;
     const active = document.fullscreenElement === shell;
-    button.textContent = active ? "Exit fullscreen" : "Enter fullscreen";
+    button.innerHTML = cabLabel(active ? "Exit " : "Enter ", "fullscreen");
     const status = this.root.querySelector<HTMLElement>(
       "[data-fullscreen-status]",
     );
@@ -566,7 +577,7 @@ export class GameView {
       const rails = hudRails(
         practice ? HudMode.Practice : HudMode.Competitive,
         selection.seat,
-        `<div class="game-actions"><button type="button" class="cab-button" data-pause>Pause</button><button type="button" class="cab-button" data-mute aria-pressed="${preferences.muted}">Mute</button><button type="button" class="cab-button" data-fullscreen>Enter fullscreen</button><button type="button" class="cab-button" data-exit>${practice ? "Exit to lobby" : "Abandon match"}</button>${practice ? '<button type="button" class="cab-button" data-reset>Reset practice</button>' : ""}</div>`,
+        `<div class="game-actions"><button type="button" class="cab-button" data-pause>Pause</button><button type="button" class="cab-button" data-mute aria-pressed="${preferences.muted}">Mute</button><button type="button" class="cab-button" data-fullscreen>${cabLabel("Enter ", "fullscreen")}</button><button type="button" class="cab-button" data-exit>${practice ? cabLabel("", "Exit", " to lobby") : cabLabel("", "Abandon", " match")}</button>${practice ? `<button type="button" class="cab-button" data-reset>${cabLabel("", "Reset", " practice")}</button>` : ""}</div>`,
       );
       root.innerHTML = `<section class="game-shell" aria-label="Quadricochet game"><div class="hud rail" data-hud>${rails.top}</div><div class="game-frame" data-frame><div class="game-overlay" data-overlay role="status" aria-live="polite"></div></div><div class="hud rail" data-hud-bottom>${rails.bottom}</div><p data-fullscreen-status role="status" hidden></p><p data-search-status role="status" aria-live="polite" hidden></p><p data-art-status role="status" hidden></p><p class="game-note">Development greybox: mechanical features and production presentation are incomplete.</p></section>`;
       window.scrollTo(0, 0);
