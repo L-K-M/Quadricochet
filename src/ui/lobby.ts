@@ -7,7 +7,17 @@ import {
   type GamepadBinding,
   type GamepadHysteresis,
 } from "../input/bindings";
-import { Seats, type Device } from "../input/seats";
+import {
+  deviceValue,
+  parseDeviceValue,
+  Seats,
+  type Device,
+} from "../input/seats";
+import {
+  COMPUTER_LEVEL_NAMES,
+  COMPUTER_LEVELS,
+  ComputerLevel,
+} from "../ai/computer-player";
 import type { PlayerId } from "../core/scoring";
 import { focusedKey, restoreFocus } from "./focus";
 import { SEAT_GLYPHS, SEAT_NAMES } from "./brand";
@@ -178,6 +188,7 @@ export class Lobby {
           </fieldset>
         </div>
         <div class="lobby-footer">
+          <button type="button" data-fill-computer>Computer takes unready seats</button>
           <button type="button" class="primary" data-start>Start four-player match</button>
           <button type="button" data-settings>Settings</button>
         </div>
@@ -197,7 +208,7 @@ export class Lobby {
       const launcherX = launcherSide === "right" ? 116 : 4;
       seat.innerHTML = `
         <legend><span class="enamel" data-seat="${player}" aria-hidden="true"></span>Player ${player} ${SEAT_GLYPHS[player]} ${SEAT_NAMES[player]}</legend>
-        <label>Device <select data-device><option value="">Choose device</option>${players.map((p) => `<option value="keyboard:${p}">Keyboard ${p}</option>`).join("")}${this.connectedPads.map((i) => `<option value="gamepad:${i}">Gamepad ${i + 1}</option>`).join("")}</select></label>
+        <label>Device <select data-device><option value="">Choose device</option>${players.map((p) => `<option value="keyboard:${p}">Keyboard ${p}</option>`).join("")}${this.connectedPads.map((i) => `<option value="gamepad:${i}">Gamepad ${i + 1}</option>`).join("")}<optgroup label="Computer player">${COMPUTER_LEVELS.map((level) => `<option value="computer:${level}">Computer (${COMPUTER_LEVEL_NAMES[level]})</option>`).join("")}</optgroup></select></label>
         <p class="seat-test">Test: <span data-check="left">Left</span> · <span data-check="right">Right</span> · <span data-check="launch">Launch</span></p>
         <p class="seat-progress muted" data-seat-progress></p>
         <svg class="control-diagram" viewBox="0 0 120 72" role="img" aria-label="Looking inward from your corner: left and right each move two flippers. The launcher is on your ${launcherSide}."><path class="control-outline" d="M 6 7 H 114 V 67 H 6 Z M 58 7 V 15"/><path class="control-flipper control-left-upper" data-diagram="left" d="M 12 22 L 41 16"/><path class="control-flipper control-right-upper" data-diagram="right" d="M 108 22 L 79 16"/><path class="control-flipper control-left-lower" data-diagram="left" d="M 12 50 L 48 57"/><path class="control-flipper control-right-lower" data-diagram="right" d="M 108 50 L 72 57"/><path class="control-launcher" data-diagram="launch" d="M ${launcherX} 56 V 34"/></svg>
@@ -205,21 +216,14 @@ export class Lobby {
       const select = seat.querySelector<HTMLSelectElement>("[data-device]")!,
         current = this.assignments[player - 1];
       select.dataset.focusKey = `lobby-device-${player}`;
-      select.value = current
-        ? `${current.kind}:${current.kind === "keyboard" ? current.layout : current.index}`
-        : "";
+      select.value = current ? deviceValue(current) : "";
       select.addEventListener("change", () => {
-        const [kind, raw] = select.value.split(":");
-        const n = Number(raw);
-        if (!kind) {
+        const device = parseDeviceValue(select.value);
+        if (!device) {
           this.message = "Select a device to ready this seat.";
           this.render();
           return;
         }
-        const device: Device =
-          kind === "keyboard"
-            ? { kind: "keyboard", layout: n as PlayerId }
-            : { kind: "gamepad", index: n };
         try {
           this.seats.assign(player, device);
           for (const assigned of [current, device])
@@ -229,7 +233,10 @@ export class Lobby {
             }
           this.assignments[player - 1] = device;
           this.tested[player - 1].clear();
-          this.message = `Player ${player} assigned; test controls and ready.`;
+          this.message =
+            device.kind === "computer"
+              ? `Player ${player} is a computer player (${COMPUTER_LEVEL_NAMES[device.level]}).`
+              : `Player ${player} assigned; test controls and ready.`;
         } catch {
           this.message = "That device is already assigned to another seat.";
         }
@@ -243,6 +250,7 @@ export class Lobby {
       const ready = seat.querySelector<HTMLButtonElement>("[data-ready]")!;
       ready.dataset.focusKey = `lobby-ready-${player}`;
       ready.textContent = this.seats.get(player).ready ? "Ready ✓" : "Ready";
+      if (current?.kind === "computer") seat.classList.add("computer");
       ready.disabled =
         this.seats.get(player).ready ||
         !current ||
@@ -318,7 +326,36 @@ export class Lobby {
     this.root.querySelector<HTMLSelectElement>(
       "[data-balls]",
     )!.dataset.focusKey = "lobby-balls";
-    start.disabled = !this.seats.allReady(players);
+    // A match needs someone at the table: pause and rematch wait for a
+    // person to confirm, and a computer-only table would never resume.
+    const anyPerson = this.assignments.some(
+      (device) => device !== null && device.kind !== "computer",
+    );
+    start.disabled = !this.seats.allReady(players) || !anyPerson;
+    if (this.seats.allReady(players) && !anyPerson)
+      status.textContent = "At least one seat needs a person.";
+    const fill = this.root.querySelector<HTMLButtonElement>(
+      "[data-fill-computer]",
+    )!;
+    fill.dataset.focusKey = "lobby-fill-computer";
+    // Ready your own seat, then let the computer play everyone else.
+    fill.disabled = players.every((player) => this.seats.get(player).ready);
+    fill.addEventListener("click", () => {
+      const filled: PlayerId[] = [];
+      for (const player of players) {
+        if (this.seats.get(player).ready) continue;
+        const device: Device = {
+          kind: "computer",
+          level: ComputerLevel.Normal,
+        };
+        this.seats.assign(player, device);
+        this.assignments[player - 1] = device;
+        filled.push(player);
+      }
+      this.message = `Computer players (Normal) took seat${filled.length === 1 ? "" : "s"} ${filled.join(", ")}.`;
+      this.render();
+      this.root.querySelector<HTMLButtonElement>("[data-start]")?.focus();
+    });
     start.addEventListener("click", () =>
       this.start({
         mode: "competitive",
@@ -342,6 +379,19 @@ export class Lobby {
         `[data-player="${player}"]`,
       );
       if (!section) continue;
+      if (device?.kind === "computer") {
+        // Nothing to test: the computer presses these controls itself.
+        for (const action of ["left", "right", "launch"] as const)
+          section.querySelector<HTMLElement>(
+            `[data-check="${action}"]`,
+          )!.textContent = action;
+        const progress = section.querySelector<HTMLElement>(
+          "[data-seat-progress]",
+        );
+        if (progress)
+          progress.textContent = `Computer player, ${COMPUTER_LEVEL_NAMES[device.level]}.`;
+        continue;
+      }
       for (const action of ["left", "right", "launch"] as const) {
         const label = section.querySelector<HTMLElement>(
           `[data-check="${action}"]`,

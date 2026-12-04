@@ -239,6 +239,20 @@
 .seat-row .phenolic-button {
   margin: 0;
 }
+/* Computer seats show a fixed name and a permanent ready mark. */
+.seat-row .seat-name {
+  flex: 1;
+  font: 700 1em/1.2 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.seat-row .seat-ready {
+  padding: 0.3em 0.8em;
+  color: var(--ink-soft);
+  font: 700 0.9em/1 var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
 .seat-row [data-ready-control]:disabled {
   filter: none;
   opacity: 0.8;

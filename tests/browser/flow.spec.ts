@@ -2646,6 +2646,72 @@ test("a paused match resumes only after every seat readies with its control", as
     .toBe("running");
 });
 
+test("computer players take seats and leave pause and rematch to the people", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.goto("/");
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  await expect(ready).toBeVisible();
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await ready.click();
+  await page
+    .getByRole("button", { name: "Computer takes unready seats" })
+    .click();
+  for (const seat of [2, 3, 4]) {
+    const section = page.locator(`[data-player="${seat}"]`);
+    await expect(section.locator("[data-device]")).toHaveValue(
+      "computer:normal",
+    );
+    await expect(
+      section.getByRole("button", { name: "Ready ✓" }),
+    ).toBeDisabled();
+  }
+  // A computer-only table cannot start: someone must be able to resume it.
+  await page
+    .locator('[data-player="1"] [data-device]')
+    .selectOption("computer:easy");
+  await expect(
+    page.getByRole("button", { name: "Start four-player match" }),
+  ).toBeDisabled();
+  await expect(page.locator("[data-status]")).toHaveText(
+    "At least one seat needs a person.",
+  );
+  await page
+    .locator('[data-player="1"] [data-device]')
+    .selectOption("keyboard:1");
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await ready.click();
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  const phase = () =>
+    page.evaluate(() => window.__quadricochetFixture!.advance(0).phase);
+  await expect.poll(phase, { timeout: 10000 }).toBe("running");
+  // Pause waits only for the person; computer seats show as ready.
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-computer]")).toHaveCount(3);
+  await expect(page.locator("[data-overlay]")).toContainText(
+    "Player 2 · Computer (Normal)",
+  );
+  await page.keyboard.press("e");
+  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
+  await expect.poll(phase, { timeout: 10000 }).toBe("running");
+  // At results, the person's launch alone starts the rematch.
+  await page.evaluate(() => window.__quadricochetFixture!.advance(43200));
+  await expect(
+    page.getByRole("heading", { name: "Match complete" }),
+  ).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("[data-computer]")).toHaveCount(3);
+  await page.keyboard.press("e");
+  await expect(
+    page.getByRole("heading", { name: "Match complete" }),
+  ).toBeHidden({ timeout: 10000 });
+});
+
 test("abandoning a competitive match returns to the lobby without a winner", async ({
   page,
 }) => {

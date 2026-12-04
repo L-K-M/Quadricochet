@@ -39,9 +39,11 @@ export class InputObserver {
     private readonly queue: CommandQueue = new CommandQueue(),
   ) {
     if (devices.length !== 4) throw new RangeError("Expected four seats");
-    const identities = devices
-      .filter((d) => d !== null)
-      .map((d) => (d.kind === "keyboard" ? `k${d.layout}` : `g${d.index}`));
+    const identities = devices.flatMap((d) =>
+      !d || d.kind === "computer"
+        ? []
+        : [d.kind === "keyboard" ? `k${d.layout}` : `g${d.index}`],
+    );
     if (new Set(identities).size !== identities.length)
       throw new Error("Duplicate device assignment");
   }
@@ -82,6 +84,12 @@ export class InputObserver {
       this.update(player, result.actions, time);
     }
     return missing;
+  }
+  /** Buttons a computer seat holds now; recorded like any device's. */
+  computer(player: PlayerId, next: Actions, time: number): void {
+    if (this.devices[player - 1]?.kind !== "computer")
+      throw new Error("Not a computer seat");
+    this.update(player, next, time);
   }
   /** Copy sampled analog history when the same assigned pad enters a new view. */
   padHistory(player: PlayerId): GamepadHysteresis {

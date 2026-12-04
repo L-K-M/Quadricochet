@@ -260,6 +260,17 @@ export class ShooterQueues {
     };
     return copyServe(serve);
   }
+  /** Whether pressing launch now would start pulling the plunger. */
+  acceptsCharge(seat: PlayerId): boolean {
+    const occupant = this.occupants[seat - 1];
+    return (
+      !!occupant &&
+      occupant.serve.reason !== "opening" &&
+      !occupant.launching &&
+      !occupant.manualPending &&
+      occupant.chargeStart === null
+    );
+  }
   charge(seat: PlayerId, tick: number): void {
     const occupant = this.occupants[seat - 1];
     if (

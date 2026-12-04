@@ -799,7 +799,8 @@ and the production replay/browser suites stay green.
 - Changing the physical rules or scoring table; PLAN.md is the contract.
 - Replacing the draft art and audio in this pass; that is a production
   pipeline.
-- Online play, accounts, matchmaking, AI opponents and mobile touch controls.
+- Online play, accounts, matchmaking and mobile touch controls. (Computer
+  players for any seat landed later, outside this analysis.)
 - Two- and three-player competitive balance (PLAN lists it as later work).
 
 ## Process notes

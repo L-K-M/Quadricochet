@@ -26,7 +26,13 @@ import {
 } from "../input/bindings";
 import { CommandQueue, type InputCommand } from "../input/commands";
 import { MIN_COMPRESSION } from "../core/shooter";
-import type { Device } from "../input/seats";
+import { deviceValue, parseDeviceValue } from "../input/seats";
+import {
+  COMPUTER_LEVEL_NAMES,
+  ComputerPlayer,
+  type ComputerLevel,
+} from "../ai/computer-player";
+import { seatView } from "../ai/seat-view";
 import type { LobbyStart } from "./lobby";
 import type { LedgerEntry, PlayerId } from "../core/scoring";
 import type { Preferences } from "../settings/preferences";
@@ -119,6 +125,20 @@ function integrationFixtureRequested(): boolean {
   }
 }
 
+/** A fixed pause or results row for a computer seat, which is always ready. */
+function computerRow(player: PlayerId, level: ComputerLevel): HTMLDivElement {
+  const row = seatRow(player);
+  row.dataset.computer = "";
+  const label = document.createElement("span");
+  label.className = "seat-name";
+  label.textContent = `Player ${player} · Computer (${COMPUTER_LEVEL_NAMES[level]})`;
+  const ready = document.createElement("span");
+  ready.className = "seat-ready";
+  ready.textContent = "Ready ✓";
+  row.append(label, ready);
+  return row;
+}
+
 /** A pause or results row headed by the seat's enamel identity plate. */
 function seatRow(player: PlayerId): HTMLDivElement {
   const row = document.createElement("div");
@@ -157,6 +177,7 @@ export class GameView {
   private readonly commandQueue = new CommandQueue();
   private input: InputObserver;
   private pauseReady = new Set<PlayerId>();
+  private readonly computers = new Map<PlayerId, ComputerPlayer>();
   private padIndices: number[] = [];
   private readonly padMenuHeld = new Map<number, boolean>();
   private missingSince: number | null = null;
@@ -470,6 +491,14 @@ export class GameView {
         : null;
       this.audio = startupAudio = new GameAudio(preferences);
       this.input = this.makeInput();
+      for (const player of this.activePlayers()) {
+        const device = selection.devices[player - 1];
+        if (device?.kind === "computer")
+          this.computers.set(
+            player,
+            new ComputerPlayer(player, device.level, this.game.seed),
+          );
+      }
       let initialPads: (Gamepad | null)[] = [];
       try {
         initialPads = Array.from(navigator.getGamepads?.() ?? []);
@@ -2057,6 +2086,7 @@ export class GameView {
         ? (this.fixtureClock += 1000 / 60)
         : now;
       const result = this.scheduler.frame(frameTime, () => {
+        this.driveComputers();
         const commands = this.input.consume(
           this.game.rules.match.tick,
           this.restoreInput ?? [],
@@ -2528,8 +2558,39 @@ export class GameView {
   private allRematchSeatsReady(): boolean {
     return players.every(
       (player) =>
-        this.rematchReady.has(player) && !!this.selection.devices[player - 1],
+        this.isComputer(player) ||
+        (this.rematchReady.has(player) && !!this.selection.devices[player - 1]),
     );
+  }
+  private isComputer(player: PlayerId): boolean {
+    return this.selection.devices[player - 1]?.kind === "computer";
+  }
+  /**
+   * Computer seats decide on every simulation tick from what their corner
+   * can see, and their buttons enter the same recorded command stream as a
+   * person's keys or pads.
+   */
+  private driveComputers(): void {
+    if (!this.computers.size) return;
+    const now = performance.now();
+    for (const [player, computer] of this.computers)
+      this.input.computer(
+        player,
+        computer.decide(seatView(this.game, player)),
+        now,
+      );
+  }
+  /** Pausing releases every held input, the computer's included. */
+  private releaseComputers(): void {
+    const now = performance.now();
+    for (const [player, computer] of this.computers) {
+      computer.reset();
+      this.input.computer(
+        player,
+        { left: false, right: false, launch: false },
+        now,
+      );
+    }
   }
   /**
    * Shows the countdown numeral on a cabinet button cap. The dial element is
@@ -2587,6 +2648,11 @@ export class GameView {
       "[data-rematch-seats]",
     )!;
     for (const player of players) {
+      const computer = this.selection.devices[player - 1];
+      if (computer?.kind === "computer") {
+        seats.append(computerRow(player, computer.level));
+        continue;
+      }
       const row = seatRow(player);
       row.dataset.resultPlayer = String(player);
       const label = document.createElement("label");
@@ -2599,22 +2665,11 @@ export class GameView {
       for (const index of this.padIndices)
         select.add(new Option(`Gamepad ${index + 1}`, `gamepad:${index}`));
       const current = this.selection.devices[player - 1];
-      select.value = current
-        ? `${current.kind}:${current.kind === "keyboard" ? current.layout : current.index}`
-        : "";
+      select.value = current ? deviceValue(current) : "";
       select.addEventListener("change", () =>
         this.guardAction(() => {
-          const [kind, raw] = select.value.split(":"),
-            number = Number(raw);
-          const device: Device | null = !kind
-            ? null
-            : kind === "keyboard"
-              ? { kind: "keyboard", layout: number as PlayerId }
-              : { kind: "gamepad", index: number };
-          const key = (d: Device) =>
-            d.kind === "keyboard"
-              ? `keyboard:${d.layout}`
-              : `gamepad:${d.index}`;
+          const device = parseDeviceValue(select.value);
+          const key = deviceValue;
           if (
             device &&
             players.some(
@@ -2765,7 +2820,11 @@ export class GameView {
     )
       return;
     this.pauseReady.add(player);
-    if (this.activePlayers().every((seat) => this.pauseReady.has(seat)))
+    if (
+      this.activePlayers().every(
+        (seat) => this.pauseReady.has(seat) || this.isComputer(seat),
+      )
+    )
       this.startResumeCountdown();
     else this.renderPause();
   }
@@ -2795,6 +2854,7 @@ export class GameView {
     this.stopVibration();
     this.paused = true;
     this.pauseReason = reason;
+    this.releaseComputers();
     this.input.discardPending();
     this.scheduler.reset();
     this.countdownMode = null;
@@ -2858,6 +2918,11 @@ export class GameView {
     const container =
       this.overlay.querySelector<HTMLElement>("[data-pause-seats]")!;
     for (const player of this.activePlayers()) {
+      const computer = this.selection.devices[player - 1];
+      if (computer?.kind === "computer") {
+        container.append(computerRow(player, computer.level));
+        continue;
+      }
       const row = seatRow(player);
       const label = document.createElement("label");
       label.textContent = `Player ${player} device `;
@@ -2881,22 +2946,11 @@ export class GameView {
         select.append(option);
       }
       const current = this.selection.devices[player - 1];
-      select.value = current
-        ? `${current.kind}:${current.kind === "keyboard" ? current.layout : current.index}`
-        : "";
+      select.value = current ? deviceValue(current) : "";
       select.addEventListener("change", () =>
         this.guardAction(() => {
-          const [kind, raw] = select.value.split(":"),
-            number = Number(raw);
-          const device: Device | null = !kind
-            ? null
-            : kind === "keyboard"
-              ? { kind: "keyboard", layout: number as PlayerId }
-              : { kind: "gamepad", index: number };
-          const key = (d: Device) =>
-            d.kind === "keyboard"
-              ? `keyboard:${d.layout}`
-              : `gamepad:${d.index}`;
+          const device = parseDeviceValue(select.value);
+          const key = deviceValue;
           if (
             device &&
             this.activePlayers().some(
