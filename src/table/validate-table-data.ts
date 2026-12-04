@@ -111,11 +111,11 @@ export function validateCanonicalAnchors(game: GameSimulation): string[] {
     const side = bank.player === 1 || bank.player === 3 ? 1 : -1;
     for (const [index, target] of bank.targets.entries()) {
       const { u, s } = local(bank.player, target.origin);
-      const expectedS = side * (0.15 + index * 0.045);
-      if (!near(u, 0.49) || !near(s, expectedS))
+      const expectedS = side * (0.065 + index * 0.045);
+      if (!near(u, 0.56) || !near(s, expectedS))
         errors.push(
           `target ${target.id}: origin (${u.toFixed(4)}, ${s.toFixed(4)}) is not the canonical ` +
-            `(0.49, ${expectedS})`,
+            `(0.56, ${expectedS})`,
         );
     }
   }

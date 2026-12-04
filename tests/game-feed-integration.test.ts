@@ -660,9 +660,15 @@ it("keeps an airborne opponent out of a shooter while its return is feeding", ()
       { x: -2 * f.inward.x, y: -2 * f.inward.y, z: -2 * f.inward.z },
       true,
     );
-    let entered = false;
+    let entered = false,
+      drained = false;
     for (let i = 0; i < 960 && game.rules.match.phase === "running"; i++) {
       game.step();
+      // A drained ball's body is recycled into the trough, so the handle
+      // held here no longer names it; once drained it is no longer the
+      // airborne opponent this test watches.
+      drained ||= game.rules.inventory.get("base-3").state !== "live";
+      if (drained) continue;
       const p = other.translation(),
         d = { x: p.x - f.origin.x, y: p.y - f.origin.y, z: p.z - f.origin.z };
       const u = d.x * f.inward.x + d.y * f.inward.y + d.z * f.inward.z,

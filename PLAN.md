@@ -185,7 +185,7 @@ Define `u` inward along the pocket plane, `s` toward the seated player's right, 
 | Sling pair | Centers `(0.240,±0.160)`; triangular footprints about 0.100×0.060 | Clear lower/upper strokes and kick away from the actual rubber face |
 | Inlane pair | Centerlines near `s=±0.220`, from `u=0.330` to `0.120`, curved into flipper pocket | Guard rails; no straight segment outside the table polygon |
 | Outlane pair | Near `s=±0.280`, starting `u≥0.180`, curving to the shared sump | Physical outer boundary and no inaccessible blind end |
-| Drop bank | Three faces near `u=0.490`, `s=+0.150,+0.195,+0.240` | Shared down/reset state, local lock arm |
+| Drop bank | Three faces near `u=0.560`, `s=+0.065,+0.110,+0.155`, clear of both launch paths that cross the corner | Shared down/reset state, local lock arm |
 | Spinner / ramp entry | Spinner near `(0.500,−0.170)`; ramp entry near `(0.590,−0.210)` | Ordered entry/crest/commit path; validate ball passage widths |
 | Corner bumper pair | Near `(0.460,±0.085)`; initial contact radius about 0.035 | Keep open shootable center paths |
 | Lock wells | Outside the ramp's main traffic envelope near `u=0.400…0.600`, positive-s side | Two cups with metering gate, local open-play eject axes |
@@ -1450,3 +1450,57 @@ only. The extension fixture still measures a low outlet speed, and the
 defendability and paired-save fixtures still do not reach the receiving
 flippers, so those cases remain open.
 
+Launched balls no longer park at the side midpoints. Two causes combined.
+The drop banks sat on the launch path from the neighbouring shooter: in
+seat-local terms that path crosses the corner along `u=0.48` to `0.52`, and
+target 2 of each bank stood on the side midline, so a launch stopped dead on
+it. Each ball then rolled back down the crown's `z=0` ridge into the enclosed
+bay between the two lane exits, which a resting ball cannot leave. In a
+four-computer match at seed 144, 96% of live samples sat in that bay and no
+ball drained in a minute. The banks now sit at `u=0.560`, uphill of the
+crossing path and inside the corner's own launch line at `s=0.26`. A visible
+solid plug now seals the gap between the two lane exits at each side
+midpoint. Its apex points at the table centre and keeps about 8 mm clear of
+both launch paths. The plug is struck hardware for a side kicker: a ball
+slower than 0.1 m/s that touches it gets a 0.05 N·s kick, 50° off the inward
+axis and away from the flank it touches. The rail-plate side kickers stay,
+because they also serve the shooter-side guide pockets behind the lanes.
+
+The shooter-lane floor's end face at the exit is no longer part of the
+collider. Rapier generated a predicted contact on it as the ball rolled off
+the floor, and full-strength launches bounced back into the lane. The
+rendered mesh keeps the face. The table validator's canonical bank pose
+follows the new row. The top and bottom perimeter kickers measured
+their 20 mm sense radius from a point 0.06 m high. The centre of a ball
+resting at the rail sits about 0.09 m high, so they never fired and a ball
+could rest at `(0, ±0.66)` indefinitely. They now measure across the
+playfield only.
+
+Over 13 seeds of 60 s four-computer matches, each match now drains 28 to 32
+balls a minute, at most 6% of live samples are settled, and the longest
+settled stretch is 1.4 s. `tests/side-midpoint-flow.test.ts` covers ridge
+releases, rail-midpoint releases and a 30 s computer match; all three fail
+on the previous table. The routing-experiment fixtures that release balls
+inside the side bay predate the plugs, and the bay is no longer reachable
+from open play.
+
+Enabling Rapier's internal-edge correction on the crown (§5.1) was tried
+and not adopted here. It removes the ghost contacts that threw balls upward,
+and with it the plug kick also clears the lane mouths. However, it exposed
+the shooter-side guide trench described above. The guide-trap fixture passes
+today only because a ghost contact launches the trapped ball about 0.35 m
+into the air. It also stopped the one recorded laboratory ramp-approach shot
+from reaching its crest. The crown therefore still lacks the internal-edge
+correction that §5.1 requires. Adopting it needs the guide-trench seal or
+outlane and a new ramp-approach scan first.
+
+The short CI soak (`--seed 144 --ticks 2400 --balls 8`) used to require
+eight simultaneously live balls. It met that only because launched balls
+parked in the side bays and stayed live. With the bays sealed, balls drain
+within seconds of launch, and even four Hard computer players defending do
+not hold eight in open play within 10 s. The soak now requires every
+requested ball to reach open play during the sample and still reports the
+peak live count, which is 4 at seed 144. The earlier 432,000-tick practice
+soak figure of 97% of ticks at eight live balls was measured on the trapping
+table and no longer applies. The required eight-ball pressure workload still
+needs real multiball.

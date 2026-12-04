@@ -27,6 +27,7 @@ import {
   installCornerFillers,
   type CornerFiller,
 } from "../physics/corner-filler";
+import { installThroatPlugs } from "../physics/throat-plug";
 import { KinematicFlipper } from "../physics/kinematic-flipper";
 import { SpinnerRotor } from "../physics/spinner-rotor";
 import { Diverter } from "../mechanisms/diverter";
@@ -98,6 +99,18 @@ export interface PresentationCue {
   player?: PlayerId;
   source: string;
 }
+/**
+ * Kickers struck by the throat plugs: a slow ball that settles against a
+ * plug is kicked back toward the table centre, angled across the midline
+ * from the half of the plug it touches. Kicking toward its own half drives
+ * it into the lane mouth beside it instead. Off the ridge, the crown
+ * carries it on to a corner.
+ */
+const THROAT_KICK = {
+  impulse: 0.05,
+  kickAngle: (50 * Math.PI) / 180,
+  maxSpeed: 0.1,
+};
 /** Experimental integrated core: physical table, shooter lanes, flippers and drain ledger. */
 export class GameSimulation {
   readonly world: RAPIER.World;
@@ -118,6 +131,8 @@ export class GameSimulation {
   readonly sumps: RAPIER.Collider[];
   readonly outlaneColliders: RAPIER.Collider[] = [];
   readonly cornerFillers: CornerFiller[];
+  /** Solids sealing the gap between the lane exits at each side midpoint. */
+  readonly throatPlugs: CornerFiller[];
   readonly kickers: SideKicker[];
   readonly bumpers: PopBumper[];
   readonly slings: Slingshot[];
@@ -270,6 +285,7 @@ export class GameSimulation {
       return [...sumpBase, ...sumpStrips];
     });
     this.cornerFillers = installCornerFillers(this.world);
+    this.throatPlugs = installThroatPlugs(this.world);
     for (const x of [-1.21, 1.21])
       this.world.createCollider(
         RAPIER.ColliderDesc.cuboid(0.01, 0.23, 0.685).setTranslation(
@@ -349,6 +365,15 @@ export class GameSimulation {
         colliderFree: true,
         senseRadius: 0.02,
       }),
+      // The plugs between the lane exits at the side midpoints.
+      ...([-1, 1] as const).map(
+        (side, i) =>
+          new SideKicker(this.world, side, {
+            ...THROAT_KICK,
+            pockets: false,
+            hardware: this.throatPlugs[i].collider,
+          }),
+      ),
     ];
     this.lanes = players.map(
       (player) => new ShooterLane(this.world, player, true),

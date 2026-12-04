@@ -13,6 +13,16 @@ interface Target {
   readonly normal: THREE.Vector3;
   progress: number;
 }
+/**
+ * Seat-local bank row. Launches from the neighbouring corner leave its
+ * shooter lane and cross this corner's open play along u = 0.48 to 0.52,
+ * and this corner's own launches run along s = 0.26; the row sits uphill
+ * of the first path and inside the second, so neither launch stops dead
+ * on a target and rolls back to the lane mouths.
+ */
+const BANK_U = 0.56;
+const BANK_S = 0.065;
+const BANK_STEP = 0.045;
 /** Three shared moving targets, driven only by confirmed ball impacts. */
 export class DropBank {
   readonly targets: Target[] = [];
@@ -25,7 +35,7 @@ export class DropBank {
     const frame = cornerFrame(player),
       side = player === 1 || player === 3 ? 1 : -1;
     for (let i = 0; i < 3; i++) {
-      const p = cornerPoint(frame, 0.49, side * (0.15 + i * 0.045));
+      const p = cornerPoint(frame, BANK_U, side * (BANK_S + i * BANK_STEP));
       const gradient = crownGradient(p.x, p.z),
         y = new THREE.Vector3(-gradient.x, 1, -gradient.z).normalize();
       const x = new THREE.Vector3(frame.right.x, frame.right.y, frame.right.z)
