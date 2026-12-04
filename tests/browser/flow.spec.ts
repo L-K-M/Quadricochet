@@ -336,6 +336,51 @@ test("score plates, clock and rail buttons do not overlap on short screens", asy
   ).toBeVisible();
 });
 
+test("touch buttons sit beside the table under full-width rails on short screens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 240 });
+  await page.goto("/");
+  const seat = page.locator('[data-player="1"]');
+  await seat.locator("[data-device]").selectOption("touch");
+  await seat.getByRole("button", { name: "Ready", exact: true }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  await expect(page.locator(".game-shell")).toHaveClass(/has-touch/);
+  const layout = await page.evaluate(() => {
+    const box = (e: Element) => e.getBoundingClientRect();
+    const frame = box(document.querySelector("[data-frame]")!);
+    const shell = document.querySelector(".game-shell")!;
+    const content = box(shell);
+    const style = getComputedStyle(shell);
+    const inner = {
+      left: content.left + parseFloat(style.paddingLeft),
+      right: content.right - parseFloat(style.paddingRight),
+    };
+    const rails = [...shell.querySelectorAll(":scope > .rail")].map(box);
+    const pads = [...shell.querySelectorAll(":scope > .touch-pad")].map(box);
+    const meet = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    return {
+      railsSpan: rails.every(
+        (r) => r.left <= inner.left + 1 && r.right >= inner.right - 1,
+      ),
+      padsClear: pads.every(
+        (p) => !meet(p, frame) && rails.every((r) => !meet(p, r)),
+      ),
+      pads: pads.length,
+      scrolls: document.documentElement.scrollHeight > innerHeight,
+    };
+  });
+  expect(layout).toEqual({
+    railsSpan: true,
+    padsClear: true,
+    pads: 2,
+    scrolls: false,
+  });
+});
+
 for (const viewport of ["narrow", "short"] as const) {
   test(`ownership badges remain inside a ${viewport} game frame`, async ({
     page,

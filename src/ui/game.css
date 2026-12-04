@@ -659,8 +659,8 @@
 
 /* Very short landscape screens, such as a phone with its browser bars
    showing: rails shrink further so a 15rem-tall screen fits the cabinet
-   without scrolling. The 21rem floor keeps the playfield at least 20rem
-   wide on anything shorter, which then scrolls instead. */
+   without scrolling. The playfield keeps a 20rem floor on anything
+   shorter, which then scrolls instead. */
 @media (orientation: landscape) and (max-height: 17.5rem) {
   /* Two score plates and the push buttons need about 28rem of rail, wider
      than a playfield this short. The rails take the spare width beside the
