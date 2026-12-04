@@ -793,9 +793,16 @@ test("the jukebox plays while practice is live and stops on pause", async ({
     };
   });
   await page.goto("/");
-  const seat = page.locator('[data-player="1"]');
-  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
-  await seat.getByRole("button", { name: "Ready" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Quadricochet" }),
+  ).toBeVisible();
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  // Slow runners can miss presses sent before the lobby listens; retry.
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await ready.click();
   const music = () =>
     page.evaluate(() => (window as unknown as { __music: string[] }).__music);
   expect(await music()).toEqual([]);
