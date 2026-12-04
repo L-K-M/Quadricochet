@@ -33,6 +33,7 @@ import {
   type ComputerLevel,
 } from "../ai/computer-player";
 import { seatView } from "../ai/seat-view";
+import { TouchPads, type TouchChange } from "./touch-pads";
 import type { LobbyStart } from "./lobby";
 import type { LedgerEntry, PlayerId } from "../core/scoring";
 import type { Preferences } from "../settings/preferences";
@@ -178,6 +179,7 @@ export class GameView {
   private input: InputObserver;
   private pauseReady = new Set<PlayerId>();
   private readonly computers = new Map<PlayerId, ComputerPlayer>();
+  private touchPads: TouchPads | null = null;
   private padIndices: number[] = [];
   private readonly padMenuHeld = new Map<number, boolean>();
   private missingSince: number | null = null;
@@ -350,6 +352,28 @@ export class GameView {
         }
       }
   };
+  /** A touch seat's on-screen buttons changed; mirrors the launch-key rules. */
+  private readonly onTouch: TouchChange = (player, actions, previous, time) =>
+    this.guardAction(() => {
+      if (this.selection.devices[player - 1]?.kind !== "touch") return;
+      this.tryAudio(() => this.audio.unlock());
+      this.input.touch(player, actions, time);
+      if (!actions.launch) {
+        this.launchNeedsRelease.delete(player);
+        return;
+      }
+      if (previous.launch || this.launchNeedsRelease.has(player)) return;
+      if (this.paused) {
+        this.pauseLaunchHeld.set(player, true);
+        this.acknowledge(player);
+      } else if (
+        this.resultsRendered &&
+        this.game.rules.match.phase === "results"
+      ) {
+        this.resultsLaunchHeld.set(player, true);
+        this.readyRematch(player);
+      }
+    });
   private readonly onKeyUp = (event: KeyboardEvent): void => {
     this.physicalKeys.delete(event.code);
     for (const player of this.activePlayers()) {
@@ -579,7 +603,10 @@ export class GameView {
       root
         .querySelector<HTMLElement>(".game-shell")!
         .classList.toggle("reduced-effects", preferences.reducedEffects);
+      this.syncTouchPads();
     } catch (error) {
+      // The pads' window listener would outlive a view that never starts.
+      this.touchPads?.dispose();
       try {
         this.game.dispose();
       } catch {
@@ -599,6 +626,8 @@ export class GameView {
         antialias: preferences.quality !== "low",
       });
     } catch (error) {
+      // The pads' window listener would outlive a view that never starts.
+      this.touchPads?.dispose();
       try {
         this.game.dispose();
       } catch {
@@ -2581,6 +2610,22 @@ export class GameView {
       );
   }
   /** Pausing releases every held input, the computer's included. */
+  /**
+   * Show on-screen buttons for exactly the active touch seats. Rebuilding
+   * drops held fingers, so it only happens when that set of seats changes.
+   */
+  private syncTouchPads(): void {
+    const seats = this.activePlayers().filter(
+      (player) => this.selection.devices[player - 1]?.kind === "touch",
+    );
+    if (seats.join() === (this.touchPads?.seats ?? []).join()) return;
+    this.touchPads?.dispose();
+    this.touchPads = null;
+    const shell = this.root.querySelector<HTMLElement>(".game-shell")!;
+    shell.classList.toggle("has-touch", seats.length > 0);
+    if (seats.length)
+      this.touchPads = new TouchPads(shell, seats, this.onTouch);
+  }
   private releaseComputers(): void {
     const now = performance.now();
     for (const [player, computer] of this.computers) {
@@ -2664,6 +2709,7 @@ export class GameView {
         select.add(new Option(`Keyboard ${p}`, `keyboard:${p}`));
       for (const index of this.padIndices)
         select.add(new Option(`Gamepad ${index + 1}`, `gamepad:${index}`));
+      select.add(new Option("Touch screen", "touch"));
       const current = this.selection.devices[player - 1];
       select.value = current ? deviceValue(current) : "";
       select.addEventListener("change", () =>
@@ -2672,6 +2718,7 @@ export class GameView {
           const key = deviceValue;
           if (
             device &&
+            device.kind !== "touch" &&
             players.some(
               (p) =>
                 p !== player &&
@@ -2739,6 +2786,7 @@ export class GameView {
     );
   }
   private resetInputForReassignment(changed: readonly PlayerId[]): void {
+    this.syncTouchPads();
     this.input.discardPending();
     const retained = this.activePlayers().flatMap((player) => {
       const device = this.selection.devices[player - 1];
@@ -2751,13 +2799,16 @@ export class GameView {
       this.input.seedPadHistory(player, history);
     const now = performance.now();
     for (const code of this.physicalKeys) this.input.key(code, true, now);
+    for (const player of this.touchPads?.seats ?? [])
+      this.input.touch(player, this.touchPads!.actions(player), now);
     this.input.discardPending();
     for (const player of this.activePlayers()) {
       const device = this.selection.devices[player - 1];
       if (
         device?.kind === "gamepad" ||
         (device?.kind === "keyboard" &&
-          this.physicalKeys.has(this.preferences.keys[device.layout].launch))
+          this.physicalKeys.has(this.preferences.keys[device.layout].launch)) ||
+        (device?.kind === "touch" && this.touchPads?.actions(player).launch)
       )
         this.launchNeedsRelease.add(player);
       else this.launchNeedsRelease.delete(player);
@@ -2938,6 +2989,7 @@ export class GameView {
           value: `gamepad:${i}`,
           label: `Gamepad ${i + 1}`,
         })),
+        { value: "touch", label: "Touch screen" },
       ];
       for (const choice of choices) {
         const option = document.createElement("option");
@@ -2953,6 +3005,7 @@ export class GameView {
           const key = deviceValue;
           if (
             device &&
+            device.kind !== "touch" &&
             this.activePlayers().some(
               (p) =>
                 p !== player &&
@@ -3105,6 +3158,7 @@ export class GameView {
     document.removeEventListener("visibilitychange", this.guardedVisibility);
     document.removeEventListener("fullscreenchange", this.onFullscreenChange);
     const cleanup = [
+      () => this.touchPads?.dispose(),
       () => this.markerObserver?.disconnect(),
       () => this.game.dispose(),
       () => this.audio.dispose(),

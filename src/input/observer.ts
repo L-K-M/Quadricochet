@@ -40,7 +40,7 @@ export class InputObserver {
   ) {
     if (devices.length !== 4) throw new RangeError("Expected four seats");
     const identities = devices.flatMap((d) =>
-      !d || d.kind === "computer"
+      !d || d.kind === "computer" || d.kind === "touch"
         ? []
         : [d.kind === "keyboard" ? `k${d.layout}` : `g${d.index}`],
     );
@@ -89,6 +89,12 @@ export class InputObserver {
   computer(player: PlayerId, next: Actions, time: number): void {
     if (this.devices[player - 1]?.kind !== "computer")
       throw new Error("Not a computer seat");
+    this.update(player, next, time);
+  }
+  /** Buttons held on a touch seat's on-screen pad; recorded like any device's. */
+  touch(player: PlayerId, next: Actions, time: number): void {
+    if (this.devices[player - 1]?.kind !== "touch")
+      throw new Error("Not a touch seat");
     this.update(player, next, time);
   }
   /** Copy sampled analog history when the same assigned pad enters a new view. */
