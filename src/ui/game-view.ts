@@ -2114,6 +2114,12 @@ export class GameView {
         this.audio.stopRolling();
       }
       if (!this.paused) this.audio.play(cues);
+      // Like an arcade jukebox, the music keeps playing from the countdown
+      // through the results screen; pause, a hidden tab or a blurred window
+      // silence it, and leaving the game view stops it.
+      this.audio.setMusicPlaying(
+        !this.paused && !document.hidden && document.hasFocus(),
+      );
     });
     if (!this.paused && this.preferences.vibration)
       for (const cue of cues) {

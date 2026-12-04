@@ -202,8 +202,10 @@ The B-numbers in this section are the Claude pass's local finding numbers.
   no-op**. The photoreal cabinet UI's ranked results close B3 with #23's
   feature counts. #42 closes B4 with #12's blanket motion opt-out; #30 was
   not merged.
-- **B5. Music volume is a no-op** and the quality preset cannot change
-  antialiasing without a new view. Still open; see B9 and B14.
+- **B5. Music volume was a no-op** and the quality preset cannot change
+  antialiasing without a new view. Music is now closed: a two-record CC0
+  jukebox follows the master and music volumes. The antialiasing half is
+  still open; see B14.
 
 ### Open PRs from the Codex pass (this review)
 
@@ -598,11 +600,11 @@ identity colors and contrast checks pass.
 
 ### B9. Settings cleanup: music and reduced effects
 
-Partly done. #27 and #35 proposed removing both controls, but neither was
-merged. Reduced flashes and trails now has real behavior (#42, from #12): it
-turns off DOM flashes and motion, while render quality stays with the
-Quality preset. The music slider stays in settings and is still a no-op
-until the game has music.
+Done. #27 and #35 proposed removing both controls, but neither was merged.
+Reduced flashes and trails now has real behavior (#42, from #12): it turns
+off DOM flashes and motion, while render quality stays with the Quality
+preset. The music slider now sets the volume of the jukebox, which plays
+two CC0 instrumental records in turn while a match is live.
 
 ### B10. Terminology consistency
 

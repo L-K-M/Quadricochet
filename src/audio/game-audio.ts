@@ -21,6 +21,7 @@ import type { PresentationCue } from "../simulation/game";
 import type { Preferences } from "../settings/preferences";
 import { AUDIO_VOICE_LIMIT, AudioMixer } from "./mixer";
 import { loadSound } from "./load-sound";
+import { JUKEBOX, JukeboxMusic } from "./music";
 import { RollingAudio, type RollingBallSnapshot } from "./rolling-audio";
 
 const sounds: Record<PresentationCue["kind"], string> = {
@@ -46,18 +47,33 @@ export class GameAudio {
   private readonly rolling: RollingAudio;
   private readonly mechanicalVolume: number;
   private muted: boolean;
+  private readonly music: JukeboxMusic | null;
   constructor(
     preferences: Preferences,
     private readonly mixer = new AudioMixer(),
   ) {
     this.mechanicalVolume = preferences.master * preferences.mechanical;
     this.muted = preferences.muted;
+    let music: JukeboxMusic | null = null;
+    try {
+      if (typeof Audio === "function")
+        music = new JukeboxMusic(
+          new Audio(),
+          JUKEBOX,
+          preferences.master * preferences.music,
+          preferences.muted,
+        );
+    } catch {
+      // Media elements are optional; the match runs without music.
+    }
+    this.music = music;
     this.rolling = new RollingAudio(this.mixer, { sampleId: "rolling" });
     this.mixer.setVolume(this.mechanicalVolume, this.muted);
     this.unlock();
   }
   unlock(): void {
     if (this.disposed) return;
+    this.music?.retry();
     // Call resume during every gesture, even if an earlier autoplay attempt
     // is still pending. Only the asset loads themselves are deduplicated.
     void this.mixer.unlock().then((running) => {
@@ -145,15 +161,22 @@ export class GameAudio {
   stop(): void {
     this.rolling.stop();
     this.mixer.stop();
+    this.music?.setPlaying(false);
+  }
+  /** Idempotent; called every frame with whether music should play. */
+  setMusicPlaying(wanted: boolean): void {
+    if (!this.disposed) this.music?.setPlaying(wanted);
   }
   /** Quick mute used by the in-game control. Volume is owned by preferences. */
   setMuted(muted: boolean): void {
     if (this.disposed) return;
     this.muted = muted;
     this.mixer.setVolume(this.mechanicalVolume, muted);
+    this.music?.setMuted(muted);
   }
   dispose(): void {
     this.disposed = true;
+    this.music?.dispose();
     this.rolling.dispose();
     this.abort.abort();
     void this.mixer.dispose().catch(() => {});
