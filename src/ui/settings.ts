@@ -20,8 +20,7 @@ const CAPTURING_CLASS = "capturing";
 /**
  * Human keycap text for a KeyboardEvent.code, e.g. KeyQ -> Q, Space -> Space,
  * ArrowLeft -> Left arrow, Numpad1 -> Numpad 1, ShiftLeft -> Left shift.
- * Codes name physical keys, so this is a layout-independent label; the raw
- * code stays in the accessible name for unambiguous identification.
+ * Codes name physical keys, so this is a layout-independent label.
  */
 function keyLabel(code: string): string {
   const words = (name: string) =>
@@ -244,12 +243,17 @@ export class SettingsView {
       for (const action of actions) {
         const button = document.createElement("button");
         button.type = "button";
+        const code = this.preferences.keys[player][action];
+        const label = keyLabel(code);
         const keycap = document.createElement("kbd");
-        keycap.textContent = keyLabel(this.preferences.keys[player][action]);
+        keycap.textContent = label;
         button.append(`${action}: `, keycap);
+        // The accessible name contains the visible text (WCAG 2.5.3, label
+        // in name) so speech users can say what they see; the raw code
+        // follows in parentheses to tell apart keys that share a label.
         button.setAttribute(
           "aria-label",
-          `Player ${player} ${action}: ${this.preferences.keys[player][action]}`,
+          `Player ${player} ${action}: ${label}${label === code ? "" : ` (${code})`}`,
         );
         button.dataset.bindingPlayer = String(player);
         button.dataset.bindingAction = action;
