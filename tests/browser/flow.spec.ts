@@ -255,6 +255,26 @@ test("ball ownership markers follow the rendered camera projection", async ({
     .toBeLessThan(0.001);
 });
 
+test("a 240-pixel-tall landscape screen fits the cabinet without scrolling", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 240 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quick practice" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  const layout = await page.evaluate(() => ({
+    height: document.documentElement.scrollHeight,
+    frame: document.querySelector("[data-frame]")!.getBoundingClientRect()
+      .width,
+  }));
+  expect(layout.height).toBeLessThanOrEqual(240);
+  expect(layout.frame).toBeGreaterThanOrEqual(320);
+  // Too short to show the seat label, but a screen reader still reads it.
+  await expect(
+    page.locator('.score-plate[data-seat-color="1"]'),
+  ).toMatchAriaSnapshot("- text: /Player 1/");
+});
+
 for (const viewport of ["narrow", "short"] as const) {
   test(`ownership badges remain inside a ${viewport} game frame`, async ({
     page,
@@ -2102,6 +2122,72 @@ test("arrow navigation in a device picker does not ready a remapped player", asy
   await expect(
     page.getByRole("button", { name: "Ready player 1" }),
   ).toBeEnabled();
+});
+
+test("a practice reset after a disconnect waits for the seat to be reassigned", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const state = {
+      connected: true,
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    (window as unknown as { testPad: typeof state }).testPad = state;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () =>
+        state.connected ? [{ index: 0, buttons: state.buttons }] : [],
+    });
+  });
+  const press = (index: number, pressed: boolean) =>
+    page.evaluate(
+      ([i, down]) => {
+        const button = (
+          window as unknown as {
+            testPad: { buttons: { pressed: boolean; value: number }[] };
+          }
+        ).testPad.buttons[i];
+        button.pressed = down;
+        button.value = down ? 1 : 0;
+      },
+      [index, pressed] as const,
+    );
+  await page.goto("/");
+  const seat = page.locator('[data-player="1"]');
+  await seat.locator("[data-device]").selectOption("gamepad:0");
+  for (const index of [4, 5, 0]) {
+    await press(index, true);
+    await page.waitForTimeout(100);
+    await press(index, false);
+    await page.waitForTimeout(100);
+  }
+  await seat.getByRole("button", { name: "Ready" }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  await page.evaluate(() => {
+    const event = new Event("gamepaddisconnected");
+    Object.defineProperty(event, "gamepad", { value: { index: 0 } });
+    window.dispatchEvent(event);
+  });
+  await expect(page.getByText(/controller disconnected/i)).toBeVisible();
+  await page.getByRole("button", { name: "Reset practice" }).click();
+  // The new session must not start with nobody at the seat's controls.
+  await expect(page.getByText(/controller disconnected/i)).toBeVisible();
+  await page.waitForTimeout(4000);
+  expect(
+    await page.evaluate(() => window.__quadricochetFixture!.state()),
+  ).toEqual({ tick: 0, phase: "ready" });
+  await page
+    .locator('[data-pause-player="1"] select')
+    .selectOption("gamepad:0");
+  await page.getByRole("button", { name: "Ready player 1" }).click();
+  await expect
+    .poll(
+      () => page.evaluate(() => window.__quadricochetFixture!.state().phase),
+      {
+        timeout: 10000,
+      },
+    )
+    .toBe("running");
 });
 
 test("gamepad menu pauses practice and disconnect requires reassignment", async ({
