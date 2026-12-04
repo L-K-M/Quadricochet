@@ -43,11 +43,55 @@ function parkedAfterRelease(starts: Point[], seconds: number): string[] {
     for (let t = 0; t < seconds * TICKS_PER_SECOND; t++) game.step();
     return starts.flatMap(({ x, z }, i) => {
       if (game.rules.inventory.get(ids[i]).state !== "live") return [];
-      const p = balls[i].translation();
+      // A ball that drained and was served again has a new body.
+      const p = game
+        .getBallBodies()
+        .find((b) => b.id === ids[i])!
+        .body.translation();
       return atSideMidpoint(p) || atRailMidpoint(p)
         ? [`(${x}, ${z}) -> (${p.x.toFixed(3)}, ${p.z.toFixed(3)})`]
         : [];
     });
+  } finally {
+    game.dispose();
+  }
+}
+
+/**
+ * Places live base balls at rest on the crown as above and returns the
+ * longest time, in seconds, that any live ball stayed in a side throat
+ * without a break, sampled every tenth of a second.
+ */
+function longestThroatStay(starts: Point[], seconds: number): number {
+  const game = new GameSimulation(null, 4, 144);
+  try {
+    game.start();
+    const ids = starts.map((_, i) => `base-${i + 1}`);
+    while (ids.some((id) => game.rules.inventory.get(id).state !== "live"))
+      game.step();
+    starts.forEach(({ x, z }, i) => {
+      const ball = game.getBallBodies().find((b) => b.id === ids[i])!.body;
+      ball.setTranslation({ x, y: crownHeight(x, z) + 0.0136, z }, true);
+      ball.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      ball.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    });
+    const sample = TICKS_PER_SECOND / 10;
+    let run = 0,
+      longest = 0;
+    for (let t = 0; t < seconds * TICKS_PER_SECOND; t++) {
+      game.step();
+      if (t % sample !== 0) continue;
+      const inThroat = game
+        .getBallBodies()
+        .some(
+          ({ id, body }) =>
+            game.rules.inventory.get(id).state === "live" &&
+            atSideMidpoint(body.translation()),
+        );
+      run = inThroat ? run + sample : 0;
+      longest = Math.max(longest, run);
+    }
+    return longest / TICKS_PER_SECOND;
   } finally {
     game.dispose();
   }
@@ -64,19 +108,25 @@ describe("table midpoints", () => {
   }, 180_000);
 
   it("do not hold two balls resting together in the throat", () => {
-    // A pair in front of the plug apex shields each other from any kick
-    // that only ever pushes a ball sideways into its neighbour.
-    const parked = [1, -1].flatMap((side) =>
-      parkedAfterRelease(
-        [
-          { x: side * 0.884, z: 0.025 },
-          { x: side * 0.884, z: -0.025 },
-        ],
-        4,
-      ),
-    );
-    expect(parked).toEqual([]);
-  }, 120_000);
+    // Natural rest spots: against a plug flank beside the apex, and in the
+    // notch behind it. In this fixture seat 3 holds a ball in its lane, so
+    // the shooter stop at the +x, +z lane exit is swinging shut when the
+    // pair arrives; it once froze over the apex and pinned the front ball.
+    const pairs: Point[][] = [1, -1].flatMap((side) => [
+      [
+        { x: side * 0.871, z: 0.017 },
+        { x: side * 0.893, z: 0.032 },
+      ],
+      [
+        { x: side * 0.893, z: 0.032 },
+        { x: side * 0.893, z: -0.032 },
+      ],
+    ]);
+    const stays = pairs.map((pair) => longestThroatStay(pair, 15));
+    // Each kick is a second apart; a few may be needed while the pair
+    // knock each other back into the bay.
+    expect(stays.filter((stay) => stay >= 8)).toEqual([]);
+  }, 180_000);
 
   it("do not hold a ball settled against the top or bottom rail", () => {
     const parked = [

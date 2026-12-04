@@ -1459,9 +1459,9 @@ bay between the two lane exits, which a resting ball cannot leave. In a
 four-computer match at seed 144, 96% of live samples sat in that bay and no
 ball drained in a minute. The banks now sit at `u=0.560`, `s=0.050` to
 `0.140`, uphill of the crossing path and inside the corner's own launch
-line at `s=0.26`. Starting the row at `s=0.040` held balls on the ridge
-between the two outer targets near `x=±0.70` for 30 s, and at `s=0.065` the
-26 mm gap between those targets held them too. A visible solid plug now
+line at `s=0.26`. The neighbouring corners' outer targets now stand 49 mm
+apart across the side ridge near `x=±0.71`; starting the row at `s=0.065`
+narrowed that gap to 26 mm, which holds a slow ball. A visible solid plug now
 seals the gap between the two lane exits at each side midpoint. Its apex
 points at the table centre, it keeps about 8 mm clear of both launch paths,
 and its top is level with the neighbouring lane rails. The plug flanks and
@@ -1469,11 +1469,24 @@ the lane rail ends leave two shallow notches, where a settled ball can touch
 nothing but a rail end, so a contact switch on the plug cannot cover them.
 A proximity-sensed throat kicker in front of each plug therefore gives the
 settled ball nearest the centre (slower than 0.1 m/s and resting on the
-crown, within 60 mm of the apex) a 0.05 N·s kick, 50° off the inward axis
-and across the midline. A kick straight up the midline hits a ghost contact
-on the crown's 25 mm grid edges and stops within 3 cm; one toward the
-ball's own side meets the lane mouth. The rail-plate side kickers stay,
-because they also serve the shooter-side guide pockets behind the lanes.
+crown, within 60 mm of a point 5 mm behind the apex) a 0.05 N·s kick, 50°
+off the inward axis and across the midline; a ball within 20 mm of the
+midline goes to alternate sides. A kick straight up the midline hits a
+ghost contact on the crown's 25 mm grid edges and stops within 3 cm; one
+toward the ball's own side meets the lane mouth. The kicker has no plate
+of its own; the plug it sits in is the visible hardware. The rail-plate
+side kickers stay, because they also serve the shooter-side guide pockets
+behind the lanes.
+
+The shooter stop flap at each lane exit swings down through the side of
+that bay as it closes, which happens as soon as a launched ball clears the
+lane. It used to freeze wherever a ball entered its swept envelope, in both
+directions. A ball arriving under a closing flap left it hanging with its
+edge at ball-top height over the plug apex, pinning a ball there against
+every kick, and the seat could not launch again until the bay emptied. The
+flap still closes only through an empty envelope, but it now swings open
+whenever every ball in the envelope lies below it, so a flap caught
+mid-swing backs off rather than resting on the ball.
 
 The shooter-lane floor's end face at the exit is no longer part of the
 collider. Rapier generated a predicted contact on it as the ball rolled off
@@ -1486,18 +1499,24 @@ could rest at `(0, ±0.66)` indefinitely. They now measure across the
 playfield and separately require the ball to rest on the crown, so a slow
 airborne ball above the rail is not kicked.
 
-Over 13 seeds of 60 s four-computer matches, each match now drains 29 to 33
+Over 13 seeds of 60 s four-computer matches, each match now drains 28 to 33
 balls a minute, at most 4% of live samples are settled, and the longest
-settled stretch is 1.2 s. `tests/side-midpoint-flow.test.ts` covers ridge
-releases, rail-midpoint releases, two balls settled together in the throat
-and a 30 s computer match. All four fail on the previous table. The
-two-ball and outer ridge cases also fail with an earlier version of the
-throat kicker that rotated among settled balls and pushed a pair apart,
-which drove them into the lane rails. Three browser badge tests looked for a ball beyond
+settled stretch is 1.6 s. Sixteen full 180 s four-computer matches drained
+87 to 95 balls each with no ball-search recovery. One 60 s computer run
+(seed 6 with seat-numbered computer seeds) still pauses after 53 s because
+a slow ball wedges under player 2's spinner rotor, whose axle sits 25 mm
+above the crown, below the top of a resting ball; the spinner is unchanged
+here and that jam remains open. `tests/side-midpoint-flow.test.ts` covers
+ridge releases, rail-midpoint releases, two balls settled together in the
+throat and a 30 s computer match; all four fail on the previous table, and
+the two-ball case also fails with the frozen flap. Releasing two balls one
+after the other into either throat (72 combinations of start point, side
+and delay) now always clears within 6 s; with the frozen flap 6 of them,
+all at `+x`, stayed 7 to 20 s. Three browser badge tests looked for a ball beyond
 94% of the frame width, which only the parked bay ball reached; they now use
 the ball waiting in seat 2's shooter lane at 93.8%. The routing-experiment
-fixtures that release balls inside the side bay predate the plugs, and the
-bay is no longer reachable from open play.
+fixtures that release balls inside the side bay predate the plugs; the
+plugs now seal that bay from rolling balls.
 
 Enabling Rapier's internal-edge correction on the crown (§5.1) was tried
 and not adopted here. It removes the ghost contacts that threw balls upward,

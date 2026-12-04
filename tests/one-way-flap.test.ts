@@ -110,6 +110,73 @@ describe("physical one-way flap", () => {
       world.free();
     }
   });
+  it("backs away from a ball that arrives beneath it mid-swing", () => {
+    const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+    world.timestep = 1 / 480;
+    try {
+      const flap = new OneWayFlap(
+        world,
+        { x: 0, y: 0.05, z: 0 },
+        { x: 0, y: 0, z: 0, w: 1 },
+      );
+      flap.requestOpen(true);
+      for (let i = 0; i < 60; i++) {
+        flap.step(world.timestep, []);
+        world.step();
+      }
+      flap.requestOpen(false);
+      for (let i = 0; i < 24; i++) {
+        flap.step(world.timestep, []);
+        world.step();
+      }
+      expect(flap.openness).toBeCloseTo(0.5, 1);
+      // 15 degrees off the closed position, 35 mm from the hinge: inside
+      // the rest of the closing sweep and clear of the opening one.
+      const beneath = {
+        x: 0.035 * Math.sin(Math.PI / 12),
+        y: 0.05 - 0.035 * Math.cos(Math.PI / 12),
+        z: 0,
+      };
+      const below = [{ from: beneath, to: beneath, radius: 0.0135 }];
+      for (let i = 0; i < 60; i++) {
+        expect(flap.step(world.timestep, below)).toBe(true);
+        world.step();
+      }
+      expect(flap.openness).toBeCloseTo(1);
+      // Once the ball leaves, the requested close completes.
+      for (let i = 0; i < 60; i++) {
+        flap.step(world.timestep, []);
+        world.step();
+      }
+      expect(flap.openness).toBeCloseTo(0);
+      // A ball above a part-open flap still stops it in both directions.
+      flap.requestOpen(true);
+      for (let i = 0; i < 24; i++) {
+        flap.step(world.timestep, []);
+        world.step();
+      }
+      const held = flap.openness;
+      const above = {
+        x: 0.035 * Math.sin((5 * Math.PI) / 12),
+        y: 0.05 - 0.035 * Math.cos((5 * Math.PI) / 12),
+        z: 0,
+      };
+      for (const open of [true, false]) {
+        flap.requestOpen(open);
+        for (let i = 0; i < 30; i++) {
+          expect(
+            flap.step(world.timestep, [
+              { from: above, to: above, radius: 0.0135 },
+            ]),
+          ).toBe(true);
+          world.step();
+        }
+        expect(flap.openness).toBeCloseTo(held, 6);
+      }
+    } finally {
+      world.free();
+    }
+  });
   it("holds its physical pose while a ball crosses the motor envelope", () => {
     const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
     world.timestep = 1 / 480;

@@ -39,7 +39,7 @@ export function installThroatPlugs(world: RAPIER.World): CornerFiller[] {
 
 type Ball = { id: string; body: RAPIER.RigidBody; collider: RAPIER.Collider };
 
-/** Sensed region: centred just in front of the plug apex. */
+/** Sensed region: centred 5 mm behind the plug apex, covering both flanks. */
 const SENSE_X = 0.875;
 const SENSE_RADIUS = 0.06;
 /** Only a ball this slow, m/s, counts as settled. */
