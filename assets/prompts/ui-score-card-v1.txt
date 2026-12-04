@@ -1,0 +1,7 @@
+Use case: product-mockup
+Asset type: photorealistic UI panel texture for a pinball game's pause, results and settings overlays, sliced as a CSS 9-slice (border-image); output one landscape PNG.
+Primary request: a straight-on photograph of a blank printed instruction card of the kind that sat in the apron of a 1960s electromechanical pinball machine: heavy ivory card stock, slightly age-yellowed, with a printed border of a thick vermilion-red rule and a thin black rule just inside it, and a small mid-century four-point star ornament in red at each of the four corners. The border is the same width on all four sides. The center field is plain, blank ivory card with faint paper fibre texture and very light even foxing, and no printing at all.
+Composition: exactly perpendicular, straight-on orthographic view; the card fills the whole image edge to edge with its outer edge touching the image border; no tilt, no perspective, no background, no holder, no shadow. Border and corner stars mirror-symmetric left/right and top/bottom. Landscape aspect about 3:2.
+Lighting: soft, even, diffuse light; no hot spots, no curl, no folds.
+Constraints: realistic printed card stock only; the center must stay light and quiet so dark typewritten text is legible on it.
+Avoid: any text, numbers, letters, words, logos, stamps, signatures, blue ink, watermark, mockup.

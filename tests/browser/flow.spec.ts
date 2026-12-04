@@ -918,7 +918,7 @@ test("the cabinet HUD places four corner plates and dims only panels", async ({
   await expect(overlay).toBeEmpty({ timeout: 15000 });
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(page.getByText("Paused", { exact: true })).toBeVisible();
-  await expect(overlay).toHaveCSS("background-color", "rgba(4, 8, 12, 0.45)");
+  await expect(overlay).toHaveCSS("background-color", "rgba(18, 11, 6, 0.5)");
   for (const key of ["e", "o", "l", "d"]) await page.keyboard.press(key);
   await expect(overlay).toContainText(/^[123]$/);
   await expect(overlay).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -1061,8 +1061,8 @@ test("settings categories are compact, keyboard navigable, and preserve controls
   await expect(page.getByLabel("Quality")).toBeVisible();
   const audioTab = page.getByRole("tab", { name: "Audio & Display" });
   await audioTab.hover();
-  // The selected tab keeps its cream phenolic plate while hovered.
-  await expect(audioTab).toHaveCSS("background-color", "rgb(232, 220, 189)");
+  // The selected tab keeps its red enamel plate while hovered.
+  await expect(audioTab).toHaveCSS("background-color", "rgb(195, 48, 30)");
   await expect(
     page.getByRole("button", { name: "Player 1 left: KeyQ" }),
   ).toBeHidden();
@@ -2762,8 +2762,8 @@ test("lobby diagrams show both flippers for each held side", async ({
   await page.goto("/");
   await expect(page.locator('[data-player="1"]')).toBeVisible();
   // Seat accents come from the shared --p1..--p4 palette.
-  await expect(page.locator('[data-player="2"]')).toHaveCSS(
-    "border-top-color",
+  await expect(page.locator('[data-player="2"] legend')).toHaveCSS(
+    "border-bottom-color",
     "rgb(73, 200, 220)",
   );
   for (const [player, keys, launcherSide, launcherX] of [

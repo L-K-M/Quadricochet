@@ -22,3 +22,8 @@ construction guidance. Source files and exact prompts are retained here.
 
 No external images were used. Later production assets require the validated
 physical layout, registered UVs, separate prompts and independent inspection.
+
+On 2026-12-04 the user replaced this navy direction with one grounded in
+early-1960s electromechanical machines (see PLAN.md section 7.1 and
+`assets/source/ui/README.md`). These studies remain as history and are no
+longer the visual reference for new assets.

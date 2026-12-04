@@ -34,11 +34,11 @@
       }
     },
     {
-      "id": "tex.playfield.base.v3",
+      "id": "tex.playfield.base.v5",
       "status": "approved",
       "kind": "baseColor",
-      "sourcePaths": ["assets/source/playfield/playfield-base-v3.png"],
-      "runtimePath": "textures/playfield-base-v3.png",
+      "sourcePaths": ["assets/source/playfield/playfield-base-v5.png"],
+      "runtimePath": "textures/playfield-base-v5.png",
       "targetDimensions": [4096, 2304],
       "actualDimensions": [1672, 941],
       "resolutionException": "Draft source at generated resolution; final 1080p and higher-density review is still required before release approval.",
@@ -46,28 +46,24 @@
       "colorSpace": "sRGB",
       "uvLayout": "world x and z projected over the crown envelope",
       "consumer": "greybox crown mesh; registered against current physical geometry",
-      "byteBudget": 2500000,
+      "byteBudget": 3000000,
       "generator": "Codex imagegen skill / built-in tool",
-      "promptPath": "assets/prompts/playfield-base-v3.txt",
+      "promptPath": "assets/prompts/playfield-base-v5.txt",
       "references": [
         {
-          "path": "assets/source/playfield/playfield-base-v2.png",
+          "path": "assets/source/playfield/playfield-base-v4.png",
           "role": "edit-target"
-        },
-        {
-          "path": "docs/validation/screenshots/playfield-art-v2-draft-720p-2026-11-28.png",
-          "role": "layout-constraint"
         }
       ],
-      "creationDate": "2026-11-28",
-      "revision": 3,
-      "sha256": "b5f96eb84e3edf51c6122b320ec269e471530ab34b5ee8bb7ade5675bec8ec21",
-      "rightsNotes": "Generated edit of original project-generated source using an in-game layout reference.",
+      "creationDate": "2026-12-04",
+      "revision": 5,
+      "sha256": "e06477947e1247b2811deaa4857622a1cb7feabc1688b67eaae11308e4ce5920",
+      "rightsNotes": "Generated edit chain of original project-generated sources: v4 repainted v3 (edit target) as an early-1960s silkscreened playfield using assets/prompts/playfield-base-v4.txt with docs/validation/screenshots/playfield-art-v2-draft-720p-2026-11-28.png as the layout constraint; v5 lightened v4's lens fills with assets/prompts/playfield-base-v5.txt. No external images. Runtime file is the unmodified v5 source.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-11-29",
-        "notes": "720p and 1080p browser captures show all four marks away from the present target and bumper shapes. Later hardware, moving balls, final-density and accessibility review remain open."
+        "date": "2026-12-04",
+        "notes": "v4 was rejected in game: its mustard lens fills hid the amber seat targets. v5 keeps the v3 layout, linework and seat marks on a light ivory field with mustard pinstripes, so all four seat colors and the steel balls stay legible. Part of the early-1960s electromechanical redesign requested on 2026-12-04, which replaces the navy concept direction. Inspected in the running game at 1280x720 and 1920x1080 in Chromium (lobby, settings, HUD, countdown, pause, results)."
       }
     },
     {
@@ -100,39 +96,6 @@
         "reviewer": "implementation",
         "date": "2026-11-29",
         "notes": "Source inspected as a neutral steel map. Runtime UVs, repeat seams, and final in-game material review remain open."
-      }
-    },
-    {
-      "id": "tex.material.navy-lacquer-v1",
-      "status": "approved",
-      "kind": "baseColor",
-      "sourcePaths": ["assets/source/materials/navy-lacquer-v1.png"],
-      "runtimePath": "textures/navy-lacquer-v1.png",
-      "targetDimensions": [1024, 1024],
-      "actualDimensions": [1254, 1254],
-      "resolutionException": "Generated square source exceeds the 1K target; runtime dimensions and tiling remain unapproved.",
-      "alphaRequired": false,
-      "colorSpace": "sRGB",
-      "uvLayout": "box-face UVs on the decorative cabinet frame",
-      "consumer": "greybox cabinet frame material",
-      "byteBudget": 3000000,
-      "generator": "Codex imagegen skill / built-in tool",
-      "promptPath": "assets/prompts/navy-lacquer-v1.txt",
-      "references": [
-        {
-          "path": "assets/source/concepts/concept-machine-v3.png",
-          "role": "style-reference"
-        }
-      ],
-      "creationDate": "2026-11-28",
-      "revision": 1,
-      "sha256": "3348e9688afc44308c7707cda037ebfd5e6a9a4db887923b4b615c5f6dfc2ee6",
-      "rightsNotes": "Generated original from the retained project style reference.",
-      "review": {
-        "result": "approved",
-        "reviewer": "implementation",
-        "date": "2026-11-29",
-        "notes": "Inspected on the draft cabinet frame at 720p and 1080p. Full cabinet geometry, final tiling, and readability with all mechanisms remain unapproved."
       }
     },
     {
@@ -971,7 +934,7 @@
       "references": [],
       "creationDate": "2026-12-01",
       "revision": 1,
-      "sha256": "c9aa4b42e58447a9f94bb759fb11f95d0863a24e296e3985a2418567ce6fc328",
+      "sha256": "53dade2d7c138abc2f0cc60f2acb15cf3b0e0ce0a377e07684597147540e3e6e",
       "rightsNotes": "Project-authored UI asset; Unlicense.",
       "review": {
         "result": "approved",
@@ -1016,18 +979,18 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "HUD score plates and cabinet clock numerals",
-      "byteBudget": 2252,
+      "byteBudget": 3628,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
       "revision": 6,
-      "sha256": "917301e0f5dfcfec477cd6adeb58a6852b605e64ae547b6217d09fc0b336f013",
-      "rightsNotes": "Project-authored UI code; Unlicense. The numerals render in Barlow Condensed (SIL Open Font License 1.1), bundled from the pinned @fontsource/barlow-condensed runtime dependency and listed in the third-party notices.",
+      "sha256": "a349f158b9107a2afc061cc98bdb21794a8ed46c7dd4f84c1f48bac02239298e",
+      "rightsNotes": "Project-authored UI code; Unlicense. The score reels and labels render in Oswald, the backglass title in Shrikhand and card text in Courier Prime (all SIL Open Font License 1.1), bundled from the pinned @fontsource/oswald, @fontsource/shrikhand and @fontsource/courier-prime runtime dependencies and listed in the third-party notices.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-01",
-        "notes": "Updated after the renderable-collider and deterministic test-clock fixes; typography and DOM unchanged."
+        "date": "2026-12-04",
+        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Inspected in Chromium at 1280x720 and 1920x1080."
       }
     },
     {
@@ -1041,94 +1004,105 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "route and ownership markers",
-      "byteBudget": 118578,
+      "byteBudget": 118915,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
       "revision": 6,
-      "sha256": "c148f2dddcd3898f4aaacf4ab180ca7f1f451a6e9053197df49b185a9c212cee",
+      "sha256": "b2c82b491064272487e7ccb4432f85e3945d1c372b81fd445ceddabdf1fe1ff1",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-01",
-        "notes": "Updated after the renderable-collider and deterministic test-clock fixes; typography and DOM unchanged."
+        "date": "2026-12-04",
+        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Inspected in Chromium at 1280x720 and 1920x1080."
       }
     },
     {
-      "id": "ui.plate.steel-v1",
+      "id": "ui.backdrop.cabinet-stencil-v1",
       "status": "approved",
       "kind": "ui-texture",
-      "sourcePaths": ["assets/source/ui/ui-steel-plate-v1.png"],
-      "runtimePath": "ui/steel-plate-v1.png",
-      "targetDimensions": [512, 256],
-      "actualDimensions": [512, 256],
+      "sourcePaths": ["assets/source/ui/ui-cabinet-stencil-v1.png"],
+      "runtimePath": "ui/cabinet-stencil-v1.png",
+      "targetDimensions": [1280, 720],
+      "actualDimensions": [1280, 720],
       "alphaRequired": false,
       "colorSpace": "sRGB",
-      "uvLayout": "CSS border-image 9-slice, slice 52 px on all sides; center stretched",
-      "consumer": "HUD score plates and cabinet clock (.steel-plate in src/ui/cabinet.css)",
-      "byteBudget": 191620,
+      "uvLayout": "CSS background sized to cover the page, centered and fixed; no UV consumer",
+      "consumer": "page background behind the lobby, settings and game cabinet (src/style.css)",
+      "byteBudget": 1607495,
       "generator": "Codex imagegen skill / built-in tool",
-      "promptPath": "assets/prompts/ui-steel-plate-v1.txt",
-      "references": [
-        {
-          "path": "assets/source/concepts/concept-machine-v3.png",
-          "role": "style-reference"
-        },
-        {
-          "path": "assets/source/concepts/material-board-v1.png",
-          "role": "style-reference"
-        }
-      ],
-      "creationDate": "2026-12-03",
+      "promptPath": "assets/prompts/ui-cabinet-stencil-v1.txt",
+      "references": [],
+      "creationDate": "2026-12-04",
       "revision": 1,
-      "sha256": "913fde2707717c2098deeebff3e20f19309ee251f01240f4af867ab19cfb895f",
-      "sourceSha256": "06fa7ad9937d7a63c3f7fb7b29dc4bbb9713d9f51545c1c29db241269d4662a2",
-      "sourceDimensions": [1774, 887],
-      "rightsNotes": "Generated original from the retained project concept references; no external images supplied. Runtime derivative resized from the 1774x887 source with macOS sips. Source SHA-256: 06fa7ad9937d7a63c3f7fb7b29dc4bbb9713d9f51545c1c29db241269d4662a2.",
+      "sha256": "e52b1a1cdfeca58627d4c9de96092c0c6419bd3af6f252eac8713e401606af4d",
+      "sourceSha256": "a532e05f6ef17c84df8aca985740194b408cba8a0ea3f550741d881b1d503216",
+      "sourceDimensions": [1672, 941],
+      "rightsNotes": "Generated original from a text prompt; no reference or external images supplied. Runtime derivative resized from the 1672x941 source with macOS sips. Source SHA-256: a532e05f6ef17c84df8aca985740194b408cba8a0ea3f550741d881b1d503216.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-03",
-        "notes": "Inspected at full resolution: straight-on brushed steel, even polished bevel, four symmetric slotted chrome screws, no text. The corners outside the rounded bevel are opaque black, so .steel-plate trims them with a rounded clip-path. A soft vertical highlight band crosses the center; acceptable once stretched behind numerals. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
+        "date": "2026-12-04",
+        "notes": "Inspected at full resolution: original repeating geometric stencil in vermilion, mustard and black over ivory enamel with overspray, faint grain and chips; no text, figures or blue. Shaded toward the edges by a CSS gradient so panels read in front of it. Part of the early-1960s electromechanical redesign requested on 2026-12-04, which replaces the navy concept direction. Inspected in the running game at 1280x720 and 1920x1080 in Chromium (lobby, settings, HUD, countdown, pause, results)."
       }
     },
     {
-      "id": "ui.panel.frame-v1",
+      "id": "ui.card.score-v1",
       "status": "approved",
       "kind": "ui-texture",
-      "sourcePaths": ["assets/source/ui/ui-panel-frame-v1.png"],
-      "runtimePath": "ui/panel-frame-v1.png",
-      "targetDimensions": [720, 480],
-      "actualDimensions": [720, 480],
+      "sourcePaths": ["assets/source/ui/ui-score-card-v1.png"],
+      "runtimePath": "ui/score-card-v1.png",
+      "targetDimensions": [768, 512],
+      "actualDimensions": [768, 512],
       "alphaRequired": false,
       "colorSpace": "sRGB",
-      "uvLayout": "CSS border-image 9-slice, slice 56 px on all sides; edges round-repeated",
-      "consumer": "pause and results panels (.riveted-panel in src/ui/cabinet.css)",
-      "byteBudget": 432817,
+      "uvLayout": "CSS border-image 9-slice, slice 75 px on all sides; center stretched",
+      "consumer": "pause, results and lobby/settings card panels (.score-card in src/ui/cabinet.css, fieldsets in src/ui/lobby.css)",
+      "byteBudget": 621990,
       "generator": "Codex imagegen skill / built-in tool",
-      "promptPath": "assets/prompts/ui-panel-frame-v1.txt",
-      "references": [
-        {
-          "path": "assets/source/concepts/concept-machine-v3.png",
-          "role": "style-reference"
-        },
-        {
-          "path": "assets/source/concepts/material-board-v1.png",
-          "role": "style-reference"
-        }
-      ],
-      "creationDate": "2026-12-03",
+      "promptPath": "assets/prompts/ui-score-card-v1.txt",
+      "references": [],
+      "creationDate": "2026-12-04",
       "revision": 1,
-      "sha256": "28cc752ab79ecca9620611ab1d60d0473148245010084b74ff8a1b943e202f4f",
-      "sourceSha256": "6a34bc05e71ecf72b7d723251ab9f609621b140568c374bb12a257794e986875",
+      "sha256": "97865823264892e45bc2f98163b5c14ce2d718e00cc2de509cea205d5a1763e0",
+      "sourceSha256": "2a7e64c35f2219c104cea9c6d0c2c5a6de6704eb6c89aad74978e72f183a1d3d",
       "sourceDimensions": [1536, 1024],
-      "rightsNotes": "Generated original from the retained project concept references; no external images supplied. Runtime derivative resized from the 1536x1024 source with macOS sips. Source SHA-256: 6a34bc05e71ecf72b7d723251ab9f609621b140568c374bb12a257794e986875.",
+      "rightsNotes": "Generated original from a text prompt; no reference or external images supplied. Runtime derivative resized from the 1536x1024 source with macOS sips. Source SHA-256: 2a7e64c35f2219c104cea9c6d0c2c5a6de6704eb6c89aad74978e72f183a1d3d.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-03",
-        "notes": "Inspected at full resolution: uniform riveted steel band, symmetric riveted corner brackets, cream pinstripe, quiet navy lacquer field, no text. Rivet pitch differs slightly between the long and short sides. Approved as a UI design asset and inspected in the running game at 1280x720 and 1920x1080 in Chromium (HUD, countdown, pause, results, lobby, settings)."
+        "date": "2026-12-04",
+        "notes": "Inspected at full resolution: blank aged ivory card stock, even red rule with an inner black rule, four symmetric red corner stars, plain center; no printing or text. Part of the early-1960s electromechanical redesign requested on 2026-12-04, which replaces the navy concept direction. Inspected in the running game at 1280x720 and 1920x1080 in Chromium (lobby, settings, HUD, countdown, pause, results)."
+      }
+    },
+    {
+      "id": "ui.marquee.backglass-v1",
+      "status": "approved",
+      "kind": "ui-texture",
+      "sourcePaths": ["assets/source/ui/ui-backglass-marquee-v1.png"],
+      "runtimePath": "ui/backglass-marquee-v1.png",
+      "targetDimensions": [1500, 500],
+      "actualDimensions": [1500, 500],
+      "alphaRequired": false,
+      "colorSpace": "sRGB",
+      "uvLayout": "CSS background sized to cover the title strip, behind DOM lettering; no UV consumer",
+      "consumer": "lobby title strip (.lobby-hero in src/ui/lobby.css)",
+      "byteBudget": 1061614,
+      "generator": "Codex imagegen skill / built-in tool",
+      "promptPath": "assets/prompts/ui-backglass-marquee-v1.txt",
+      "references": [],
+      "creationDate": "2026-12-04",
+      "revision": 1,
+      "sha256": "cec3ba657f712a166585b78c81074f0903d5174931206f538c442db0a45133c4",
+      "sourceSha256": "2c084ad55d84effe811b059019b2cb7f4e369bcf177da9dd3340d530900e72f4",
+      "sourceDimensions": [2172, 724],
+      "rightsNotes": "Generated original from a text prompt; no reference or external images supplied. Runtime derivative resized from the 2172x724 source with macOS sips. Source SHA-256: 2c084ad55d84effe811b059019b2cb7f4e369bcf177da9dd3340d530900e72f4.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-04",
+        "notes": "Inspected at full resolution: backlit vermilion glass with mustard and ivory sunburst rays, sparkle stars, three stylised balls and the four seat emblems in ivory medallions; no text. The title is DOM text over a CSS shade on its left side. Part of the early-1960s electromechanical redesign requested on 2026-12-04, which replaces the navy concept direction. Inspected in the running game at 1280x720 and 1920x1080 in Chromium (lobby, settings, HUD, countdown, pause, results)."
       }
     },
     {

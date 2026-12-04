@@ -45,3 +45,34 @@ Inspection notes, all at full resolution:
   leans crimson compared with the concept plates.
 
 All eight were accepted on the first generation; no outputs were rejected.
+
+## Early-1960s redesign (2026-12-04)
+
+The navy direction above was replaced at the user's request by a look
+grounded in early-1960s American electromechanical machines: stenciled
+geometric cabinet paint, stainless rails, black backglass windows with score
+reels, and typed apron instruction cards. These three sources were generated
+the same way (headless `codex exec`, built-in imagegen, prompt used verbatim,
+copied unmodified) but from text prompts alone, with no reference images, so
+the navy concept could not bleed into them. `ui-steel-plate-v1.png` and
+`ui-panel-frame-v1.png` remain here as history; their runtime copies were
+removed.
+
+| Source                        | Prompt                                       | Size        | Alpha | SHA-256                                                            |
+| ----------------------------- | -------------------------------------------- | ----------- | ----- | ------------------------------------------------------------------ |
+| `ui-cabinet-stencil-v1.png`   | `assets/prompts/ui-cabinet-stencil-v1.txt`   | 1672 × 941  | no    | `a532e05f6ef17c84df8aca985740194b408cba8a0ea3f550741d881b1d503216` |
+| `ui-score-card-v1.png`        | `assets/prompts/ui-score-card-v1.txt`        | 1536 × 1024 | no    | `2a7e64c35f2219c104cea9c6d0c2c5a6de6704eb6c89aad74978e72f183a1d3d` |
+| `ui-backglass-marquee-v1.png` | `assets/prompts/ui-backglass-marquee-v1.txt` | 2172 × 724  | no    | `2c084ad55d84effe811b059019b2cb7f4e369bcf177da9dd3340d530900e72f4` |
+
+Inspection notes, all at full resolution:
+
+- Cabinet stencil: original repeating diamonds, chevrons and four-point stars
+  in vermilion, mustard and black over ivory, with overspray and chips. It is
+  busy at full strength, so the page shades it toward the edges.
+- Score card: even red rule, inner black rule and four red corner stars; the
+  stars sit inside the 150 px source slice.
+- Backglass marquee: about 3:1 rather than the requested 4:1. The calm red
+  field is in the middle and right, so a CSS shade on the left keeps the
+  title and intro legible over the rays.
+
+All three were accepted on the first generation.
