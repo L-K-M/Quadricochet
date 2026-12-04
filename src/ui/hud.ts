@@ -18,8 +18,36 @@ export function formatClock(totalSeconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/** Reels on each score window; longer scores add reels on the left. */
+export const SCORE_REELS = 5;
+
+/**
+ * Writes `text` as score-reel drums, one per digit, the way an
+ * electromechanical backbox shows a score. Leading blank reels read 0 like a
+ * real reel bank but carry the zero in CSS only, so the element's text and
+ * accessible name stay the plain number. Non-digits (the clock colon) become
+ * separators between reels.
+ */
+export function writeReels(
+  cell: HTMLElement,
+  text: string,
+  minReels = 0,
+): void {
+  const digits = [...text].filter((char) => char >= "0" && char <= "9").length;
+  const parts: string[] = [];
+  for (let i = digits; i < minReels; i++)
+    parts.push('<span class="reel blank" aria-hidden="true"></span>');
+  for (const char of text)
+    parts.push(
+      char >= "0" && char <= "9"
+        ? `<span class="reel">${char}</span>`
+        : `<span class="reel-gap">${char}</span>`,
+    );
+  cell.innerHTML = parts.join("");
+}
+
 function scorePlate(player: PlayerId, side: "left" | "right"): string {
-  return `<div class="score-plate steel-plate" data-seat-color="${player}" data-side="${side}"><span class="enamel" data-seat="${player}" aria-hidden="true"></span><span class="plate-text"><span class="plate-label">${SEAT_GLYPHS[player]} Player ${player} <span class="plate-name">${SEAT_NAMES[player]}</span></span><span class="plate-score" data-score="${player}">0</span></span></div>`;
+  return `<div class="score-plate score-window" data-seat-color="${player}" data-side="${side}"><span class="enamel" data-seat="${player}" aria-hidden="true"></span><span class="plate-text"><span class="plate-label">${SEAT_GLYPHS[player]} Player ${player} <span class="plate-name">${SEAT_NAMES[player]}</span></span><span class="plate-score reels" data-score="${player}">0</span></span></div>`;
 }
 
 function railSide(
@@ -44,7 +72,7 @@ export function hudRails(
   const shown = (player: PlayerId) =>
     mode === HudMode.Competitive || player === practiceSeat;
   const clockLabel = mode === HudMode.Practice ? "Practice" : "Time";
-  const clock = `<div class="hud-clock steel-plate"><span class="plate-label">${clockLabel}</span><span class="plate-score" data-clock>0:00</span></div>`;
+  const clock = `<div class="hud-clock score-window"><span class="plate-label">${clockLabel}</span><span class="plate-score reels" data-clock>0:00</span></div>`;
   return {
     top: `${railSide(TOP_RAIL[0], "left", shown)}${clock}${railSide(TOP_RAIL[1], "right", shown)}`,
     bottom: `${railSide(BOTTOM_RAIL[0], "left", shown)}${actions}${railSide(BOTTOM_RAIL[1], "right", shown)}`,

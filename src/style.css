@@ -1,10 +1,18 @@
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  /* The machine stands in a dim arcade: its stenciled cabinet side fills the
+     page, shaded toward the edges like a lamp-lit room. */
   background:
-    radial-gradient(ellipse at 50% 0%, #1b2a38 0%, transparent 42rem), #07090c;
-  color: #efe3c6;
+    radial-gradient(
+      ellipse at 50% 40%,
+      rgb(20 12 6 / 0.15) 0%,
+      rgb(20 12 6 / 0.6) 100%
+    ),
+    url("/assets/ui/cabinet-stencil-v1.png") center / cover fixed,
+    #2b1d12;
+  color: #221912;
   /* Seat palette; matches the seat colors used by the 3D view. */
   --p1: #e8aa43;
   --p2: #49c8dc;

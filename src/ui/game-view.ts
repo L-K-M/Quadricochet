@@ -33,7 +33,7 @@ import type { Preferences } from "../settings/preferences";
 import { defaultPreferences, savePreferences } from "../settings/preferences";
 import { GameAudio } from "../audio/game-audio";
 import { focusedKey, restoreFocus } from "./focus";
-import { formatClock, HudMode, hudRails } from "./hud";
+import { formatClock, HudMode, hudRails, SCORE_REELS, writeReels } from "./hud";
 import { resultRows } from "./results";
 import { DEVELOPMENT_SCOPE_NOTE, RULES_PARAGRAPHS } from "./rules-text";
 import { SEAT_GLYPHS } from "./brand";
@@ -190,10 +190,12 @@ export class GameView {
   private readonly targets: THREE.Mesh[] = [];
   private readonly spinnerMeshes: THREE.Mesh[] = [];
   private readonly ballGeometry = new THREE.SphereGeometry(0.0135, 20, 12);
+  // A chrome ball mostly mirrors the dark cabinet around it, so it reads as
+  // a dark sphere with bright highlights against the light ivory playfield.
   private readonly ballMaterial = new THREE.MeshStandardMaterial({
-    color: 0xd5e0e4,
-    metalness: 0.9,
-    roughness: 0.18,
+    color: 0x8c959a,
+    metalness: 0.95,
+    roughness: 0.16,
   });
   private paused = false;
   private pauseReason: string | null = null;
@@ -584,7 +586,7 @@ export class GameView {
     try {
       this.frame.prepend(canvas);
       this.renderer.localClippingEnabled = true;
-      this.scene.background = new THREE.Color(0x101c24);
+      this.scene.background = new THREE.Color(0x17110c);
       // A prefiltered studio environment gives real metal something to
       // reflect without painting highlights onto its textures. Failure to
       // build the optional reflection map leaves the direct-light fallback.
@@ -595,7 +597,7 @@ export class GameView {
         pmrem = new THREE.PMREMGenerator(this.renderer);
         this.environmentTarget = pmrem.fromScene(room, 0.04);
         this.ballMaterial.envMap = this.environmentTarget.texture;
-        this.ballMaterial.envMapIntensity = 0.55;
+        this.ballMaterial.envMapIntensity = 0.4;
       } catch {
         this.environmentTarget = null;
       } finally {
@@ -639,7 +641,7 @@ export class GameView {
       geometry.computeVertexNormals();
       const material = new THREE.MeshPhysicalMaterial({
         map: placeholder,
-        color: 0x315057,
+        color: 0xe9dcc0,
         roughness: 0.72,
         metalness: 0.02,
         specularIntensity: 0.15,
@@ -704,7 +706,7 @@ export class GameView {
         new THREE.Float32BufferAttribute(rimVertices, 3),
       );
       const rimMaterial = new THREE.MeshBasicMaterial({
-        color: 0xe6c999,
+        color: 0x1a120b,
         side: THREE.DoubleSide,
       });
       this.geometries.push(rimGeometry);
@@ -712,7 +714,7 @@ export class GameView {
       this.scene.add(new THREE.Mesh(rimGeometry, rimMaterial));
       const settlePlayfield = trackArt();
       const loadingTexture = new THREE.TextureLoader().load(
-        `${import.meta.env.BASE_URL}assets/textures/playfield-base-v3.png`,
+        `${import.meta.env.BASE_URL}assets/textures/playfield-base-v5.png`,
         (texture) => {
           settlePlayfield();
           if (this.disposed) {
@@ -745,7 +747,8 @@ export class GameView {
           }
         },
       );
-      this.scene.add(new THREE.HemisphereLight(0xe8f3ff, 0x182534, 0.85));
+      // Warm incandescent fill, as under a 1960s backbox's light bulbs.
+      this.scene.add(new THREE.HemisphereLight(0xfff1d8, 0x2a1e14, 0.85));
       for (const x of [-1, 1])
         for (const z of [-1, 1]) {
           const light = new THREE.DirectionalLight(0xfff5e4, 0.48);
@@ -753,12 +756,13 @@ export class GameView {
           this.scene.add(light);
         }
       // The cabinet frame is presentation only and lies outside the playable
-      // envelope. Its geometry never changes the collision world.
+      // envelope. Its geometry never changes the collision world. From about
+      // 1960 machines carried stainless side rails, so the frame is steel.
       const cabinetMaterial = new THREE.MeshStandardMaterial({
         map: placeholder,
-        color: 0x101e2c,
-        roughness: 0.56,
-        metalness: 0.08,
+        color: 0x9c9d98,
+        roughness: 0.42,
+        metalness: 0.55,
         side: THREE.DoubleSide,
       });
       const longFrame = new THREE.BoxGeometry(0.068, 0.04, 1.35);
@@ -775,7 +779,7 @@ export class GameView {
       }
       const settleCabinet = trackArt();
       const loadingCabinet = new THREE.TextureLoader().load(
-        `${import.meta.env.BASE_URL}assets/textures/navy-lacquer-v1.png`,
+        `${import.meta.env.BASE_URL}assets/textures/brushed-steel-v1.png`,
         (texture) => {
           settleCabinet();
           if (this.disposed) {
@@ -2418,8 +2422,8 @@ export class GameView {
     if (hud !== this.lastHud) {
       const score = (player: PlayerId) => this.game.rules.ledger.score(player);
       for (const [player, cell] of this.scoreCells)
-        cell.textContent = String(score(player));
-      this.clockCell.textContent = formatClock(time);
+        writeReels(cell, String(score(player)), SCORE_REELS);
+      writeReels(this.clockCell, formatClock(time));
       this.lastHud = hud;
     }
     this.showScorePops();
@@ -2567,7 +2571,7 @@ export class GameView {
           `<li data-seat-color="${row.player}"${row.winner ? ' class="winner"' : ""}><span class="result-rank">${row.rank}</span><span class="enamel" data-seat="${row.player}" aria-hidden="true"></span><span class="result-name">${SEAT_GLYPHS[row.player]} Player ${row.player}</span><span class="result-score">${row.score}</span><span class="result-detail">${row.tallies} · ${row.features}</span><span class="result-detail">${row.breakdown}</span></li>`,
       )
       .join("");
-    this.overlay.innerHTML = `<div class="results-panel riveted-panel"><h2 class="engraved-title">Match complete</h2><p class="result-verdict">${verdict}. The rematch opens with Player ${rematchOpener}.</p><ol>${ranking}</ol><p>Each player: press launch or select Ready for rematch. The rematch starts when all four are ready.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" class="phenolic-button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" class="phenolic-button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
+    this.overlay.innerHTML = `<div class="results-panel score-card"><h2 class="card-title">Match complete</h2><p class="result-verdict">${verdict}. The rematch opens with Player ${rematchOpener}.</p><ol>${ranking}</ol><p>Each player: press launch or select Ready for rematch. The rematch starts when all four are ready.</p><p data-result-reason role="status"></p><div data-rematch-seats></div>${this.publishedReplay ? '<button type="button" class="phenolic-button" data-save-replay data-focus-key="save-replay">Download diagnostic replay</button>' : ""}<button type="button" class="phenolic-button" data-result-lobby data-focus-key="result-lobby">Return to lobby</button></div>`;
     this.overlay
       .querySelector<HTMLButtonElement>("[data-save-replay]")
       ?.addEventListener("click", () => {
@@ -2826,7 +2830,7 @@ export class GameView {
       (this.hasMissingDevice()
         ? "A controller disconnected. Reassign it and ready each seat."
         : (this.pauseReason ?? "Each player: press launch or select Ready."));
-    this.overlay.innerHTML = `<div class="pause-panel riveted-panel"><h2 class="engraved-title">Paused</h2><p data-pause-reason></p><p>Play resumes with a three-second countdown once every seat is ready.</p><div data-pause-seats></div><button type="button" class="phenolic-button" data-pause-help data-focus-key="pause-help" aria-controls="pause-help" aria-expanded="${this.pauseHelpOpen}">${this.pauseHelpOpen ? "Hide help" : "How to play"}</button><div class="pause-help" id="pause-help" ${this.pauseHelpOpen ? "" : "hidden"}>${RULES_PARAGRAPHS.map((text) => `<p>${text}</p>`).join("")}<p>${DEVELOPMENT_SCOPE_NOTE}</p></div></div>`;
+    this.overlay.innerHTML = `<div class="pause-panel score-card"><h2 class="card-title">Paused</h2><p data-pause-reason></p><p>Play resumes with a three-second countdown once every seat is ready.</p><div data-pause-seats></div><button type="button" class="phenolic-button" data-pause-help data-focus-key="pause-help" aria-controls="pause-help" aria-expanded="${this.pauseHelpOpen}">${this.pauseHelpOpen ? "Hide help" : "How to play"}</button><div class="pause-help" id="pause-help" ${this.pauseHelpOpen ? "" : "hidden"}>${RULES_PARAGRAPHS.map((text) => `<p>${text}</p>`).join("")}<p>${DEVELOPMENT_SCOPE_NOTE}</p></div></div>`;
     const helpButton =
       this.overlay.querySelector<HTMLButtonElement>("[data-pause-help]")!;
     helpButton.addEventListener("click", () =>

@@ -1,0 +1,7 @@
+Use case: product-mockup
+Asset type: photorealistic background texture for a pinball game's menus, used as a CSS background (cover); output one landscape PNG.
+Primary request: a straight-on photograph of the painted side panel of an early-1960s American electromechanical pinball cabinet. The plywood panel is finished in glossy ivory enamel with an original three-color geometric stencil pattern spray-painted over it in vermilion red, mustard yellow and black: an evenly repeating mid-century modern design of interlocking diamonds, chevrons, small four-point starbursts and thin parallel bands, the way 1960s pinball makers decorated cabinets with geometric stencils instead of illustrations. Soft overspray at stencil edges, faint wood grain telegraphing through the paint, light honest wear, a few tiny chips and age-yellowing of the ivory. The pattern covers the whole panel evenly, with no focal point and no border.
+Composition: exactly perpendicular, straight-on orthographic view; the painted panel fills the whole frame edge to edge; no tilt, no perspective, no cabinet edges, legs, rails or surroundings visible. Landscape aspect about 16:9.
+Lighting: soft, even, diffuse light; no hot spots, no strong reflections, no vignetting.
+Constraints: original pattern, not a copy of any specific machine; realistic paint and wood only; medium-low contrast so menus placed on top stay readable.
+Avoid: blue or navy anywhere, text, numbers, letters, logos, brand names, characters, figures, pinball parts, watermark, frame mockup.

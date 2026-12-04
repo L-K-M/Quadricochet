@@ -1,21 +1,35 @@
 /*
- * Cabinet materials shared by the HUD, overlays and menus. The look follows
- * assets/source/concepts/concept-machine-v3.png: brushed steel rails and
- * plates, riveted navy panels, cream phenolic push buttons, enamel seat
- * plates and cream engraved lettering. Numerals and labels stay in the DOM
+ * Cabinet materials shared by the HUD, overlays and menus, grounded in
+ * early-1960s American electromechanical machines: stenciled painted
+ * cabinets, stainless side rails and lockdown bar, black backglass windows
+ * showing ivory score reels, typed instruction cards in the apron, and
+ * phenolic push buttons in chrome bezels. Numerals and labels stay in the DOM
  * so they remain sharp, selectable and readable by assistive technology.
  */
-@import "@fontsource/barlow-condensed/latin-500.css";
-@import "@fontsource/barlow-condensed/latin-700.css";
+@import "@fontsource/oswald/latin-500.css";
+@import "@fontsource/oswald/latin-700.css";
+@import "@fontsource/shrikhand/latin-400.css";
+@import "@fontsource/courier-prime/latin-400.css";
+@import "@fontsource/courier-prime/latin-700.css";
 
 :root {
-  --font-display:
-    "Barlow Condensed", "Avenir Next Condensed", "Arial Narrow", sans-serif;
-  --ink: #131c26;
-  --cream: #efe3c6;
-  --cream-dim: #cdbf9f;
-  --brass: #b8913f;
-  --navy: #0b1622;
+  /* Condensed gothic for labels and reel numerals, a mid-century display
+     face for backglass lettering, and a typewriter face for cards. */
+  --font-display: "Oswald", "Avenir Next Condensed", "Arial Narrow", sans-serif;
+  --font-marquee: "Shrikhand", "Oswald", serif;
+  --font-typed: "Courier Prime", "Courier New", monospace;
+  --ink: #221912;
+  --ink-soft: #5a4734;
+  --ivory: #f3e7c8;
+  --ivory-dim: #d8c7a0;
+  --vermilion: #c3301e;
+  --vermilion-deep: #8e1f13;
+  --mustard: #dba12a;
+  --glass: #120e0b;
+  /* Older names kept for the HUD and lobby rules that read them. */
+  --cream: var(--ivory);
+  --cream-dim: var(--ivory-dim);
+  --brass: var(--mustard);
   --chrome-ring: linear-gradient(
     180deg,
     #f7f8f9 0%,
@@ -23,10 +37,12 @@
     #eef0f2 52%,
     #6f767d 100%
   );
-  --phenolic: linear-gradient(180deg, #f6eedb 0%, #e8dcbd 55%, #d4c6a2 100%);
+  --phenolic: linear-gradient(180deg, #fbf4e2 0%, #ece0c2 55%, #d8c9a4 100%);
+  --enamel-red: linear-gradient(180deg, #d94a33 0%, #c3301e 55%, #9c2416 100%);
   --brushed-steel: url("/assets/textures/brushed-steel-v1.png");
-  --steel-plate: url("/assets/ui/steel-plate-v1.png");
-  --panel-frame: url("/assets/ui/panel-frame-v1.png");
+  --cabinet-stencil: url("/assets/ui/cabinet-stencil-v1.png");
+  --score-card: url("/assets/ui/score-card-v1.png");
+  --backglass-marquee: url("/assets/ui/backglass-marquee-v1.png");
   --button-cap: url("/assets/ui/button-cap-v1.png");
   --chrome-knob: url("/assets/ui/chrome-knob-v1.png");
 }
@@ -56,36 +72,79 @@
   background-image: url("/assets/ui/enamel-green-circle-v1.png");
 }
 
-/* Brushed steel plate, 9-sliced from the generated plate. The texture's
-   corners outside its rounded bevel are opaque black and border-radius does
-   not clip a border image, so the clip path trims them (about 2px here). */
-.steel-plate {
-  border: 12px solid transparent;
-  border-image: var(--steel-plate) 52 fill / 12px stretch;
-  clip-path: inset(0 round 3px);
+/* Backglass score window: a clear window in black-painted glass, framed by
+   a thin chrome bezel, with ivory lettering lit from behind. */
+.score-window {
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgb(255 236 190 / 0.12), transparent 70%)
+      padding-box,
+    linear-gradient(var(--glass), var(--glass)) padding-box,
+    var(--chrome-ring) border-box;
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.8),
+    0 1px 2px rgb(0 0 0 / 0.6);
+  color: var(--ivory);
+}
+
+/* Score reels: ivory drums with black numerals, shaded so each reads as a
+   cylinder turning behind the glass. Blank leading reels show 0 from CSS. */
+.reels {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 2px;
+  background: #050403;
+  font: 700 1.45rem/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.reel {
+  display: inline-grid;
+  place-items: center;
+  width: 0.78em;
+  padding: 0.12em 0 0.08em;
+  background: linear-gradient(
+    180deg,
+    #5e5546 0%,
+    #d9ceb4 18%,
+    #f8f1de 45%,
+    #f2e8cf 60%,
+    #cbbf9f 84%,
+    #4d4537 100%
+  );
+  color: #15100b;
+}
+.reel.blank::before {
+  content: "0";
+}
+.reel-gap {
+  display: inline-grid;
+  place-items: center;
+  width: 0.35em;
+  color: var(--ivory);
+}
+
+/* Apron instruction card: ivory card stock with a printed red rule and
+   corner stars, 9-sliced from the generated card. Typed text sits on it. */
+.score-card {
+  border: 34px solid transparent;
+  border-image: var(--score-card) 75 fill / 34px stretch;
   color: var(--ink);
-  text-shadow: 0 1px 0 rgb(255 255 255 / 0.5);
+  font-family: var(--font-typed);
+  filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.6));
 }
-
-/* Riveted navy panel, 9-sliced from the generated frame. */
-.riveted-panel {
-  border: 30px solid transparent;
-  border-image: var(--panel-frame) 56 fill / 30px round;
-  color: var(--cream);
-  filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.7));
-}
-.engraved-title {
-  margin: 0 0 0.5em;
+.card-title {
+  margin: 0 0 0.45em;
+  color: var(--vermilion);
   font: 700 1.9em/1 var(--font-display);
-  letter-spacing: 0.22em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--cream);
-  text-shadow:
-    0 1px 0 #6d5420,
-    0 2px 6px rgb(0 0 0 / 0.6);
 }
 
-/* Rectangular cream phenolic push plate in a chrome bezel. */
+/* Rectangular ivory phenolic push plate in a chrome bezel; .red is the
+   enameled start button. */
 .phenolic-button {
   min-height: 2.4em;
   padding: 0 1.1em;
@@ -99,18 +158,25 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   box-shadow:
-    0 0 0 1px #2a2f35,
-    0 3px 6px rgb(0 0 0 / 0.55);
+    0 0 0 1px #2a2420,
+    0 3px 6px rgb(0 0 0 / 0.45);
   cursor: pointer;
+}
+.phenolic-button.red {
+  background:
+    var(--enamel-red) padding-box,
+    var(--chrome-ring) border-box;
+  color: var(--ivory);
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
 }
 .phenolic-button:active:not(:disabled) {
   transform: translateY(1px);
   box-shadow:
-    0 0 0 1px #2a2f35,
-    0 1px 3px rgb(0 0 0 / 0.55);
+    0 0 0 1px #2a2420,
+    0 1px 3px rgb(0 0 0 / 0.45);
 }
 .phenolic-button:disabled {
-  filter: saturate(0.3) brightness(0.65);
+  filter: saturate(0.3) brightness(0.8);
   cursor: default;
 }
 
@@ -149,21 +215,4 @@
 .cab-button[hidden],
 .phenolic-button[hidden] {
   display: none;
-}
-
-/* Small incandescent lamp; .lit switches it on. */
-.lamp {
-  display: inline-block;
-  flex: none;
-  width: 0.8em;
-  height: 0.8em;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #59616a, #23282e 60%);
-  box-shadow: 0 0 0 2px #9aa1a8;
-}
-.lamp.lit {
-  background: radial-gradient(circle at 35% 35%, #fff6cf, #e1b24a 45%, #6b4a10);
-  box-shadow:
-    0 0 0 2px #9aa1a8,
-    0 0 8px #f2c25a;
 }
