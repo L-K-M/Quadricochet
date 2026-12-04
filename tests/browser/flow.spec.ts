@@ -2646,6 +2646,22 @@ test("a paused match resumes only after every seat readies with its control", as
     .toBe("running");
 });
 
+test("practice refuses a computer in the practice seat", async ({ page }) => {
+  await page.goto("/");
+  await page
+    .locator('[data-player="1"] [data-device]')
+    .selectOption("computer:hard");
+  for (const name of ["Quick practice", "Start practice"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await expect(page.locator("[data-status]")).toHaveText(
+      "Practice needs a person in player 1's seat.",
+    );
+  }
+  await expect(
+    page.getByRole("button", { name: "Start four-player match" }),
+  ).toBeVisible();
+});
+
 test("computer players take seats and leave pause and rematch to the people", async ({
   page,
 }) => {

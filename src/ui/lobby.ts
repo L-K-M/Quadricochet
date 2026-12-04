@@ -150,6 +150,17 @@ export class Lobby {
     window.removeEventListener("gamepaddisconnected", this.onPadDisconnect);
     this.root.replaceChildren();
   }
+  /**
+   * Practice is one person's session; a computer alone in the seat would
+   * leave nobody to ready a pause, so the lobby refuses it.
+   */
+  private rejectComputerPractice(): boolean {
+    if (!this.seats.isComputer(this.practiceSeat)) return false;
+    this.message = `Practice needs a person in player ${this.practiceSeat}'s seat.`;
+    this.render();
+    return true;
+  }
+
   private render(): void {
     const focus = focusedKey(this.root);
     const helpOpen =
@@ -282,6 +293,7 @@ export class Lobby {
     this.root
       .querySelector<HTMLButtonElement>("[data-practice]")!
       .addEventListener("click", () => {
+        if (this.rejectComputerPractice()) return;
         if (
           !this.assignments[this.practiceSeat - 1] ||
           !this.seats.get(this.practiceSeat).ready
@@ -300,6 +312,7 @@ export class Lobby {
     this.root
       .querySelector<HTMLButtonElement>("[data-quick-practice]")!
       .addEventListener("click", () => {
+        if (this.rejectComputerPractice()) return;
         if (!this.assignments[this.practiceSeat - 1]) {
           this.message = `Assign a device to player ${this.practiceSeat} first.`;
           this.render();
