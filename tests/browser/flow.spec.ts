@@ -269,6 +269,10 @@ test("a 240-pixel-tall landscape screen fits the cabinet without scrolling", asy
   }));
   expect(layout.height).toBeLessThanOrEqual(240);
   expect(layout.frame).toBeGreaterThanOrEqual(320);
+  // Too short to show the seat label, but a screen reader still reads it.
+  await expect(
+    page.locator('.score-plate[data-seat-color="1"]'),
+  ).toMatchAriaSnapshot("- text: /Player 1/");
 });
 
 for (const viewport of ["narrow", "short"] as const) {

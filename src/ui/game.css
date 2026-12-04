@@ -673,10 +673,15 @@
   .hud-clock {
     height: 1.6rem;
   }
-  /* Too short for a label above the reels; the badge and glyph still
-     identify each seat. */
+  /* Too short for a label above the reels. The enamel badge still marks
+     each seat on screen; the label stays for assistive technology. */
   .plate-label {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .plate-score,
   .hud-clock .plate-score {

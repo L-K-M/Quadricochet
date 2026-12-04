@@ -62,8 +62,20 @@ try {
 // META-INF/androidx/core/core/LICENSE.txt (SHA-256 809fa1ed...47ab9c0).
 def noticesDir = layout.buildDirectory.dir("generated/notices")
 def apacheLicense = rootProject.file("licenses/Apache-2.0.txt")
+// Every library in either runtime classpath, as group:module:version.
+def runtimeModules = {
+    ["debugRuntimeClasspath", "releaseRuntimeClasspath"].collectMany { name ->
+        configurations.getByName(name).incoming.resolutionResult.allComponents.collect { it.id }
+    }.findAll { it instanceof ModuleComponentIdentifier }
+        .collect { "${it.group}:${it.module}:${it.version}" }
+        .unique()
+        .sort()
+}
 def androidNotices = tasks.register("androidNotices") {
     inputs.file(apacheLicense)
+    // The notice depends on the resolved libraries, so a dependency change
+    // must rerun the task rather than leave it up to date.
+    inputs.property("modules", providers.provider { runtimeModules().join("\n") })
     outputs.dir(noticesDir)
     doLast {
         def isApache = { String name, String url ->
@@ -93,25 +105,21 @@ def androidNotices = tasks.register("androidNotices") {
             }
             found
         }
-        def modules = ["debugRuntimeClasspath", "releaseRuntimeClasspath"].collectMany { name ->
-            configurations.getByName(name).incoming.resolutionResult.allComponents.collect { it.id }
-        }.findAll { it instanceof ModuleComponentIdentifier }
-            .collect { "${it.group}:${it.module}:${it.version}" }
-            .unique()
-            .sort()
+        def modules = runtimeModules()
         def entries = []
         def unknown = []
         def notices = [:]
         modules.each { notation ->
             def pom = pomOf(notation)
+            def packaging = pom.packaging.text() ?: "jar"
+            // A BOM only pins versions; nothing from it is packaged.
+            if (packaging == "pom") return
             def licenses = licensesOf(pom)
             if (!licenses || !licenses.every { isApache(it[0], it[1]) }) {
                 unknown << "${notation}: ${licenses ?: 'no license declared'}"
                 return
             }
             entries << "${notation} (Apache License 2.0)"
-            def packaging = pom.packaging.text() ?: "jar"
-            if (packaging == "pom") return
             def config = configurations.detachedConfiguration(dependencies.create("${notation}@${packaging}"))
             config.transitive = false
             config.singleFile.withInputStream { stream ->
