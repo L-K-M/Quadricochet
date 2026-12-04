@@ -13,7 +13,7 @@ it("clears the reviewed drop-bank resting sample in the actual game loop at all 
       game.start();
       for (let i = 0; i < 400; i++) expect(game.step()).toBe(true);
       const ball = game.getBallBodies()[0],
-        p = cornerPoint(cornerFrame(player), 0.52, 0.19);
+        p = cornerPoint(cornerFrame(player), 0.59, 0.095);
       p.y = crownHeight(p.x, p.z) + 0.014;
       ball.body.setTranslation(p, true);
       ball.body.setLinvel({ x: 0, y: 0, z: 0 }, true);

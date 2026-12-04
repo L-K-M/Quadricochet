@@ -4,8 +4,6 @@ import type { PlayerId } from "../core/scoring";
 import { PocketKicker } from "./pocket-kicker";
 import { searchSwitchContact } from "./contact-switch";
 import { crownHeight } from "../table/crown";
-/** A ball this close to the kicker's centre line, metres, counts as centred. */
-const CENTRED = 0.02;
 /**
  * Highest ball-centre height above the crown, metres, that a collider-free
  * kicker treats as resting on the playfield: a 13.5 mm radius plus slack.
@@ -24,13 +22,6 @@ export class SideKicker {
   private readonly halfLength: number;
   readonly pockets: PocketKicker[];
   private lastBallId: string | null = null;
-  /**
-   * Radians off the inward axis. Positive angles kick away from the side
-   * of the kicker the ball touches, negative ones toward it; a centred
-   * ball alternates sides.
-   */
-  private readonly kickAngle: number;
-  private kicks = 0;
   constructor(
     world: RAPIER.World,
     readonly side: -1 | 1,
@@ -43,9 +34,6 @@ export class SideKicker {
       maxSpeed?: number;
       colliderFree?: boolean;
       senseRadius?: number;
-      kickAngle?: number;
-      /** Fixed collider struck instead of the default rail plate. */
-      hardware?: RAPIER.Collider;
     } = {},
   ) {
     const halfLength = options.halfLength ?? 0.3,
@@ -76,13 +64,11 @@ export class SideKicker {
     if (!Number.isFinite(senseRadius) || senseRadius <= 0 || senseRadius > 0.1)
       throw new RangeError("Invalid side kicker geometry or impulse");
     this.colliderFree = colliderFree;
-    this.kickAngle = options.kickAngle ?? 0;
     this.senseRadius = senseRadius;
     this.halfLength = halfLength;
     this.collider = colliderFree
       ? null
-      : (options.hardware ??
-        world.createCollider(
+      : world.createCollider(
           axis === "x"
             ? RAPIER.ColliderDesc.cuboid(
                 0.005,
@@ -94,7 +80,7 @@ export class SideKicker {
                 0.06,
                 0.005,
               ).setTranslation(0, 0.06, side * 0.675),
-        ));
+        );
     this.coil = new ContactCoil(`side-${axis}-${side}`, 240, impulse);
     this.switchBottom = options.switchBottom ?? -Number.MAX_VALUE;
     this.maxSpeed = options.maxSpeed ?? Number.MAX_VALUE;
@@ -121,27 +107,7 @@ export class SideKicker {
       ...(this.colliderFree
         ? { colliderFree: true, senseRadius: this.senseRadius }
         : {}),
-      // An angled kicker's next centred kick depends on how many it fired.
-      ...(this.kickAngle !== 0
-        ? { kickAngle: this.kickAngle, kicks: this.kicks }
-        : {}),
     };
-  }
-  private kickDirection(offset: number): { x: number; y: number; z: number } {
-    // Angle away from the half of the kicker the ball touches; a ball
-    // touching near the centre line alternates sides so neither
-    // neighbouring corner is favoured.
-    const sign =
-        Math.abs(offset) > CENTRED
-          ? -Math.sign(offset)
-          : this.kicks % 2 === 0
-            ? 1
-            : -1,
-      inward = Math.cos(this.kickAngle),
-      along = sign * Math.sin(this.kickAngle);
-    return this.axis === "x"
-      ? { x: -this.side * inward, y: 0, z: along }
-      : { x: along, y: 0, z: -this.side * inward };
   }
   /** The physical collider; collider-free proximity variants have none. */
   requireCollider(): RAPIER.Collider {
@@ -190,14 +156,14 @@ export class SideKicker {
           this.axis === "x"
             ? { x: center.x, y: center.y, z: center.z + along }
             : { x: center.x + along, y: center.y, z: center.z };
-        // Measure across the playfield, and separately require the ball to
+        // Measure across the playfield, then separately require the ball to
         // rest on it: a ball against the rail sits about 30 mm above the
-        // plate's centre height, outside any sense radius small enough to
-        // stay at the rail.
-        const distance = Math.hypot(p.x - closest.x, p.z - closest.z),
-          elevation = p.y - crownHeight(p.x, p.z);
+        // segment's 0.06 m centre height, outside any sense radius small
+        // enough to stay at the rail.
+        const distance = Math.hypot(p.x - closest.x, p.z - closest.z);
+        if (distance > this.senseRadius) continue;
+        const elevation = p.y - crownHeight(p.x, p.z);
         if (
-          distance <= this.senseRadius &&
           elevation >= 0 &&
           elevation <= RESTING_ELEVATION &&
           velocity <= this.maxSpeed &&
@@ -233,17 +199,14 @@ export class SideKicker {
     if (
       next &&
       this.coil.fire(tick, next.body, {
-        direction: this.kickDirection(
-          this.axis === "x" ? next.point.z : next.point.x,
-        ),
-        // Push through the ball's centre: an off-centre angled push would
-        // also spin it, and that spin steers it along the wall it rests on.
-        point: next.body.translation(),
+        direction:
+          this.axis === "x"
+            ? { x: -this.side, y: 0, z: 0 }
+            : { x: 0, y: 0, z: -this.side },
+        point: next.point,
       })
-    ) {
+    )
       this.lastBallId = next.id;
-      this.kicks++;
-    }
     for (const pocket of this.pockets) pocket.step(world, tick, balls);
   }
 }

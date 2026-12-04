@@ -21,7 +21,7 @@ interface Target {
  * on a target and rolls back to the lane mouths.
  */
 const BANK_U = 0.56;
-const BANK_S = 0.065;
+const BANK_S = 0.05;
 const BANK_STEP = 0.045;
 /** Three shared moving targets, driven only by confirmed ball impacts. */
 export class DropBank {

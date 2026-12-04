@@ -185,7 +185,7 @@ Define `u` inward along the pocket plane, `s` toward the seated player's right, 
 | Sling pair | Centers `(0.240,±0.160)`; triangular footprints about 0.100×0.060 | Clear lower/upper strokes and kick away from the actual rubber face |
 | Inlane pair | Centerlines near `s=±0.220`, from `u=0.330` to `0.120`, curved into flipper pocket | Guard rails; no straight segment outside the table polygon |
 | Outlane pair | Near `s=±0.280`, starting `u≥0.180`, curving to the shared sump | Physical outer boundary and no inaccessible blind end |
-| Drop bank | Three faces near `u=0.560`, `s=+0.065,+0.110,+0.155`, clear of both launch paths that cross the corner | Shared down/reset state, local lock arm |
+| Drop bank | Three faces near `u=0.560`, `s=+0.050,+0.095,+0.140`, clear of both launch paths that cross the corner | Shared down/reset state, local lock arm |
 | Spinner / ramp entry | Spinner near `(0.500,−0.170)`; ramp entry near `(0.590,−0.210)` | Ordered entry/crest/commit path; validate ball passage widths |
 | Corner bumper pair | Near `(0.460,±0.085)`; initial contact radius about 0.035 | Keep open shootable center paths |
 | Lock wells | Outside the ramp's main traffic envelope near `u=0.400…0.600`, positive-s side | Two cups with metering gate, local open-play eject axes |
@@ -1457,13 +1457,22 @@ target 2 of each bank stood on the side midline, so a launch stopped dead on
 it. Each ball then rolled back down the crown's `z=0` ridge into the enclosed
 bay between the two lane exits, which a resting ball cannot leave. In a
 four-computer match at seed 144, 96% of live samples sat in that bay and no
-ball drained in a minute. The banks now sit at `u=0.560`, uphill of the
-crossing path and inside the corner's own launch line at `s=0.26`. A visible
-solid plug now seals the gap between the two lane exits at each side
-midpoint. Its apex points at the table centre and keeps about 8 mm clear of
-both launch paths. The plug is struck hardware for a side kicker: a ball
-slower than 0.1 m/s that touches it gets a 0.05 N·s kick, 50° off the inward
-axis and away from the flank it touches. The rail-plate side kickers stay,
+ball drained in a minute. The banks now sit at `u=0.560`, `s=0.050` to
+`0.140`, uphill of the crossing path and inside the corner's own launch
+line at `s=0.26`. Starting the row at `s=0.040` held balls on the ridge
+between the two outer targets near `x=±0.70` for 30 s, and at `s=0.065` the
+26 mm gap between those targets held them too. A visible solid plug now
+seals the gap between the two lane exits at each side midpoint. Its apex
+points at the table centre, it keeps about 8 mm clear of both launch paths,
+and its top is level with the neighbouring lane rails. The plug flanks and
+the lane rail ends leave two shallow notches, where a settled ball can touch
+nothing but a rail end, so a contact switch on the plug cannot cover them.
+A proximity-sensed throat kicker in front of each plug therefore gives the
+settled ball nearest the centre (slower than 0.1 m/s and resting on the
+crown, within 60 mm of the apex) a 0.05 N·s kick, 50° off the inward axis
+and across the midline. A kick straight up the midline hits a ghost contact
+on the crown's 25 mm grid edges and stops within 3 cm; one toward the
+ball's own side meets the lane mouth. The rail-plate side kickers stay,
 because they also serve the shooter-side guide pockets behind the lanes.
 
 The shooter-lane floor's end face at the exit is no longer part of the
@@ -1477,11 +1486,14 @@ could rest at `(0, ±0.66)` indefinitely. They now measure across the
 playfield and separately require the ball to rest on the crown, so a slow
 airborne ball above the rail is not kicked.
 
-Over 13 seeds of 60 s four-computer matches, each match now drains 28 to 32
-balls a minute, at most 6% of live samples are settled, and the longest
-settled stretch is 1.4 s. `tests/side-midpoint-flow.test.ts` covers ridge
-releases, rail-midpoint releases and a 30 s computer match; all three fail
-on the previous table. Three browser badge tests looked for a ball beyond
+Over 13 seeds of 60 s four-computer matches, each match now drains 29 to 33
+balls a minute, at most 4% of live samples are settled, and the longest
+settled stretch is 1.2 s. `tests/side-midpoint-flow.test.ts` covers ridge
+releases, rail-midpoint releases, two balls settled together in the throat
+and a 30 s computer match. All four fail on the previous table. The
+two-ball and outer ridge cases also fail with an earlier version of the
+throat kicker that rotated among settled balls and pushed a pair apart,
+which drove them into the lane rails. Three browser badge tests looked for a ball beyond
 94% of the frame width, which only the parked bay ball reached; they now use
 the ball waiting in seat 2's shooter lane at 93.8%. The routing-experiment
 fixtures that release balls inside the side bay predate the plugs, and the
@@ -1504,7 +1516,8 @@ within seconds of launch, and even four Hard computer players defending do
 not hold eight in open play within 10 s. The short pressure sample now
 requires every requested ball to reach open play during the sample and still
 reports the peak live count, which is 4 at seed 144. Long practice endurance
-runs keep the simultaneous live-ball requirement. The earlier 432,000-tick practice
+runs use the same criterion, since a single practice seat cannot hold eight
+balls in open play either. The earlier 432,000-tick practice
 soak figure of 97% of ticks at eight live balls was measured on the trapping
 table and no longer applies. The required eight-ball pressure workload still
 needs real multiball.

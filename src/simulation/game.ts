@@ -27,7 +27,7 @@ import {
   installCornerFillers,
   type CornerFiller,
 } from "../physics/corner-filler";
-import { installThroatPlugs } from "../physics/throat-plug";
+import { installThroatPlugs, ThroatKicker } from "../physics/throat-plug";
 import { KinematicFlipper } from "../physics/kinematic-flipper";
 import { SpinnerRotor } from "../physics/spinner-rotor";
 import { Diverter } from "../mechanisms/diverter";
@@ -99,18 +99,6 @@ export interface PresentationCue {
   player?: PlayerId;
   source: string;
 }
-/**
- * Kickers struck by the throat plugs: a slow ball that settles against a
- * plug is kicked back toward the table centre, angled across the midline
- * from the half of the plug it touches. Kicking toward its own half drives
- * it into the lane mouth beside it instead. Off the ridge, the crown
- * carries it on to a corner.
- */
-const THROAT_KICK = {
-  impulse: 0.05,
-  kickAngle: (50 * Math.PI) / 180,
-  maxSpeed: 0.1,
-};
 /** Experimental integrated core: physical table, shooter lanes, flippers and drain ledger. */
 export class GameSimulation {
   readonly world: RAPIER.World;
@@ -133,6 +121,10 @@ export class GameSimulation {
   readonly cornerFillers: CornerFiller[];
   /** Solids sealing the gap between the lane exits at each side midpoint. */
   readonly throatPlugs: CornerFiller[];
+  /** Sensed kickers clearing settled balls from in front of each plug. */
+  readonly throatKickers = ([-1, 1] as const).map(
+    (side) => new ThroatKicker(side),
+  );
   readonly kickers: SideKicker[];
   readonly bumpers: PopBumper[];
   readonly slings: Slingshot[];
@@ -365,15 +357,6 @@ export class GameSimulation {
         colliderFree: true,
         senseRadius: 0.02,
       }),
-      // The plugs between the lane exits at the side midpoints.
-      ...([-1, 1] as const).map(
-        (side, i) =>
-          new SideKicker(this.world, side, {
-            ...THROAT_KICK,
-            pockets: false,
-            hardware: this.throatPlugs[i].collider,
-          }),
-      ),
     ];
     this.lanes = players.map(
       (player) => new ShooterLane(this.world, player, true),
@@ -790,6 +773,7 @@ export class GameSimulation {
       bumpers: this.bumpers.map((bumper) => bumper.replayState()),
       slings: this.slings.map((sling) => sling.replayState()),
       kickers: this.kickers.map((kicker) => kicker.replayState()),
+      throatKickers: this.throatKickers.map((kicker) => kicker.replayState()),
       lanes: this.lanes.map((lane) => lane.replayState()),
       feeds: this.feeds.map((feed) => ({
         reservation: feed.reservationKind,
@@ -1314,6 +1298,7 @@ export class GameSimulation {
           }));
         for (const kicker of this.kickers)
           kicker.step(this.world, tick, liveBalls);
+        for (const kicker of this.throatKickers) kicker.step(tick, liveBalls);
         for (const ball of this.balls.values())
           if (
             ball.lane &&
