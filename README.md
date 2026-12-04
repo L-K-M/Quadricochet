@@ -108,6 +108,13 @@ builds the same APK on every push and uploads it as the `quadricochet-debug-apk`
 artifact. Install it with `adb install` or by sideloading. The APK is
 debug-signed. Release signing and store publishing are not set up.
 
+The APK carries two notice files: `assets/public/Third-Party-Notices.txt`
+for the npm packages, including Capacitor, and `assets/Android-Notices.txt`
+for the AndroidX and other Maven libraries packaged with it. The Android
+build generates the second file and fails if a packaged library does not
+declare the Apache License 2.0, so a new dependency with another license
+needs its notice added first.
+
 On a phone or tablet the lobby starts with Player 1 on the touch screen
 against three computer players. Any seat can switch to touch, a keyboard, a
 gamepad or a computer player.

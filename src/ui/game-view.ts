@@ -1818,6 +1818,9 @@ export class GameView {
       this.resize();
       this.prewarm(pendingArt);
       window.addEventListener("resize", this.guardedResize);
+      // A practice reset keeps the selection, including a seat whose device
+      // disconnected; ask for it again instead of starting play without it.
+      if (this.hasMissingDevice()) this.pause();
       this.animation = requestAnimationFrame(this.draw);
     } catch (error) {
       this.dispose();

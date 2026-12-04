@@ -51,3 +51,91 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+// Third-party notices for the Maven libraries packaged into the APK, written
+// to assets/Android-Notices.txt. The web build's Third-Party-Notices.txt
+// already covers the npm packages, including @capacitor/android. Every
+// library must declare a license this task recognizes, in its POM or a
+// parent POM, or the build fails; NOTICE files inside the libraries are
+// reproduced, as the Apache License 2.0 requires. licenses/Apache-2.0.txt is
+// the license text androidx.core:core:1.19.1 ships as
+// META-INF/androidx/core/core/LICENSE.txt (SHA-256 809fa1ed...47ab9c0).
+def noticesDir = layout.buildDirectory.dir("generated/notices")
+def apacheLicense = rootProject.file("licenses/Apache-2.0.txt")
+def androidNotices = tasks.register("androidNotices") {
+    inputs.file(apacheLicense)
+    outputs.dir(noticesDir)
+    doLast {
+        def isApache = { String name, String url ->
+            url.contains("apache.org/licenses/LICENSE-2.0") ||
+                (name.contains("Apache") && name.contains("2.0"))
+        }
+        def pomOf = { String notation ->
+            def config = configurations.detachedConfiguration(dependencies.create("${notation}@pom"))
+            config.transitive = false
+            new groovy.xml.XmlSlurper().parse(config.singleFile)
+        }
+        def licensesOf
+        licensesOf = { pom ->
+            def declared = pom.licenses.license.collect { [it.name.text().trim(), it.url.text().trim()] }
+            if (declared || !pom.parent.artifactId.text()) return declared
+            licensesOf(pomOf("${pom.parent.groupId.text()}:${pom.parent.artifactId.text()}:${pom.parent.version.text()}"))
+        }
+        // NOTICE files in a jar, or in the classes.jar of an aar.
+        def noticesIn
+        noticesIn = { InputStream stream ->
+            def found = []
+            def zip = new java.util.zip.ZipInputStream(stream)
+            for (def entry = zip.nextEntry; entry != null; entry = zip.nextEntry) {
+                def name = entry.name
+                if (name ==~ /(?i)(.*\/)?NOTICE(\.txt|\.md)?/) found << new String(zip.readAllBytes(), "UTF-8").trim()
+                else if (name == "classes.jar") found.addAll(noticesIn(new ByteArrayInputStream(zip.readAllBytes())))
+            }
+            found
+        }
+        def modules = ["debugRuntimeClasspath", "releaseRuntimeClasspath"].collectMany { name ->
+            configurations.getByName(name).incoming.resolutionResult.allComponents.collect { it.id }
+        }.findAll { it instanceof ModuleComponentIdentifier }
+            .collect { "${it.group}:${it.module}:${it.version}" }
+            .unique()
+            .sort()
+        def entries = []
+        def unknown = []
+        def notices = [:]
+        modules.each { notation ->
+            def pom = pomOf(notation)
+            def licenses = licensesOf(pom)
+            if (!licenses || !licenses.every { isApache(it[0], it[1]) }) {
+                unknown << "${notation}: ${licenses ?: 'no license declared'}"
+                return
+            }
+            entries << "${notation} (Apache License 2.0)"
+            def packaging = pom.packaging.text() ?: "jar"
+            if (packaging == "pom") return
+            def config = configurations.detachedConfiguration(dependencies.create("${notation}@${packaging}"))
+            config.transitive = false
+            config.singleFile.withInputStream { stream ->
+                noticesIn(stream).each { notices[it] = (notices[it] ?: []) + notation }
+            }
+        }
+        if (unknown)
+            throw new GradleException("Packaged libraries without a recognized license:\n" + unknown.join("\n"))
+        def out = noticesDir.get().file("Android-Notices.txt").asFile
+        out.parentFile.mkdirs()
+        out.text = [
+            "Quadricochet for Android packages the following libraries, each under",
+            "the Apache License 2.0, reproduced in full below.",
+            "",
+            *entries,
+            "",
+            *notices.collect { text, owners -> "NOTICE from ${owners.join(', ')}:\n\n${text}\n" },
+            "Apache License 2.0",
+            "",
+            apacheLicense.getText("UTF-8").trim(),
+            "",
+        ].join("\n")
+    }
+}
+// A plain directory: AGP rejects providers in its source-set API.
+android.sourceSets.main.assets.srcDir(noticesDir.get().asFile)
+tasks.named("preBuild").configure { dependsOn(androidNotices) }
