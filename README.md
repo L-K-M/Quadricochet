@@ -108,6 +108,14 @@ builds the same APK on every push and uploads it as the `quadricochet-debug-apk`
 artifact. Install it with `adb install` or by sideloading. The APK is
 debug-signed. Release signing and store publishing are not set up.
 
+`scripts/build.sh --install` runs the normal build, then builds the APK and
+installs it on every Android phone or tablet that `adb devices` lists as
+connected and authorized. Connect the phone over USB with USB debugging
+enabled, and accept the authorization prompt on the phone. Emulators are
+skipped; set `ANDROID_SERIAL` to install on one specific device or emulator.
+With no phone connected, the script says so and leaves the APK in place. It
+finds `adb` in the SDK's `platform-tools` or on `PATH`.
+
 On a phone or tablet the lobby starts with Player 1 on the touch screen
 against three computer players. Any seat can switch to touch, a keyboard, a
 gamepad or a computer player.
