@@ -1474,15 +1474,18 @@ follows the new row. The top and bottom perimeter kickers measured
 their 20 mm sense radius from a point 0.06 m high. The centre of a ball
 resting at the rail sits about 0.09 m high, so they never fired and a ball
 could rest at `(0, ±0.66)` indefinitely. They now measure across the
-playfield only.
+playfield and separately require the ball to rest on the crown, so a slow
+airborne ball above the rail is not kicked.
 
 Over 13 seeds of 60 s four-computer matches, each match now drains 28 to 32
 balls a minute, at most 6% of live samples are settled, and the longest
 settled stretch is 1.4 s. `tests/side-midpoint-flow.test.ts` covers ridge
 releases, rail-midpoint releases and a 30 s computer match; all three fail
-on the previous table. The routing-experiment fixtures that release balls
-inside the side bay predate the plugs, and the bay is no longer reachable
-from open play.
+on the previous table. Three browser badge tests looked for a ball beyond
+94% of the frame width, which only the parked bay ball reached; they now use
+the ball waiting in seat 2's shooter lane at 93.8%. The routing-experiment
+fixtures that release balls inside the side bay predate the plugs, and the
+bay is no longer reachable from open play.
 
 Enabling Rapier's internal-edge correction on the crown (§5.1) was tried
 and not adopted here. It removes the ghost contacts that threw balls upward,
@@ -1498,9 +1501,10 @@ The short CI soak (`--seed 144 --ticks 2400 --balls 8`) used to require
 eight simultaneously live balls. It met that only because launched balls
 parked in the side bays and stayed live. With the bays sealed, balls drain
 within seconds of launch, and even four Hard computer players defending do
-not hold eight in open play within 10 s. The soak now requires every
-requested ball to reach open play during the sample and still reports the
-peak live count, which is 4 at seed 144. The earlier 432,000-tick practice
+not hold eight in open play within 10 s. The short pressure sample now
+requires every requested ball to reach open play during the sample and still
+reports the peak live count, which is 4 at seed 144. Long practice endurance
+runs keep the simultaneous live-ball requirement. The earlier 432,000-tick practice
 soak figure of 97% of ticks at eight live balls was measured on the trapping
 table and no longer applies. The required eight-ball pressure workload still
 needs real multiball.

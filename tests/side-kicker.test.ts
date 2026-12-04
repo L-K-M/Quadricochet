@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { SideKicker } from "../src/physics/side-kicker";
+import { crownHeight } from "../src/table/crown";
 beforeAll(async () => {
   await RAPIER.init();
 });
@@ -205,3 +206,36 @@ it.each([2, 4])(
     }
   },
 );
+
+it("senses a ball resting at a perimeter midpoint but not one in the air above it", () => {
+  const world = new RAPIER.World({ x: 0, y: 0, z: 0 });
+  try {
+    const kicker = new SideKicker(world, 1, {
+      axis: "z",
+      pockets: false,
+      halfLength: 0.1,
+      maxSpeed: 0.1,
+      colliderFree: true,
+      senseRadius: 0.02,
+    });
+    const z = 0.6615,
+      resting = crownHeight(0, z) + 0.0135;
+    const body = world.createRigidBody(
+      RAPIER.RigidBodyDesc.dynamic()
+        .setTranslation(0, resting + 0.2, z)
+        .setCanSleep(false),
+    );
+    const collider = world.createCollider(
+      RAPIER.ColliderDesc.ball(0.0135).setMass(0.08),
+      body,
+    );
+    const ball = [{ id: "ball", body, collider }];
+    kicker.step(world, 0, ball);
+    expect(body.linvel().z).toBe(0);
+    body.setTranslation({ x: 0, y: resting, z }, true);
+    kicker.step(world, 1, ball);
+    expect(body.linvel().z).toBeLessThan(-0.5);
+  } finally {
+    world.free();
+  }
+});

@@ -3,8 +3,14 @@ import { ContactCoil } from "../mechanisms/coil";
 import type { PlayerId } from "../core/scoring";
 import { PocketKicker } from "./pocket-kicker";
 import { searchSwitchContact } from "./contact-switch";
+import { crownHeight } from "../table/crown";
 /** A ball this close to the kicker's centre line, metres, counts as centred. */
 const CENTRED = 0.02;
+/**
+ * Highest ball-centre height above the crown, metres, that a collider-free
+ * kicker treats as resting on the playfield: a 13.5 mm radius plus slack.
+ */
+const RESTING_ELEVATION = 0.025;
 /** Visible sensed boundary kicker for otherwise low-slope midpoint rail sections. */
 export class SideKicker {
   /** Null for collider-free variants, which sense balls by proximity instead. */
@@ -115,6 +121,10 @@ export class SideKicker {
       ...(this.colliderFree
         ? { colliderFree: true, senseRadius: this.senseRadius }
         : {}),
+      // An angled kicker's next centred kick depends on how many it fired.
+      ...(this.kickAngle !== 0
+        ? { kickAngle: this.kickAngle, kicks: this.kicks }
+        : {}),
     };
   }
   private kickDirection(offset: number): { x: number; y: number; z: number } {
@@ -180,13 +190,16 @@ export class SideKicker {
           this.axis === "x"
             ? { x: center.x, y: center.y, z: center.z + along }
             : { x: center.x + along, y: center.y, z: center.z };
-        // Measure across the playfield only: a ball resting against the
-        // rail sits about 30 mm above the plate's centre height, outside
-        // any sense radius small enough to stay at the rail. Only slow
-        // balls are sensed, so a ball in range is on the playfield.
-        const distance = Math.hypot(p.x - closest.x, p.z - closest.z);
+        // Measure across the playfield, and separately require the ball to
+        // rest on it: a ball against the rail sits about 30 mm above the
+        // plate's centre height, outside any sense radius small enough to
+        // stay at the rail.
+        const distance = Math.hypot(p.x - closest.x, p.z - closest.z),
+          elevation = p.y - crownHeight(p.x, p.z);
         if (
           distance <= this.senseRadius &&
+          elevation >= 0 &&
+          elevation <= RESTING_ELEVATION &&
           velocity <= this.maxSpeed &&
           p.y >= this.switchBottom
         )
