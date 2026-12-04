@@ -164,10 +164,22 @@ test("a stalled frame explains the performance pause and freezes the clock", asy
       { timeout: 10000 },
     )
     .toBeGreaterThan(commandsBeforeResume);
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await expect(page.locator("[data-pause-reason]")).toContainText(
-    "press launch or select Ready",
-  );
+  // The real clock stays on, so a slow runner can stall again before the
+  // click lands; the Pause button does nothing while already paused. Ready
+  // the seat again in that case and retry the manual pause.
+  const reason = page.locator("[data-pause-reason]");
+  await expect(async () => {
+    if ((await reason.count()) > 0) {
+      if (/press launch or select Ready/.test((await reason.textContent())!))
+        return;
+      await page.getByRole("button", { name: "Ready player 1" }).click();
+      await expect(reason).toHaveCount(0, { timeout: 5000 });
+    }
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await expect(reason).toContainText("press launch or select Ready", {
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 30000 });
 });
 
 test("the integration fixture keeps advancing through a slow rendered frame", async ({
