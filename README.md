@@ -41,7 +41,11 @@ before pressing it again in the new game.
 
 On a standard gamepad, use the left and right shoulders or triggers for the
 flippers and the south face button to launch. Hold launch to charge, then
-release it. Escape or the gamepad menu button pauses. Each player needs to
+release it. A seat set to "Touch screen" gets left, right and launch buttons
+beside the table: one touch seat splits them between both thumbs, and several
+get a cluster on their own side. A seat set to a computer player (Easy, Normal
+or Hard) plays itself; a match needs at least one person. Escape or the
+gamepad menu button pauses. Each player needs to
 confirm readiness before resuming. Tab and Enter are reserved for menu
 navigation. Practice is untimed and returns drained base balls to the chosen
 corner; a competitive match runs for three minutes and awards points to the
@@ -104,8 +108,9 @@ builds the same APK on every push and uploads it as the `quadricochet-debug-apk`
 artifact. Install it with `adb install` or by sideloading. The APK is
 debug-signed. Release signing and store publishing are not set up.
 
-Phones and tablets need a Bluetooth or USB gamepad or keyboard per seat until
-on-screen touch controls land.
+On a phone or tablet the lobby starts with Player 1 on the touch screen
+against three computer players. Any seat can switch to touch, a keyboard, a
+gamepad or a computer player.
 
 ## License
 
