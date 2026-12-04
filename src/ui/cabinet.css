@@ -38,7 +38,8 @@
     #6f767d 100%
   );
   --phenolic: linear-gradient(180deg, #fbf4e2 0%, #ece0c2 55%, #d8c9a4 100%);
-  --enamel-red: linear-gradient(180deg, #d94a33 0%, #c3301e 55%, #9c2416 100%);
+  /* Its lightest stop keeps ivory labels above 4.5:1 contrast. */
+  --enamel-red: linear-gradient(180deg, #c3301e 0%, #a82616 55%, #861b0f 100%);
   --brushed-steel: url("/assets/textures/brushed-steel-v1.png");
   --cabinet-stencil: url("/assets/ui/cabinet-stencil-v1.png");
   --score-card: url("/assets/ui/score-card-v1.png");

@@ -40,6 +40,16 @@ body {
 #app {
   width: 100%;
 }
+/* Plain screens (startup error, replay verifier) sit on an ivory card so
+   their text stays readable over the stenciled cabinet. */
+#app:not(:empty, :has(.lobby, .game-shell)) {
+  box-sizing: border-box;
+  width: min(100% - 2rem, 60rem);
+  padding: 1.5rem 2rem;
+  border-radius: 8px;
+  background: #f3e7c8;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 0.6);
+}
 .frame {
   position: relative;
   isolation: isolate;

@@ -282,9 +282,13 @@
     stroke 70ms ease-out;
 }
 
+/* Seat colors are pale on the ivory card, so a held control keeps its ink
+   stroke (well above 3:1 non-text contrast), moves, and glows in the seat
+   color. */
 .control-flipper.active,
 .control-launcher.active {
-  stroke: var(--seat, #ffe184);
+  filter: drop-shadow(0 0 3px var(--seat, #ffe184))
+    drop-shadow(0 0 6px var(--seat, #ffe184));
 }
 
 .control-left-upper {

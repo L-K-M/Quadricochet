@@ -22,28 +22,36 @@ export function formatClock(totalSeconds: number): string {
 export const SCORE_REELS = 5;
 
 /**
- * Writes `text` as score-reel drums, one per digit, the way an
- * electromechanical backbox shows a score. Leading blank reels read 0 like a
- * real reel bank but carry the zero in CSS only, so the element's text and
- * accessible name stay the plain number. Non-digits (the clock colon) become
- * separators between reels.
+ * Markup for `text` as score-reel drums, one per digit, the way an
+ * electromechanical backbox shows a score. Blank reels pad the number to
+ * `minReels` and read 0 like a real reel bank, but carry the zero in CSS
+ * only, so the element's text and accessible name stay the plain number. A
+ * leading minus sign stays in front of the padding; other non-digits (the
+ * clock colon) become separators between reels.
  */
-export function writeReels(
-  cell: HTMLElement,
-  text: string,
-  minReels = 0,
-): void {
-  const digits = [...text].filter((char) => char >= "0" && char <= "9").length;
-  const parts: string[] = [];
+export function reelMarkup(text: string, minReels = 0): string {
+  const sign = text.startsWith("-") ? "-" : "";
+  const body = text.slice(sign.length);
+  const digits = [...body].filter((char) => char >= "0" && char <= "9").length;
+  const parts: string[] = sign ? [`<span class="reel-gap">-</span>`] : [];
   for (let i = digits; i < minReels; i++)
     parts.push('<span class="reel blank" aria-hidden="true"></span>');
-  for (const char of text)
+  for (const char of body)
     parts.push(
       char >= "0" && char <= "9"
         ? `<span class="reel">${char}</span>`
         : `<span class="reel-gap">${char}</span>`,
     );
-  cell.innerHTML = parts.join("");
+  return parts.join("");
+}
+
+/** Writes `text` into `cell` as score reels; see reelMarkup. */
+export function writeReels(
+  cell: HTMLElement,
+  text: string,
+  minReels = 0,
+): void {
+  cell.innerHTML = reelMarkup(text, minReels);
 }
 
 function scorePlate(player: PlayerId, side: "left" | "right"): string {

@@ -979,18 +979,18 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "HUD score plates and cabinet clock numerals",
-      "byteBudget": 3234,
+      "byteBudget": 3628,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
       "revision": 6,
-      "sha256": "5cc2b32f9351783ec0325461f5491a3d58d4d1cb510d215b8789164956692639",
-      "rightsNotes": "Project-authored UI code; Unlicense. The numerals render in Barlow Condensed (SIL Open Font License 1.1), bundled from the pinned @fontsource/barlow-condensed runtime dependency and listed in the third-party notices.",
+      "sha256": "a349f158b9107a2afc061cc98bdb21794a8ed46c7dd4f84c1f48bac02239298e",
+      "rightsNotes": "Project-authored UI code; Unlicense. The score reels and labels render in Oswald, the backglass title in Shrikhand and card text in Courier Prime (all SIL Open Font License 1.1), bundled from the pinned @fontsource/oswald, @fontsource/shrikhand and @fontsource/courier-prime runtime dependencies and listed in the third-party notices.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-01",
-        "notes": "Updated after the renderable-collider and deterministic test-clock fixes; typography and DOM unchanged."
+        "date": "2026-12-04",
+        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Inspected in Chromium at 1280x720 and 1920x1080."
       }
     },
     {
@@ -1014,8 +1014,8 @@
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-01",
-        "notes": "Updated after the renderable-collider and deterministic test-clock fixes; typography and DOM unchanged."
+        "date": "2026-12-04",
+        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Inspected in Chromium at 1280x720 and 1920x1080."
       }
     },
     {
