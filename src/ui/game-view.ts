@@ -2114,8 +2114,9 @@ export class GameView {
         this.audio.stopRolling();
       }
       if (!this.paused) this.audio.play(cues);
-      // The jukebox plays while the match is live and the window has focus;
-      // pause, a hidden tab or a blurred window silence it.
+      // Like an arcade jukebox, the music keeps playing from the countdown
+      // through the results screen; pause, a hidden tab or a blurred window
+      // silence it, and leaving the game view stops it.
       this.audio.setMusicPlaying(
         !this.paused && !document.hidden && document.hasFocus(),
       );

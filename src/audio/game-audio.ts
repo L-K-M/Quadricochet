@@ -163,7 +163,7 @@ export class GameAudio {
     this.mixer.stop();
     this.music?.setPlaying(false);
   }
-  /** Idempotent; called every frame with whether the match is live. */
+  /** Idempotent; called every frame with whether music should play. */
   setMusicPlaying(wanted: boolean): void {
     if (!this.disposed) this.music?.setPlaying(wanted);
   }

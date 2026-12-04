@@ -67,7 +67,7 @@ export class JukeboxMusic {
     element.addEventListener("ended", this.onEnded);
     element.addEventListener("error", this.onError);
   }
-  /** Idempotent; the view calls it every frame with whether play is live. */
+  /** Idempotent; the view calls it every frame with whether music should play. */
   setPlaying(wanted: boolean): void {
     if (this.disposed || wanted === this.wanted) return;
     this.wanted = wanted;
