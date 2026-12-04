@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The four seat badges: amber triangle, cyan square, magenta diamond and
+     green circle, drawn inside the adaptive icon's 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#E8AA43"
+        android:pathData="M42,32 L52,50 L32,50 Z"
+        android:strokeColor="#221912"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#49C8DC"
+        android:pathData="M57,33 h18 v18 h-18 Z"
+        android:strokeColor="#221912"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#E15CA3"
+        android:pathData="M42,56 L52,66 L42,76 L32,66 Z"
+        android:strokeColor="#221912"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#74CB81"
+        android:pathData="M57,66 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0 Z"
+        android:strokeColor="#221912"
+        android:strokeWidth="2" />
+</vector>

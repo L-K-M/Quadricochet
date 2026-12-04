@@ -93,6 +93,20 @@ The complete PR gate is `npm run check`, `npm run test:browser`,
 `npm run test:production`, and
 `npm run soak -- --seed 144 --ticks 2400 --balls 8`.
 
+### Android
+
+`scripts/android.sh` (or `npm run android:apk`) wraps the production web
+build in a [Capacitor](https://capacitorjs.com/) shell and builds a debug APK at
+`android/app/build/outputs/apk/debug/app-debug.apk`. It needs JDK 21 and an
+Android SDK, found through `ANDROID_HOME` or `android/local.properties`. The
+game runs offline from files inside the APK, in landscape and full screen. CI
+builds the same APK on every push and uploads it as the `quadricochet-debug-apk`
+artifact. Install it with `adb install` or by sideloading. The APK is
+debug-signed. Release signing and store publishing are not set up.
+
+Phones and tablets need a Bluetooth or USB gamepad or keyboard per seat until
+on-screen touch controls land.
+
 ## License
 
 Quadricochet's own code, rules, documents and original game data are released into the public domain under the [Unlicense](LICENSE). Runtime dependencies, generated or authored production assets, and engine components keep their own licenses and notices; release artifacts must carry those notices.

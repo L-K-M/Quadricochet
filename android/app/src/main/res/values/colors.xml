@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The page background behind the stenciled cabinet art (src/style.css). -->
+    <color name="cabinet">#2B1D12</color>
+</resources>
