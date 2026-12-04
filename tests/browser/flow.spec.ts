@@ -2665,7 +2665,8 @@ test("practice refuses a computer in the practice seat", async ({ page }) => {
 test("computer players take seats and leave pause and rematch to the people", async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  // Advancing a whole match takes most of a minute on hosted CI runners.
+  test.setTimeout(180000);
   await page.goto("/");
   const ready = page
     .locator('[data-player="1"]')
