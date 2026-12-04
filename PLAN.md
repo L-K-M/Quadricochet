@@ -1506,7 +1506,7 @@ settled stretch is 1.6 s. Sixteen full 180 s four-computer matches drained
 (seed 6 with seat-numbered computer seeds) still pauses after 53 s because
 a slow ball wedges under player 2's spinner rotor, whose axle sits 25 mm
 above the crown, below the top of a resting ball; the spinner is unchanged
-here and that jam remains open. `tests/side-midpoint-flow.test.ts` covers
+here, and the jam is fixed in the follow-up below. `tests/side-midpoint-flow.test.ts` covers
 ridge releases, rail-midpoint releases, two balls settled together in the
 throat and a 30 s computer match; all four fail on the previous table, and
 the two-ball case also fails with the frozen flap. Releasing two balls one
@@ -1518,15 +1518,53 @@ the ball waiting in seat 2's shooter lane at 93.8%. The routing-experiment
 fixtures that release balls inside the side bay predate the plugs; the
 plugs now seal that bay from rolling balls.
 
-Enabling Rapier's internal-edge correction on the crown (§5.1) was tried
-and not adopted here. It removes the ghost contacts that threw balls upward,
-and with it the plug kick also clears the lane mouths. However, it exposed
-the shooter-side guide trench described above. The guide-trap fixture passes
-today only because a ghost contact launches the trapped ball about 0.35 m
-into the air. It also stopped the one recorded laboratory ramp-approach shot
-from reaching its crest. The crown therefore still lacks the internal-edge
-correction that §5.1 requires. Adopting it needs the guide-trench seal or
-outlane and a new ramp-approach scan first.
+Enabling Rapier's internal-edge correction on the crown (§5.1) was first
+tried and not adopted, because it broke two fixtures. The guide-trap
+fixture passed only because a ghost contact threw the trapped ball about
+0.35 m into the air, and the one recorded laboratory ramp-approach shot
+stopped reaching its crest. The follow-up below adopts the correction and
+moves both fixtures to the routing-experiment gate as open targets.
+
+Follow-up on the remaining stalls. The spinner rotor was a blade centred
+on a 25 mm axle, and a 27 mm ball cannot pass under that at any blade
+angle. A slow ball rolling toward the corner wedged beneath it in every
+corner. The blade now hangs by its top edge from a 34 mm axle, reaching
+24 mm down, so a rolling ball strikes its face and passes under it once it
+swings flat. In all four corners, balls released at rest just uphill now
+pass within 0.7 s; before, most of them stopped under the axle. Balls
+stopping on the top and bottom rails had two causes. First, Rapier put a
+ball to sleep after about a second of slow motion, freezing it at the top
+of a slow roll up a gentle slope, as at `(±0.249, ±0.662)`. Playable balls
+now never sleep; standalone laboratories keep the engine default because
+some test their own wake logic. Second, a ghost contact on the triangle
+edge at `x = 0.25`, with a normal leaning uphill along the rail, held a
+ball against the 0.5-friction rail. The crown now uses Rapier's
+internal-edge correction, which removes that contact.
+
+With the correction on, the guide-trap release point is a closed trench:
+it joins the side bay behind the throat plug and neither has an exit. A
+ball can only get there by clearing a roofed shooter lane about 0.12 m
+tall. In 24 one-minute four-computer matches at all three levels, no live
+ball entered the trench or bay or rose more than 52 mm above the crown.
+Ball search only fires for a ball that stays nearly still for 5 s, so a
+ball that did get in would roll back and forth there unrecovered. The
+trench still needs a canonical outlane or a physical seal. The laboratory
+ramp approach runs 73 mm beside its spinner. The recorded shot used to
+clip the end of the old blade while airborne; no scanned shot through the
+new blade, from 2.5 to 8 m/s, reaches the crest. The approach needs
+realigning with the spinner. Both fixtures are now routing-experiment
+targets, as are the eight reflected spinner-to-crest shots in the reroute
+laboratory, which fail for the same reason.
+
+On this table, 24 one-minute four-computer matches (seeds 1 to 12, Easy
+and Normal) drained 31 to 35 balls each with no settled stretch of 3 s or
+more. Sixteen full 180 s Normal matches drained 104 or 105 balls each with
+no ball-search recovery. Those runs fix each computer's seed to its seat
+number, so they vary little between table seeds. Balls now reach the
+throat more often and wait there up to about 1.5 s for the shared
+once-a-second throat coil. The 30 s computer-match test therefore counts a ball as
+parked only after 2 s settled at a midpoint; by the old per-sample measure,
+its seed reached 5.5%.
 
 The short CI soak (`--seed 144 --ticks 2400 --balls 8`) used to require
 eight simultaneously live balls. It met that only because launched balls

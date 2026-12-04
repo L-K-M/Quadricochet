@@ -7,6 +7,7 @@ import { FLIPPER_STROKE } from "../physics/flipper";
 import {
   createCrownWorld,
   spawnSteelBall,
+  BallSleep,
   BALL_RADIUS,
   type SteelBall,
 } from "./physics/crownWorld";
@@ -1571,7 +1572,11 @@ export class GameSimulation {
       try {
         // Keep the old fully covered body until the replacement and its
         // controller have both started successfully.
-        physics = spawnSteelBall(this.world, this.feeds[seat - 1].ballStart);
+        physics = spawnSteelBall(
+          this.world,
+          this.feeds[seat - 1].ballStart,
+          BallSleep.Never,
+        );
         controller.begin({ id: next.ballId, ...physics }, tick);
       } catch (error) {
         try {
@@ -1651,7 +1656,7 @@ export class GameSimulation {
     const start = overflow
       ? this.serviceOverflows[seat - 1].ballStart
       : this.serviceTrays[seat - 1].ballStart;
-    const physics = spawnSteelBall(this.world, start);
+    const physics = spawnSteelBall(this.world, start, BallSleep.Never);
     if (overflow) {
       try {
         this.serviceOverflows[seat - 1].reserve({ id, ...physics });
@@ -2250,6 +2255,7 @@ export class GameSimulation {
       const physics = spawnSteelBall(
         this.world,
         this.lanes[seat - 1].ballPosition(),
+        BallSleep.Never,
       );
       this.balls.set(serve.ballId, {
         id: serve.ballId,

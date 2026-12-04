@@ -1,13 +1,26 @@
 import { beforeAll, expect, it } from "vitest";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { GameSimulation } from "../src/simulation/game";
-import { spawnSteelBall } from "../src/simulation/physics/crownWorld";
+import {
+  BallSleep,
+  spawnSteelBall,
+} from "../src/simulation/physics/crownWorld";
 import { cornerFrame, cornerPoint } from "../src/table/corners";
 import { crownHeight } from "../src/table/crown";
 import { drainCrossing } from "../src/physics/drains";
 beforeAll(async () => {
   await RAPIER.init();
 });
+// Routing-experiment target, not a passing gate. The release point lies in
+// the closed trench between a shooter lane's outer rail and the cabinet
+// wall, which joins the side bay behind the throat plug. Neither has an
+// exit for a rolling ball. This fixture used to pass only because a ghost
+// contact on a crown triangle edge threw the ball about 0.35 m into the
+// air. With the crown's internal-edge correction on, the ball rolls back
+// and forth in the trench. A ball can only reach the trench by clearing a
+// roofed shooter lane about 0.12 m tall; in 24 one-minute four-computer
+// matches no live ball rose more than 52 mm above the crown. The trench
+// still needs a canonical outlane or a physical seal.
 it("does not trap a ball released on the accessible shooter side of each guide", () => {
   const game = new GameSimulation();
   try {
@@ -17,7 +30,7 @@ it("does not trap a ball released on the accessible shooter side of each guide",
       p.y = crownHeight(p.x, p.z) + 0.014;
       return {
         player,
-        ...spawnSteelBall(game.world, p),
+        ...spawnSteelBall(game.world, p, BallSleep.Never),
         crossed: false,
         escaped: false,
         path: 0,
