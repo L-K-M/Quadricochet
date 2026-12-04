@@ -3,19 +3,23 @@ import type { PlayerId } from "../core/scoring";
 export type Device =
   | { kind: "keyboard"; layout: PlayerId }
   | { kind: "gamepad"; index: number }
+  /** On-screen buttons beside the table; one screen serves any number of seats. */
+  | { kind: "touch" }
   /** A computer player; it owns no hardware, so any number may play. */
   | { kind: "computer"; level: ComputerLevel };
 interface Seat {
   device: Device | null;
   ready: boolean;
 }
-/** Form value for a device, e.g. "keyboard:2", "gamepad:0", "computer:hard". */
+/** Form value for a device, e.g. "keyboard:2", "gamepad:0", "touch", "computer:hard". */
 export function deviceValue(device: Device): string {
   switch (device.kind) {
     case "keyboard":
       return `keyboard:${device.layout}`;
     case "gamepad":
       return `gamepad:${device.index}`;
+    case "touch":
+      return "touch";
     case "computer":
       return `computer:${device.level}`;
   }
@@ -28,13 +32,14 @@ export function parseDeviceValue(value: string): Device | null {
     return { kind, layout: number as PlayerId };
   if (kind === "gamepad" && Number.isInteger(number) && number >= 0 && raw)
     return { kind, index: number };
+  if (kind === "touch" && value === "touch") return { kind };
   const level = COMPUTER_LEVELS.find((candidate) => candidate === raw);
   if (kind === "computer" && level) return { kind, level };
   return null;
 }
-/** Identity of a shared physical device, or null for computer seats. */
+/** Identity of an exclusive physical device, or null for shareable seats. */
 function deviceKey(device: Device): string | null {
-  if (device.kind === "computer") return null;
+  if (device.kind === "computer" || device.kind === "touch") return null;
   return device.kind === "keyboard"
     ? `keyboard:${device.layout}`
     : `gamepad:${device.index}`;

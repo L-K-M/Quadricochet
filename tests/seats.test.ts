@@ -67,3 +67,38 @@ describe("computer seats", () => {
     ).toThrow();
   });
 });
+
+describe("touch seats", () => {
+  it("lets one screen serve several seats that each need a person to ready", () => {
+    const seats = new Seats();
+    seats.assign(1, { kind: "touch" });
+    seats.assign(2, { kind: "touch" });
+    expect(seats.get(1).ready).toBe(false);
+    seats.ready(1);
+    seats.clearReadiness();
+    expect(seats.get(1).ready).toBe(false);
+    expect(seats.isComputer(1)).toBe(false);
+    expect(parseDeviceValue(deviceValue({ kind: "touch" }))).toEqual({
+      kind: "touch",
+    });
+    expect(parseDeviceValue("touch:1")).toBeNull();
+  });
+
+  it("records on-screen buttons like any device's", () => {
+    const observer = new InputObserver([
+      { kind: "touch" },
+      { kind: "touch" },
+      { kind: "keyboard", layout: 3 },
+      null,
+    ]);
+    observer.touch(2, { left: false, right: false, launch: true }, 1);
+    observer.touch(1, { left: false, right: true, launch: false }, 2);
+    expect(observer.consume(7)).toEqual([
+      { tick: 7, sequence: 0, player: 2, action: "launch", pressed: true },
+      { tick: 7, sequence: 1, player: 1, action: "right", pressed: true },
+    ]);
+    expect(() =>
+      observer.touch(3, { left: true, right: false, launch: false }, 3),
+    ).toThrow();
+  });
+});

@@ -30,6 +30,14 @@ export interface LobbyStart {
 }
 const players: PlayerId[] = [1, 2, 3, 4];
 /** Semantic lobby. The caller owns device polling and game lifecycle. */
+/** The primary and every other pointer is coarse: a phone or tablet. */
+function touchOnlyScreen(): boolean {
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(any-pointer: coarse)").matches &&
+    !window.matchMedia("(any-pointer: fine)").matches
+  );
+}
 export class Lobby {
   private seats = new Seats();
   private assignments: (Device | null)[] = [null, null, null, null];
@@ -73,11 +81,21 @@ export class Lobby {
     initialMessage?: string,
   ) {
     if (initialMessage) this.message = initialMessage;
+    const touchOnly = touchOnlyScreen();
     for (const player of players) {
-      const device: Device = { kind: "keyboard", layout: player };
+      // Without a keyboard or mouse (a phone or tablet), keyboard seats are
+      // unplayable, so one person plays on screen against computer players.
+      const device: Device = !touchOnly
+        ? { kind: "keyboard", layout: player }
+        : player === 1
+          ? { kind: "touch" }
+          : { kind: "computer", level: ComputerLevel.Normal };
       this.seats.assign(player, device);
       this.assignments[player - 1] = device;
     }
+    if (touchOnly && !initialMessage)
+      this.message =
+        "Player 1 plays on screen against three computer players. Change any seat below, then ready up.";
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
@@ -219,7 +237,7 @@ export class Lobby {
       const launcherX = launcherSide === "right" ? 116 : 4;
       seat.innerHTML = `
         <legend><span class="enamel" data-seat="${player}" aria-hidden="true"></span>Player ${player} ${SEAT_GLYPHS[player]} ${SEAT_NAMES[player]}</legend>
-        <label>Device <select data-device><option value="">Choose device</option>${players.map((p) => `<option value="keyboard:${p}">Keyboard ${p}</option>`).join("")}${this.connectedPads.map((i) => `<option value="gamepad:${i}">Gamepad ${i + 1}</option>`).join("")}<optgroup label="Computer player">${COMPUTER_LEVELS.map((level) => `<option value="computer:${level}">Computer (${COMPUTER_LEVEL_NAMES[level]})</option>`).join("")}</optgroup></select></label>
+        <label>Device <select data-device><option value="">Choose device</option>${players.map((p) => `<option value="keyboard:${p}">Keyboard ${p}</option>`).join("")}${this.connectedPads.map((i) => `<option value="gamepad:${i}">Gamepad ${i + 1}</option>`).join("")}<option value="touch">Touch screen</option><optgroup label="Computer player">${COMPUTER_LEVELS.map((level) => `<option value="computer:${level}">Computer (${COMPUTER_LEVEL_NAMES[level]})</option>`).join("")}</optgroup></select></label>
         <p class="seat-test">Test: <span data-check="left">Left</span> · <span data-check="right">Right</span> · <span data-check="launch">Launch</span></p>
         <p class="seat-progress muted" data-seat-progress></p>
         <svg class="control-diagram" viewBox="0 0 120 72" role="img" aria-label="Looking inward from your corner: left and right each move two flippers. The launcher is on your ${launcherSide}."><path class="control-outline" d="M 6 7 H 114 V 67 H 6 Z M 58 7 V 15"/><path class="control-flipper control-left-upper" data-diagram="left" d="M 12 22 L 41 16"/><path class="control-flipper control-right-upper" data-diagram="right" d="M 108 22 L 79 16"/><path class="control-flipper control-left-lower" data-diagram="left" d="M 12 50 L 48 57"/><path class="control-flipper control-right-lower" data-diagram="right" d="M 108 50 L 72 57"/><path class="control-launcher" data-diagram="launch" d="M ${launcherX} 56 V 34"/></svg>
@@ -247,7 +265,9 @@ export class Lobby {
           this.message =
             device.kind === "computer"
               ? `Player ${player} is a computer player (${COMPUTER_LEVEL_NAMES[device.level]}).`
-              : `Player ${player} assigned; test controls and ready.`;
+              : device.kind === "touch"
+                ? `Player ${player} plays with on-screen buttons; select Ready.`
+                : `Player ${player} assigned; test controls and ready.`;
         } catch {
           this.message = "That device is already assigned to another seat.";
         }
@@ -263,9 +283,7 @@ export class Lobby {
       ready.textContent = this.seats.get(player).ready ? "Ready ✓" : "Ready";
       if (current?.kind === "computer") seat.classList.add("computer");
       ready.disabled =
-        this.seats.get(player).ready ||
-        !current ||
-        this.tested[player - 1].size < 3;
+        this.seats.get(player).ready || !this.controlsChecked(player);
       ready.addEventListener("click", () => {
         this.seats.ready(player);
         this.message = `Player ${player} ready.`;
@@ -384,6 +402,12 @@ export class Lobby {
       "[data-ready]:not(:disabled), [data-start]:not(:disabled), [data-device]",
     );
   }
+  /** A seat may ready once its device is assigned and, if physical, tested. */
+  private controlsChecked(player: PlayerId): boolean {
+    const device = this.assignments[player - 1];
+    if (!device) return false;
+    return device.kind === "touch" || this.tested[player - 1].size >= 3;
+  }
   private updateChecks(): void {
     const heldFlippers: string[] = [];
     for (const player of players) {
@@ -392,6 +416,22 @@ export class Lobby {
         `[data-player="${player}"]`,
       );
       if (!section) continue;
+      if (device?.kind === "touch") {
+        // The buttons only exist beside the table, so there is nothing to
+        // press here; Ready is the person's confirmation.
+        for (const action of ["left", "right", "launch"] as const)
+          section.querySelector<HTMLElement>(
+            `[data-check="${action}"]`,
+          )!.textContent = action;
+        const progress = section.querySelector<HTMLElement>(
+          "[data-seat-progress]",
+        );
+        if (progress)
+          progress.textContent = "Touch buttons appear beside the table.";
+        const ready = section.querySelector<HTMLButtonElement>("[data-ready]");
+        if (ready && !this.seats.get(player).ready) ready.disabled = false;
+        continue;
+      }
       if (device?.kind === "computer") {
         // Nothing to test: the computer presses these controls itself.
         for (const action of ["left", "right", "launch"] as const)
@@ -430,7 +470,7 @@ export class Lobby {
       }
       const ready = section.querySelector<HTMLButtonElement>("[data-ready]");
       if (ready && !this.seats.get(player).ready)
-        ready.disabled = !device || this.tested[player - 1].size < 3;
+        ready.disabled = !this.controlsChecked(player);
       const progress = section.querySelector<HTMLElement>(
         "[data-seat-progress]",
       );

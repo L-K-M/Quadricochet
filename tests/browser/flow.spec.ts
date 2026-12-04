@@ -3420,3 +3420,120 @@ test("holding a seat's launch key shows its power meter and grows the fill", asy
     )
     .toBe(true);
 });
+
+test("a touch seat plays with on-screen buttons beside the table", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const seat = page.locator('[data-player="1"]');
+  await seat.locator("[data-device]").selectOption("touch");
+  // Nothing to press in the lobby: Ready is the person's confirmation.
+  await seat.getByRole("button", { name: "Ready", exact: true }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  await expect(page.locator(".game-shell")).toHaveClass(/has-touch/);
+  const pads = page.locator(".touch-pad[data-touch-layout='handheld']");
+  await expect(pads).toHaveCount(2);
+  await expect(pads.first().locator(".touch-button")).toHaveText(["◀ Left"]);
+  await expect(pads.last().locator(".touch-button")).toHaveText([
+    "Right ▶",
+    "Launch",
+  ]);
+
+  // The latest applied state of one of seat 1's actions.
+  const latest = (action: string) =>
+    page.evaluate(
+      (wanted) =>
+        window
+          .__quadricochetFixture!.appliedCommands()
+          .filter((c) => c.player === 1 && c.action === wanted)
+          .at(-1)?.pressed ?? false,
+      action,
+    );
+  const right = page.getByRole("button", { name: "Player 1 right flipper" });
+  const box = (await right.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(right).toHaveClass(/active/);
+  await expect.poll(() => latest("right"), { timeout: 10000 }).toBe(true);
+  await page.mouse.up();
+  await expect(right).not.toHaveClass(/active/);
+  await expect.poll(() => latest("right"), { timeout: 10000 }).toBe(false);
+
+  // The on-screen launch acknowledges a pause, like a launch key.
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  const launch = page.getByRole("button", { name: "Player 1 launch" });
+  const launchBox = (await launch.boundingBox())!;
+  await page.mouse.move(
+    launchBox.x + launchBox.width / 2,
+    launchBox.y + launchBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator("[data-overlay]")).toContainText(/^[123]$/);
+});
+
+test("several touch seats each get a cluster on their own side", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const player of [1, 3]) {
+    const seat = page.locator(`[data-player="${player}"]`);
+    await seat.locator("[data-device]").selectOption("touch");
+    await seat.getByRole("button", { name: "Ready", exact: true }).click();
+  }
+  await page
+    .getByRole("button", { name: "Computer takes unready seats" })
+    .click();
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  await expect(
+    page.locator(".touch-pad[data-touch-column='left'] .touch-cluster"),
+  ).toHaveAttribute("data-seat-color", "1");
+  await expect(
+    page.locator(".touch-pad[data-touch-column='right'] .touch-cluster"),
+  ).toHaveAttribute("data-seat-color", "3");
+  await expect(page.locator(".touch-button")).toHaveCount(6);
+});
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 915, height: 412 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  test("one person plays on screen against computers and the table fits", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.locator('[data-player="1"] [data-device]')).toHaveValue(
+      "touch",
+    );
+    for (const player of [2, 3, 4])
+      await expect(
+        page.locator(`[data-player="${player}"] [data-device]`),
+      ).toHaveValue("computer:normal");
+    await page
+      .locator('[data-player="1"]')
+      .getByRole("button", { name: "Ready", exact: true })
+      .tap();
+    await page.getByRole("button", { name: "Start four-player match" }).tap();
+    await expect(page.locator(".touch-button")).toHaveCount(3);
+    const fits = await page.evaluate(() => {
+      const shell = document.querySelector(".game-shell")!;
+      const frame = document
+        .querySelector(".game-frame")!
+        .getBoundingClientRect();
+      return {
+        scrolls: document.documentElement.scrollHeight > window.innerHeight,
+        bottom: shell.getBoundingClientRect().bottom,
+        frameWidth: frame.width,
+      };
+    });
+    expect(fits.scrolls).toBe(false);
+    expect(fits.bottom).toBeLessThanOrEqual(412);
+    // Slim rails leave most of the height to the playfield.
+    expect(fits.frameWidth).toBeGreaterThan(520);
+  });
+});
