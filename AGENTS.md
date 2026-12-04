@@ -38,6 +38,7 @@ npm ci
 npm run check:foundation
 scripts/build.sh
 scripts/build.sh --check
+scripts/build.sh --install   # also builds the APK and installs it over adb
 scripts/release.sh --check
 ```
 
