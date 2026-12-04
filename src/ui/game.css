@@ -647,6 +647,56 @@
   }
 }
 
+/* Very short landscape screens, such as a phone with its browser bars
+   showing: rails shrink further so a 15rem-tall screen fits the cabinet
+   without scrolling. The 21rem floor keeps the playfield at least 20rem
+   wide on anything shorter, which then scrolls instead. */
+@media (orientation: landscape) and (max-height: 17.5rem) {
+  .game-shell {
+    width: min(100%, max(21rem, calc((100dvh - 3.75rem) * 16 / 9 + 1rem)));
+    padding: 0.125rem 0.5rem;
+  }
+  .game-shell.has-touch {
+    width: min(
+      100%,
+      calc(
+        max(21rem, (100dvh - 3.75rem) * 16 / 9 + 1rem) + 2 *
+          (var(--touch-column) + var(--touch-gap))
+      )
+    );
+  }
+  .rail {
+    min-height: 1.75rem;
+    padding: 0 1rem;
+  }
+  .score-plate,
+  .hud-clock {
+    height: 1.6rem;
+  }
+  /* Too short for a label above the reels. The enamel badge still marks
+     each seat on screen; the label stays for assistive technology. */
+  .plate-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .plate-score,
+  .hud-clock .plate-score {
+    margin-top: 0;
+    font-size: 1rem;
+  }
+  .hud-clock {
+    min-width: 4.5rem;
+  }
+  .game-actions .cab-button::before {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+}
+
 /* "Reduce flashes and trails" covers DOM flashes and motion only; render
    quality (shadows, reflections, pixel ratio) belongs to the Quality preset.
    The rule is blanket and !important so later HUD, countdown or overlay
