@@ -146,7 +146,7 @@ export class SettingsView {
           <fieldset>
             <legend>Audio and display</legend>
             <label>Master volume <input type="range" min="0" max="1" step="0.05" data-volume="master"></label>
-            <label>Music volume (no track in this build) <input type="range" min="0" max="1" step="0.05" data-volume="music"></label>
+            <label>Music volume <input type="range" min="0" max="1" step="0.05" data-volume="music"></label>
             <label>Mechanical volume <input type="range" min="0" max="1" step="0.05" data-volume="mechanical"></label>
             <label><input type="checkbox" data-toggle="muted"> Mute</label>
             <label><input type="checkbox" data-toggle="reducedEffects"> Reduce flashes and trails</label>

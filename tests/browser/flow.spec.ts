@@ -777,6 +777,39 @@ test("draft sounds fall back to WAV when compressed decoding fails", async ({
     .toBeGreaterThan(before);
   await page.keyboard.up("q");
 });
+test("the jukebox plays while practice is live and stops on pause", async ({
+  page,
+}) => {
+  // Record what the media element is asked to play without decoding audio.
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    (window as unknown as { __music: string[] }).__music = log;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      log.push(`play ${this.src.split("/").pop()}`);
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () {
+      log.push("pause");
+    };
+  });
+  await page.goto("/");
+  const seat = page.locator('[data-player="1"]');
+  for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await seat.getByRole("button", { name: "Ready" }).click();
+  const music = () =>
+    page.evaluate(() => (window as unknown as { __music: string[] }).__music);
+  expect(await music()).toEqual([]);
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect
+    .poll(music)
+    .toContainEqual(
+      expect.stringMatching(/^play music-rock-and-roll\.(opus|wav)$/),
+    );
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await music()).at(-1)).toBe("pause");
+});
+
 test("keyboard practice lobby, pause and exit", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));

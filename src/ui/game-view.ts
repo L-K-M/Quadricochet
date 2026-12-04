@@ -2114,6 +2114,11 @@ export class GameView {
         this.audio.stopRolling();
       }
       if (!this.paused) this.audio.play(cues);
+      // The jukebox plays while the match is live and the window has focus;
+      // pause, a hidden tab or a blurred window silence it.
+      this.audio.setMusicPlaying(
+        !this.paused && !document.hidden && document.hasFocus(),
+      );
     });
     if (!this.paused && this.preferences.vibration)
       for (const cue of cues) {
