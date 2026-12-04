@@ -248,6 +248,12 @@
   font-size: 0.86rem;
 }
 
+/* A computer seat has nothing to test, so its test line and diagram fade. */
+.lobby fieldset.computer .seat-test,
+.lobby fieldset.computer .control-diagram {
+  opacity: 0.45;
+}
+
 .seat-progress {
   min-height: 1.2em;
   margin: 0.2rem 0 0;
