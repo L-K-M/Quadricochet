@@ -605,6 +605,8 @@ export class GameView {
         .classList.toggle("reduced-effects", preferences.reducedEffects);
       this.syncTouchPads();
     } catch (error) {
+      // The pads' window listener would outlive a view that never starts.
+      this.touchPads?.dispose();
       try {
         this.game.dispose();
       } catch {
@@ -624,6 +626,8 @@ export class GameView {
         antialias: preferences.quality !== "low",
       });
     } catch (error) {
+      // The pads' window listener would outlive a view that never starts.
+      this.touchPads?.dispose();
       try {
         this.game.dispose();
       } catch {
