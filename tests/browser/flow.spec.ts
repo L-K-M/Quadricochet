@@ -306,16 +306,18 @@ for (const viewport of ["narrow", "short"] as const) {
         .evaluate((frame) => frame.getBoundingClientRect().width);
       expect(frameWidth).toBeGreaterThanOrEqual(320);
     }
+    // After its first drain, seat 2's ball is fed back and waits in the
+    // shooter lane at about 93.8% of the frame width.
     const result = await page.evaluate(() => {
       const frame = document.querySelector<HTMLElement>("[data-frame]")!;
       let foundEdge = false;
       let clipped = false;
-      for (let i = 0; i < 130; i++) {
+      for (let i = 0; i < 400; i++) {
         window.__quadricochetFixture!.advance(8);
         const marker = frame.querySelector<HTMLElement>(
           ".ball-marker:not([hidden])",
         );
-        if (!marker || Number.parseFloat(marker.style.left) < 94) continue;
+        if (!marker || Number.parseFloat(marker.style.left) < 93.5) continue;
         foundEdge = true;
         const box = marker.getBoundingClientRect(),
           bounds = frame.getBoundingClientRect();
@@ -387,15 +389,16 @@ test("a stationary ball's badge stays inside the frame after a resize", async ({
   await page.getByRole("button", { name: "Quick practice" }).click();
   await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
   // Freeze the ball near the right edge, where the wide frame leaves room
-  // for the badge beside it but a narrow frame does not.
+  // for the badge beside it but a narrow frame does not. After its first
+  // drain the ball waits in the shooter lane at about 93.8% of the width.
   const foundEdge = await page.evaluate(() => {
     const frame = document.querySelector<HTMLElement>("[data-frame]")!;
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < 400; i++) {
       window.__quadricochetFixture!.advance(8);
       const marker = frame.querySelector<HTMLElement>(
         ".ball-marker:not([hidden])",
       );
-      if (!marker || Number.parseFloat(marker.style.left) < 94) continue;
+      if (!marker || Number.parseFloat(marker.style.left) < 93.5) continue;
       document.querySelector<HTMLButtonElement>("[data-pause]")!.click();
       return true;
     }

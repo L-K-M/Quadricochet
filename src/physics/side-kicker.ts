@@ -3,6 +3,12 @@ import { ContactCoil } from "../mechanisms/coil";
 import type { PlayerId } from "../core/scoring";
 import { PocketKicker } from "./pocket-kicker";
 import { searchSwitchContact } from "./contact-switch";
+import { crownHeight } from "../table/crown";
+/**
+ * Highest ball-centre height above the crown, metres, that a collider-free
+ * kicker treats as resting on the playfield: a 13.5 mm radius plus slack.
+ */
+const RESTING_ELEVATION = 0.025;
 /** Visible sensed boundary kicker for otherwise low-slope midpoint rail sections. */
 export class SideKicker {
   /** Null for collider-free variants, which sense balls by proximity instead. */
@@ -150,13 +156,16 @@ export class SideKicker {
           this.axis === "x"
             ? { x: center.x, y: center.y, z: center.z + along }
             : { x: center.x + along, y: center.y, z: center.z };
-        const distance = Math.hypot(
-          p.x - closest.x,
-          p.y - closest.y,
-          p.z - closest.z,
-        );
+        // Measure across the playfield, then separately require the ball to
+        // rest on it: a ball against the rail sits about 30 mm above the
+        // segment's 0.06 m centre height, outside any sense radius small
+        // enough to stay at the rail.
+        const distance = Math.hypot(p.x - closest.x, p.z - closest.z);
+        if (distance > this.senseRadius) continue;
+        const elevation = p.y - crownHeight(p.x, p.z);
         if (
-          distance <= this.senseRadius &&
+          elevation >= 0 &&
+          elevation <= RESTING_ELEVATION &&
           velocity <= this.maxSpeed &&
           p.y >= this.switchBottom
         )

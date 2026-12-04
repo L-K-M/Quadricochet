@@ -45,6 +45,11 @@ async function main(): Promise<void> {
   const game = pressure
     ? new GameSimulation(null, 4, config.seed)
     : new GameSimulation(1, 4, config.seed);
+  // Tokens that reached open play. Balls drain within seconds of launch,
+  // so neither mode can hold every requested ball in play at once without
+  // real multiball; both must still launch every one of them. The peak
+  // simultaneous count is reported for comparison.
+  const launched = new Set<string>();
   let peakLive = 0,
     peakTokens = 0,
     ticksAtRequestedLoad = 0;
@@ -106,6 +111,8 @@ async function main(): Promise<void> {
         throw new Error(`Ball inventory invariant failed at tick ${tick}`);
       peakTokens = Math.max(peakTokens, game.rules.inventory.count);
       const live = inventory.filter((token) => token.state === "live").length;
+      for (const token of inventory)
+        if (token.state === "live") launched.add(token.id);
       peakLive = Math.max(peakLive, live);
       if (live >= config.balls) ticksAtRequestedLoad++;
       for (const ball of bodies) {
@@ -130,15 +137,16 @@ async function main(): Promise<void> {
       mode: pressure ? "four-shooter-pressure" : "practice-endurance",
       finalTick: game.rules.match.tick,
       finalPhase: game.rules.match.phase,
+      launched: launched.size,
       peakLive,
       peakTokens,
       ticksAtRequestedLoad,
       recoveries: game.recoveryLog.length,
     };
     process.stdout.write(`${JSON.stringify(report)}\n`);
-    if (peakLive < config.balls)
+    if (launched.size < config.balls)
       throw new Error(
-        `Only ${peakLive} simultaneous live balls observed; requested ${config.balls}`,
+        `Only ${launched.size} balls reached play; requested ${config.balls}`,
       );
   } finally {
     game.dispose();

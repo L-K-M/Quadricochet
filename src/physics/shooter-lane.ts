@@ -5,6 +5,8 @@ import { cornerFrame, cornerPoint } from "../table/corners";
 import { SpringPlunger } from "./plunger";
 import { OneWayFlap } from "./one-way-flap";
 import { crownHeight } from "../table/crown";
+/** Seat-local u of the lane floor's open end. */
+const EXIT_U = 0.4;
 /** Experimental mirrored physical shooter lane. Final route and clearance remain unverified. */
 export class ShooterLane {
   readonly plunger: SpringPlunger;
@@ -42,8 +44,8 @@ export class ShooterLane {
       // collider edges crossing a launched ball's rolling path.
       const outline = [
         [0.04, 0.235],
-        [0.4, 0.235],
-        [0.4, 0.285],
+        [EXIT_U, 0.235],
+        [EXIT_U, 0.285],
         [0.24, 0.285],
         [0.24, 0.425],
         [0.18, 0.425],
@@ -57,13 +59,25 @@ export class ShooterLane {
       const triangles: number[] = [];
       for (const [a, b, c] of faces)
         triangles.push(2 * a, 2 * b, 2 * c, 2 * a + 1, 2 * c + 1, 2 * b + 1);
+      const solid: number[] = [];
       for (let i = 0; i < outline.length; i++) {
         const j = (i + 1) % outline.length;
-        triangles.push(2 * i, 2 * i + 1, 2 * j + 1, 2 * i, 2 * j + 1, 2 * j);
+        const wall = [2 * i, 2 * i + 1, 2 * j + 1, 2 * i, 2 * j + 1, 2 * j];
+        triangles.push(...wall);
+        // The exit end face is drawn but not collided with. A rolling ball
+        // rests a fraction of a millimetre into the floor top, so that
+        // face's top edge sat inside the solver's predicted-contact range
+        // and threw fast launches up into the canopy and back down the
+        // lane. The exit riser below keeps the end closed.
+        if (!(outline[i].x === EXIT_U && outline[j].x === EXIT_U))
+          solid.push(...wall);
       }
       const indices = new Uint32Array(triangles);
       const collider = world.createCollider(
-        RAPIER.ColliderDesc.trimesh(vertices, indices)
+        RAPIER.ColliderDesc.trimesh(
+          vertices,
+          new Uint32Array([...triangles.slice(0, faces.length * 6), ...solid]),
+        )
           .setTranslation(frame.origin.x, frame.origin.y, frame.origin.z)
           .setRotation(q)
           .setFriction(0.1),
@@ -138,7 +152,10 @@ export class ShooterLane {
     this.plunger = new SpringPlunger(world, rest, frame.inward, q);
     const end = cornerPoint(frame, 0.4, this.side * 0.26),
       ground = crownHeight(end.x, end.z);
-    const lipHeight = end.y + 0.01 - ground;
+    // The riser stops at the floor slab's underside, leaving a slot far too
+    // low for a ball but keeping its top edge clear of a ball rolling off
+    // the floor end, for the same predicted-contact reason as above.
+    const lipHeight = end.y - ground;
     this.exitLip = world.createCollider(
       RAPIER.ColliderDesc.cuboid(0.003, lipHeight / 2, 0.025)
         .setTranslation(end.x, ground + lipHeight / 2, end.z)

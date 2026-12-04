@@ -1087,7 +1087,10 @@ export class GameView {
           loadingSteel.dispose();
         },
       );
-      for (const filler of this.game.cornerFillers) {
+      for (const filler of [
+        ...this.game.cornerFillers,
+        ...this.game.throatPlugs,
+      ]) {
         const indexed = new THREE.BufferGeometry();
         indexed.setAttribute(
           "position",

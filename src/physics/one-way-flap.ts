@@ -3,7 +3,11 @@ import * as THREE from "three";
 import type { BallSweep } from "./meter-gate";
 import { replayBody } from "./replay-body";
 
-/** Visible motor-driven shooter stop. It moves only when its swept envelope is empty. */
+/**
+ * Visible motor-driven shooter stop. It closes only when its swept envelope
+ * is empty, and opens only when every ball in the envelope lies below it,
+ * so it never moves through a ball.
+ */
 export class OneWayFlap {
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider;
@@ -69,31 +73,56 @@ export class OneWayFlap {
     const current = this.openness,
       target = this.requested ? 1 : 0;
     const moving = Math.abs(target - current) > 1e-6;
-    const occupied = balls.some(({ from, to, radius }) => {
-      const local = (p: { x: number; y: number; z: number }) =>
-        new THREE.Vector3(
-          p.x - this.hinge.x,
-          p.y - this.hinge.y,
-          p.z - this.hinge.z,
-        ).applyQuaternion(this.inverse);
+    const local = (p: { x: number; y: number; z: number }) =>
+      new THREE.Vector3(
+        p.x - this.hinge.x,
+        p.y - this.hinge.y,
+        p.z - this.hinge.z,
+      ).applyQuaternion(this.inverse);
+    const angle = (current * Math.PI) / 2;
+    // Balls anywhere in the swept envelope block closing. Opening swings
+    // the free edge up and away, so it only needs every such ball to lie
+    // wholly below the flap's current angle.
+    let occupied = false,
+      openingClear = true;
+    for (const { from, to, radius } of balls) {
       const a = local(from),
         b = local(to);
       const overlaps = (x: number, y: number, low: number, high: number) =>
         Math.max(x, y) >= low && Math.min(x, y) <= high;
-      return (
-        overlaps(a.x, b.x, -0.003 - radius, this.length + 0.003 + radius) &&
-        overlaps(a.y, b.y, -this.length - radius, radius) &&
-        overlaps(a.z, b.z, -0.025 - radius, 0.025 + radius)
-      );
-    });
-    const blocked = moving && occupied,
+      if (
+        !overlaps(a.x, b.x, -0.003 - radius, this.length + 0.003 + radius) ||
+        !overlaps(a.y, b.y, -this.length - radius, radius) ||
+        !overlaps(a.z, b.z, -0.025 - radius, 0.025 + radius)
+      )
+        continue;
+      occupied = true;
+      const reach = this.length + 0.003 + radius;
+      const below = [a, b, a.clone().add(b).multiplyScalar(0.5)].every((p) => {
+        const distance = Math.hypot(p.x, p.y);
+        if (distance > reach) return true;
+        const halfWidth = Math.asin(Math.min(1, (radius + 0.003) / distance));
+        return Math.atan2(p.x, -p.y) + halfWidth < angle;
+      });
+      if (!below) openingClear = false;
+    }
+    // A flap caught mid-swing by a ball arriving beneath it backs off to
+    // fully open instead of freezing with its edge resting on the ball.
+    const direction =
+      !moving || !occupied
+        ? target - current
+        : openingClear && current < 1 - 1e-6
+          ? 1
+          : 0;
+    const blocked =
+        moving && Math.sign(direction) !== Math.sign(target - current),
       delta = dt / 0.1;
     const next =
-      !moving || blocked
-        ? current
-        : target > current
-          ? Math.min(target, current + delta)
-          : Math.max(target, current - delta);
+      direction > 0
+        ? Math.min(1, current + delta)
+        : direction < 0
+          ? Math.max(0, current - delta)
+          : current;
     const rotation = this.base
       .clone()
       .multiply(

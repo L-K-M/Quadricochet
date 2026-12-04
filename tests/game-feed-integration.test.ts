@@ -660,9 +660,18 @@ it("keeps an airborne opponent out of a shooter while its return is feeding", ()
       { x: -2 * f.inward.x, y: -2 * f.inward.y, z: -2 * f.inward.z },
       true,
     );
-    let entered = false;
+    let entered = false,
+      watched = 0,
+      replaced = false;
     for (let i = 0; i < 960 && game.rules.match.phase === "running"; i++) {
       game.step();
+      // Once the ball drains, the game replaces its body in the trough and
+      // the handle held here no longer names a live body; stop watching it.
+      replaced ||=
+        game.getBallBodies().find((ball) => ball.id === "base-3")?.body
+          .handle !== other.handle;
+      if (replaced) continue;
+      watched++;
       const p = other.translation(),
         d = { x: p.x - f.origin.x, y: p.y - f.origin.y, z: p.z - f.origin.z };
       const u = d.x * f.inward.x + d.y * f.inward.y + d.z * f.inward.z,
@@ -677,6 +686,8 @@ it("keeps an airborne opponent out of a shooter while its return is feeding", ()
         entered = true;
     }
     expect(entered).toBe(false);
+    // Watch the opponent until it is past the lane (about 100 ticks).
+    expect(watched).toBeGreaterThan(96);
     expect(game.rules.match.phase).toBe("running");
     expect(game.isBallFeeding("base-1")).toBe(false);
     expect(game.recoveryLog).toEqual([]);

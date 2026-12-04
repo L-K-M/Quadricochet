@@ -3,7 +3,7 @@ import { cornerFrame } from "../table/corners";
 import type { PlayerId } from "../core/scoring";
 import { HALF_DEPTH, HALF_WIDTH } from "../table/crown";
 
-type Point = { x: number; z: number };
+export type Point = { x: number; z: number };
 export interface CornerFiller {
   readonly collider: RAPIER.Collider;
   readonly vertices: Float32Array;
@@ -38,22 +38,36 @@ export function installCornerFillers(world: RAPIER.World): CornerFiller[] {
         polygon.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
       }
     }
-    if (polygon.length < 3) throw new Error("Invalid corner filler");
-    const vertices = new Float32Array(
-      polygon.flatMap((p) => [p.x, -0.04, p.z, p.x, 0.45, p.z]),
-    );
-    const triangles: number[] = [];
-    for (let i = 1; i < polygon.length - 1; i++) {
-      triangles.push(1, 2 * (i + 1) + 1, 2 * i + 1);
-      triangles.push(0, 2 * i, 2 * (i + 1));
-    }
-    for (let i = 0; i < polygon.length; i++) {
-      const j = (i + 1) % polygon.length;
-      triangles.push(2 * i, 2 * i + 1, 2 * j + 1, 2 * i, 2 * j + 1, 2 * j);
-    }
-    const shape = RAPIER.ColliderDesc.convexHull(vertices);
-    if (!shape) throw new Error("Could not build corner filler hull");
-    const collider = world.createCollider(shape);
-    return { collider, vertices, indices: new Uint32Array(triangles) };
+    return verticalPrism(world, polygon, -0.04, 0.45);
   });
+}
+
+/**
+ * Solid vertical prism over a convex floor polygon, as a collider plus
+ * render mesh. List the polygon with the angle in the x-z plane increasing,
+ * like the table outline (-x,-z), (+x,-z), (+x,+z), (-x,+z).
+ */
+export function verticalPrism(
+  world: RAPIER.World,
+  polygon: readonly Point[],
+  bottom: number,
+  top: number,
+): CornerFiller {
+  if (polygon.length < 3) throw new Error("Invalid filler polygon");
+  const vertices = new Float32Array(
+    polygon.flatMap((p) => [p.x, bottom, p.z, p.x, top, p.z]),
+  );
+  const triangles: number[] = [];
+  for (let i = 1; i < polygon.length - 1; i++) {
+    triangles.push(1, 2 * (i + 1) + 1, 2 * i + 1);
+    triangles.push(0, 2 * i, 2 * (i + 1));
+  }
+  for (let i = 0; i < polygon.length; i++) {
+    const j = (i + 1) % polygon.length;
+    triangles.push(2 * i, 2 * i + 1, 2 * j + 1, 2 * i, 2 * j + 1, 2 * j);
+  }
+  const shape = RAPIER.ColliderDesc.convexHull(vertices);
+  if (!shape) throw new Error("Could not build filler hull");
+  const collider = world.createCollider(shape);
+  return { collider, vertices, indices: new Uint32Array(triangles) };
 }

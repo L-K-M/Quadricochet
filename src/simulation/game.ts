@@ -27,6 +27,7 @@ import {
   installCornerFillers,
   type CornerFiller,
 } from "../physics/corner-filler";
+import { installThroatPlugs, ThroatKicker } from "../physics/throat-plug";
 import { KinematicFlipper } from "../physics/kinematic-flipper";
 import { SpinnerRotor } from "../physics/spinner-rotor";
 import { Diverter } from "../mechanisms/diverter";
@@ -118,6 +119,12 @@ export class GameSimulation {
   readonly sumps: RAPIER.Collider[];
   readonly outlaneColliders: RAPIER.Collider[] = [];
   readonly cornerFillers: CornerFiller[];
+  /** Solids sealing the gap between the lane exits at each side midpoint. */
+  readonly throatPlugs: CornerFiller[];
+  /** Sensed kickers clearing settled balls from in front of each plug. */
+  readonly throatKickers = ([-1, 1] as const).map(
+    (side) => new ThroatKicker(side),
+  );
   readonly kickers: SideKicker[];
   readonly bumpers: PopBumper[];
   readonly slings: Slingshot[];
@@ -270,6 +277,7 @@ export class GameSimulation {
       return [...sumpBase, ...sumpStrips];
     });
     this.cornerFillers = installCornerFillers(this.world);
+    this.throatPlugs = installThroatPlugs(this.world);
     for (const x of [-1.21, 1.21])
       this.world.createCollider(
         RAPIER.ColliderDesc.cuboid(0.01, 0.23, 0.685).setTranslation(
@@ -765,6 +773,7 @@ export class GameSimulation {
       bumpers: this.bumpers.map((bumper) => bumper.replayState()),
       slings: this.slings.map((sling) => sling.replayState()),
       kickers: this.kickers.map((kicker) => kicker.replayState()),
+      throatKickers: this.throatKickers.map((kicker) => kicker.replayState()),
       lanes: this.lanes.map((lane) => lane.replayState()),
       feeds: this.feeds.map((feed) => ({
         reservation: feed.reservationKind,
@@ -1289,6 +1298,7 @@ export class GameSimulation {
           }));
         for (const kicker of this.kickers)
           kicker.step(this.world, tick, liveBalls);
+        for (const kicker of this.throatKickers) kicker.step(tick, liveBalls);
         for (const ball of this.balls.values())
           if (
             ball.lane &&
