@@ -131,6 +131,11 @@ export interface ArtFootprints {
   readonly circles: readonly { x: number; z: number; radius: number }[];
   /** Convex outlines of fixed hardware standing on the playfield. */
   readonly polygons: readonly (readonly { x: number; z: number }[])[];
+  /** Top outline of each seat's raised shooter lane floor. */
+  readonly lanes: readonly {
+    readonly player: PlayerId;
+    readonly outline: readonly { x: number; z: number }[];
+  }[];
 }
 
 type Context = CanvasRenderingContext2D;
@@ -459,6 +464,55 @@ function paintBorder(ctx: Context): void {
 }
 
 /** Painted surround for each flush insert: black ring, then a seat ring. */
+/**
+ * Shooter lane floors: a worn cream strip with a black keyline and vermilion
+ * chevrons pointing up the lane, painted where the raised floor samples the
+ * silkscreen. The chevrons follow the lane's own axis, taken from its outline.
+ */
+function paintShooterLanes(ctx: Context, lanes: ArtFootprints["lanes"]): void {
+  for (const { player, outline } of lanes) {
+    if (outline.length < 3) continue;
+    worldTransform(ctx);
+    ctx.beginPath();
+    outline.forEach((p, i) =>
+      i ? ctx.lineTo(p.x, p.z) : ctx.moveTo(p.x, p.z),
+    );
+    ctx.closePath();
+    ctx.fillStyle = "#e2cb98";
+    ctx.fill();
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 0.0022;
+    ctx.stroke();
+
+    // The plunger end of the lane is its lowest-u edge.
+    const a = cornerAxes(player);
+    const local = outline.map((p) => ({
+      u: (p.x - a.originX) * a.inwardX + (p.z - a.originZ) * a.inwardZ,
+      s: (p.x - a.originX) * a.rightX + (p.z - a.originZ) * a.rightZ,
+    }));
+    const start = Math.min(...local.map((p) => p.u)),
+      end = Math.max(...local.map((p) => p.u)),
+      base = local.filter((p) => p.u < start + 1e-6),
+      axis = base.reduce((sum, p) => sum + p.s, 0) / base.length,
+      half = Math.max(...base.map((p) => Math.abs(p.s - axis)));
+    cornerTransform(ctx, player);
+    ctx.fillStyle = VERMILION;
+    for (let u = start + 0.12; u < end - 0.03; u += 0.055) {
+      const w = half * 0.62;
+      ctx.beginPath();
+      ctx.moveTo(u + 0.011, axis);
+      ctx.lineTo(u - 0.004, axis + w);
+      ctx.lineTo(u - 0.011, axis + w);
+      ctx.lineTo(u + 0.004, axis);
+      ctx.lineTo(u - 0.011, axis - w);
+      ctx.lineTo(u - 0.004, axis - w);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+}
+
 function paintInsertSurrounds(ctx: Context): void {
   worldTransform(ctx);
   for (const spot of insertSpots()) {
@@ -541,6 +595,7 @@ export function paintPlayfield(
   paintCenter(ctx);
   for (const player of PLAYERS) paintCorner(ctx, player);
   paintInsertSurrounds(ctx);
+  paintShooterLanes(ctx, footprints.lanes);
   paintContactShadows(ctx, footprints);
   paintWear(ctx);
   ctx.restore();

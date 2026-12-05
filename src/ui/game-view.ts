@@ -238,7 +238,7 @@ export class GameView {
   private readonly markerIds = new WeakMap<Element, string>();
   private markerObserver: ResizeObserver | null = null;
   private readonly flippers: THREE.Mesh[] = [];
-  private readonly plungers: THREE.Mesh[] = [];
+  private readonly plungers: THREE.Object3D[] = [];
   private readonly launchMeters: LaunchMeter[] = [];
   private readonly shooterFlaps: THREE.Group[] = [];
   private readonly feedParts: THREE.Mesh[] = [];
@@ -806,7 +806,11 @@ export class GameView {
       // ivory phenolic ground once that loads, so every outline and shadow
       // stays registered to its hardware. Until then the plain ivory crown
       // is shown; if the ground fails, the linework goes on a flat fill.
-      let artFootprints: ArtFootprints = { circles: [], polygons: [] };
+      let artFootprints: ArtFootprints = {
+        circles: [],
+        polygons: [],
+        lanes: [],
+      };
       const settlePlayfield = trackArt();
       // Returns false when no 2D context is available and nothing was painted.
       const paintArt = (ground: HTMLImageElement | null): boolean => {
@@ -1183,14 +1187,28 @@ export class GameView {
         }
         geometry.setAttribute("uv", new THREE.BufferAttribute(fillerUv, 2));
         this.geometries.push(geometry);
-        this.scene.add(new THREE.Mesh(geometry, cabinetMaterial));
+        // Throat plugs are steel housings at the side midpoints, like the
+        // concept's side brackets; the chamfer fillers sit under enamel plates.
+        const plug = this.game.throatPlugs.includes(filler);
+        this.scene.add(
+          new THREE.Mesh(geometry, plug ? railMaterial : cabinetMaterial),
+        );
       }
-      const plungerGeometry = new THREE.BoxGeometry(0.012, 0.036, 0.036);
-      this.geometries.push(plungerGeometry);
+      // The plunger keeps its collider's 12 mm envelope: a steel body with a
+      // red rubber tip on the face that strikes the ball.
+      const plungerBody = new THREE.BoxGeometry(0.008, 0.036, 0.036),
+        plungerTip = new THREE.BoxGeometry(0.004, 0.034, 0.03);
+      plungerBody.translate(-0.002, 0, 0);
+      plungerTip.translate(0.004, 0, 0);
+      this.geometries.push(plungerBody, plungerTip);
       for (let i = 0; i < this.game.lanes.length; i++) {
-        const mesh = new THREE.Mesh(plungerGeometry, railMaterial);
-        this.scene.add(mesh);
-        this.plungers.push(mesh);
+        const plunger = new THREE.Group();
+        plunger.add(
+          new THREE.Mesh(plungerBody, railMaterial),
+          new THREE.Mesh(plungerTip, flipperRubber),
+        );
+        this.scene.add(plunger);
+        this.plungers.push(plunger);
       }
       const flapGeometry = new THREE.BoxGeometry(0.006, 0.075, 0.05);
       this.geometries.push(flapGeometry);
@@ -1354,6 +1372,36 @@ export class GameView {
                 ),
             );
         }
+      // Thin horizontal steel plates, such as the feeder covers, are screwed
+      // down at their corners like a period trough cover.
+      for (const collider of staticRailColliders) {
+        const half = collider.halfExtents()!;
+        if (half.y > 0.006 || half.x < 0.02 || half.z < 0.02) continue;
+        const p = collider.translation(),
+          q = collider.rotation(),
+          pose = new THREE.Matrix4().compose(
+            new THREE.Vector3(p.x, p.y, p.z),
+            new THREE.Quaternion(q.x, q.y, q.z, q.w),
+            new THREE.Vector3(1, 1, 1),
+          );
+        for (const [sx, sz] of [
+          [-1, -1],
+          [-1, 1],
+          [1, -1],
+          [1, 1],
+        ])
+          railScrewPoses.push(
+            pose
+              .clone()
+              .multiply(
+                new THREE.Matrix4().makeTranslation(
+                  sx * (half.x - 0.007),
+                  half.y + 0.001,
+                  sz * (half.z - 0.007),
+                ),
+              ),
+          );
+      }
       if (railScrewPoses.length) {
         const headGeometry = new THREE.CylinderGeometry(
             0.0025,
@@ -1391,6 +1439,11 @@ export class GameView {
         this.instances.push(heads, slots);
         this.scene.add(heads, slots);
       }
+      const laneFloors: {
+          player: PlayerId;
+          outline: { x: number; z: number }[];
+        }[] = [],
+        laneOutline: { x: number; z: number }[] = [];
       for (const lane of this.game.lanes) {
         if (!lane.floorMesh) continue;
         const geometry = new THREE.BufferGeometry();
@@ -1398,20 +1451,36 @@ export class GameView {
           "position",
           new THREE.BufferAttribute(lane.floorMesh.vertices, 3),
         );
+        const collider = lane.floorColliders[0];
+        const p = collider.translation(),
+          q = collider.rotation();
+        const pose = new THREE.Matrix4().compose(
+          new THREE.Vector3(p.x, p.y, p.z),
+          new THREE.Quaternion(q.x, q.y, q.z, q.w),
+          new THREE.Vector3(1, 1, 1),
+        );
+        // The lane floor is a painted part of the playfield, like a real
+        // shooter lane, so it samples the silkscreen at its world position.
         const laneUv = new Float32Array(
           (lane.floorMesh.vertices.length / 3) * 2,
         );
+        const world = new THREE.Vector3();
         for (let i = 0; i < lane.floorMesh.vertices.length / 3; i++) {
-          laneUv[i * 2] = lane.floorMesh.vertices[i * 3];
-          laneUv[i * 2 + 1] = lane.floorMesh.vertices[i * 3 + 2] + 0.5;
+          world.fromArray(lane.floorMesh.vertices, i * 3).applyMatrix4(pose);
+          laneUv[i * 2] = (world.x + HALF_WIDTH) / (2 * HALF_WIDTH);
+          laneUv[i * 2 + 1] = 1 - (world.z + HALF_DEPTH) / (2 * HALF_DEPTH);
+          // Top vertices, at the floor's upper face, outline the lane.
+          if (lane.floorMesh.vertices[i * 3 + 1] > 0.005)
+            laneOutline.push({ x: world.x, z: world.z });
         }
+        laneFloors.push({
+          player: lane.player,
+          outline: laneOutline.splice(0),
+        });
         geometry.setAttribute("uv", new THREE.BufferAttribute(laneUv, 2));
         geometry.setIndex(new THREE.BufferAttribute(lane.floorMesh.indices, 1));
         geometry.computeVertexNormals();
-        const mesh = new THREE.Mesh(geometry, railMaterial),
-          collider = lane.floorColliders[0];
-        const p = collider.translation(),
-          q = collider.rotation();
+        const mesh = new THREE.Mesh(geometry, material);
         mesh.position.set(p.x, p.y, p.z);
         mesh.quaternion.set(q.x, q.y, q.z, q.w);
         this.geometries.push(geometry);
@@ -1425,7 +1494,20 @@ export class GameView {
         metalness: 0.05,
         depthWrite: false,
       });
-      this.materials.push(canopyMaterial);
+      const canopyEdgeMaterial = new THREE.LineBasicMaterial({
+        color: 0xf4fbfc,
+        transparent: true,
+        opacity: 0.6,
+      });
+      const canopyScrewGeometry = new THREE.CylinderGeometry(
+        0.0022,
+        0.0022,
+        0.0015,
+        10,
+      );
+      const canopyScrews: THREE.Matrix4[] = [];
+      this.materials.push(canopyMaterial, canopyEdgeMaterial);
+      this.geometries.push(canopyScrewGeometry);
       for (const roof of [
         ...this.game.lanes.flatMap((lane) => (lane.roof ? [lane.roof] : [])),
         ...this.game.serviceTrays
@@ -1446,11 +1528,51 @@ export class GameView {
             half.y * 2,
             half.z * 2,
           ),
-          mesh = new THREE.Mesh(geometry, canopyMaterial);
+          mesh = new THREE.Mesh(geometry, canopyMaterial),
+          edges = new THREE.EdgesGeometry(geometry);
         mesh.position.set(p.x, p.y, p.z);
         mesh.quaternion.set(q.x, q.y, q.z, q.w);
-        this.geometries.push(geometry);
+        // Polished acrylic edges catch the light, which is how clear
+        // plastics read from above on a real machine.
+        mesh.add(new THREE.LineSegments(edges, canopyEdgeMaterial));
+        this.geometries.push(geometry, edges);
         this.scene.add(mesh);
+        const pose = new THREE.Matrix4().compose(
+          new THREE.Vector3(p.x, p.y, p.z),
+          new THREE.Quaternion(q.x, q.y, q.z, q.w),
+          new THREE.Vector3(1, 1, 1),
+        );
+        const inset = Math.min(0.007, half.x / 2, half.z / 2);
+        if (half.x > 0.012 && half.z > 0.012)
+          for (const [sx, sz] of [
+            [-1, -1],
+            [-1, 1],
+            [1, -1],
+            [1, 1],
+          ])
+            canopyScrews.push(
+              pose
+                .clone()
+                .multiply(
+                  new THREE.Matrix4().makeTranslation(
+                    sx * (half.x - inset),
+                    half.y + 0.001,
+                    sz * (half.z - inset),
+                  ),
+                ),
+            );
+      }
+      if (canopyScrews.length) {
+        const screwHeads = new THREE.InstancedMesh(
+          canopyScrewGeometry,
+          screwInstancedMaterial,
+          canopyScrews.length,
+        );
+        canopyScrews.forEach((pose, index) =>
+          screwHeads.setMatrixAt(index, pose),
+        );
+        this.instances.push(screwHeads);
+        this.scene.add(screwHeads);
       }
       for (const collider of this.feedColliders()) {
         const half = collider.halfExtents()!;
@@ -1765,6 +1887,7 @@ export class GameView {
             .filter(standsOnPlayfield)
             .map(cuboidFootprint),
         ],
+        lanes: laneFloors,
       };
       this.addCornerPlates(placeholder);
       this.addFrameHardware(screwInstancedMaterial);
