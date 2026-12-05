@@ -3,7 +3,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import { cornerFrame, cornerPoint } from "../src/table/corners";
 import { openingOrder } from "../src/core/match";
 import { GameSimulation } from "../src/simulation/game";
-import { FLIPPER_STROKE } from "../src/physics/flipper";
+import { FLIPPER_STROKE, RAISE_TIME_S } from "../src/physics/flipper";
 import { MATCH_TICKS } from "../src/core/clock";
 import { serve } from "../src/core/scoring";
 beforeAll(async () => {
@@ -87,7 +87,9 @@ describe("integrated game core", () => {
       const flipper = game.flippers.find(
         (item) => item.player === 1 && item.side === "left" && !item.upper,
       )!;
-      for (let i = 0; i < 16; i++) game.step();
+      // One 240 Hz tick short of the calibrated raise time.
+      const ticks = Math.ceil(RAISE_TIME_S * 240) - 1;
+      for (let i = 0; i < ticks; i++) game.step();
       expect(flipper.physics.motion.angle).toBeLessThan(FLIPPER_STROKE);
       game.step();
       expect(flipper.physics.motion.angle).toBe(FLIPPER_STROKE);

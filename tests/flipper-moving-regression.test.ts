@@ -8,18 +8,26 @@ beforeAll(async () => {
   await RAPIER.init();
 });
 
+// Seeded moving-flipper shots (scripts/flipper-moving-proof.ts, seed 145).
+// `phase` is the number of 480 Hz steps the flipper has been rising before
+// the shot. The second shot crosses the 45 ms stroke at two microsteps; both
+// are contained at four. The first crossed only the earlier 70 ms stroke.
 const cases = [
   {
     speed: 11.693454276304692,
     angle: -0.1923114095516515,
     x: 0.02415047454973683,
     y: 0.006549668539315462,
+    phase: 12,
+    crossesAtTwo: false,
   },
   {
     speed: 11.578470392385498,
     angle: -0.019183355467564927,
     x: 0.016290883317589763,
     y: 0.004336914654821157,
+    phase: 7,
+    crossesAtTwo: true,
   },
 ];
 
@@ -46,7 +54,7 @@ function replay(shot: (typeof cases)[number], microsteps: number) {
     );
     body.setTranslation({ x: 0, y: 10, z: 0 }, true);
     flipper.setPressed(true);
-    for (let i = 0; i < 12 * (microsteps / 2); i++) {
+    for (let i = 0; i < shot.phase * (microsteps / 2); i++) {
       flipper.advance();
       world.step();
     }
@@ -96,9 +104,12 @@ function replay(shot: (typeof cases)[number], microsteps: number) {
   }
 }
 
-it.each(cases)("reproduces the sampled crossing at two microsteps", (shot) => {
-  expect(replay(shot, 2)).toEqual({ contact: true, crossed: true });
-});
+it.each(cases.filter((shot) => shot.crossesAtTwo))(
+  "reproduces the sampled crossing at two microsteps",
+  (shot) => {
+    expect(replay(shot, 2)).toEqual({ contact: true, crossed: true });
+  },
+);
 
 it.each(cases)("contains the sampled shot at four microsteps", (shot) => {
   expect(replay(shot, 4)).toEqual({ contact: true, crossed: false });

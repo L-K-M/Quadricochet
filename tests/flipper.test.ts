@@ -6,6 +6,7 @@ import {
   MAX_FLIPPER_REACH,
   LAB_PHYSICS_HZ,
   PEAK_ANGULAR_SPEED,
+  RAISE_TIME_S,
   requiredMicrosteps,
 } from "../src/physics/flipper";
 
@@ -14,7 +15,8 @@ describe("kinematic flipper motion", () => {
     const flipper = new FlipperMotion();
     flipper.setPressed(true);
     let previous = flipper.angle;
-    for (let i = 0; i < 34; i++) {
+    const raiseSteps = Math.ceil(RAISE_TIME_S * LAB_PHYSICS_HZ);
+    for (let i = 0; i < raiseSteps; i++) {
       const angle = flipper.step();
       expect(angle).toBeGreaterThanOrEqual(previous);
       expect((angle - previous) * MAX_FLIPPER_REACH).toBeLessThan(
@@ -23,7 +25,7 @@ describe("kinematic flipper motion", () => {
       expect(Math.abs(flipper.angularVelocity)).toBeLessThanOrEqual(
         PEAK_ANGULAR_SPEED,
       );
-      if (i === 32) expect(angle).toBeLessThan(FLIPPER_STROKE);
+      if (i === raiseSteps - 2) expect(angle).toBeLessThan(FLIPPER_STROKE);
       previous = angle;
     }
     expect(flipper.angle).toBe(FLIPPER_STROKE);
@@ -47,7 +49,8 @@ describe("kinematic flipper motion", () => {
   it("preserves stroke duration with four microsteps", () => {
     const flipper = new FlipperMotion(4);
     flipper.setPressed(true);
-    for (let i = 0; i < 67; i++) flipper.step();
+    const raiseSteps = Math.ceil(RAISE_TIME_S * 2 * LAB_PHYSICS_HZ);
+    for (let i = 0; i < raiseSteps - 1; i++) flipper.step();
     expect(flipper.angle).toBeLessThan(FLIPPER_STROKE);
     flipper.step();
     expect(flipper.angle).toBe(FLIPPER_STROKE);

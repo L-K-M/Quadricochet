@@ -1,6 +1,7 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { KinematicFlipper } from "../src/physics/kinematic-flipper";
+import { RAISE_TIME_S, RETURN_TIME_S } from "../src/physics/flipper";
 import { cornerFrame } from "../src/table/corners";
 
 /** Seeded isolated moving-flipper impacts; it does not cover multiball. */
@@ -10,6 +11,9 @@ async function main(): Promise<void> {
   const microsteps = Number(process.env.FLIPPER_MICROSTEPS ?? 4);
   if (![2, 4, 8].includes(microsteps)) throw new Error("Invalid microsteps");
   const scale = microsteps / 2;
+  // Stroke lengths in 480 Hz steps, from the calibrated pose curve.
+  const raiseSteps = Math.ceil(RAISE_TIME_S * 480),
+    returnSteps = Math.ceil(RETURN_TIME_S * 480);
   let state = seed >>> 0;
   const random = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -49,20 +53,22 @@ async function main(): Promise<void> {
             body.setLinvel({ x: 0, y: 0, z: 0 }, true);
             body.setAngvel({ x: 0, y: 0, z: 0 }, true);
             flipper.setPressed(false);
-            for (let i = 0; i < 44 * scale; i++) {
+            for (let i = 0; i < (returnSteps + 1) * scale; i++) {
               flipper.advance();
               world.step();
             }
             const rising = random() < 0.5;
             if (!rising) {
               flipper.setPressed(true);
-              for (let i = 0; i < 34 * scale; i++) {
+              for (let i = 0; i < raiseSteps * scale; i++) {
                 flipper.advance();
                 world.step();
               }
             }
             flipper.setPressed(rising);
-            const phase = Math.floor(random() * (rising ? 33 : 43) * scale);
+            const phase = Math.floor(
+              random() * (rising ? raiseSteps - 1 : returnSteps) * scale,
+            );
             for (let i = 0; i < phase; i++) {
               flipper.advance();
               world.step();
