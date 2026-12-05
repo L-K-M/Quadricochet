@@ -232,3 +232,32 @@ in one run, including the long four-seat match and results/rematch cases that
 previously timed out under SwiftShader. The deliberate-stall test also passes;
 adding `--disable-software-rasterizer` was rejected because it stalled the
 countdown test.
+
+## Playfield silkscreen registered to the hardware — 2026-12-05
+
+The generated v5 playfield did not resemble the approved machine concept in
+play: its large lobes crossed the drains, shooter lanes and flippers, because a
+generated image cannot be registered to the table, and the field around the
+hardware was empty ivory. The silkscreen is now painted at load from the
+corner frames and collider footprints (`src/ui/playfield-art.ts`), on mirrored
+tiles of the generated ivory phenolic swatch. It borrows the concept's layout
+vocabulary in the early-1960s palette: a pointed flipper zone per seat with a
+black keyline, a vermilion band and a seat-colored band; graduated seat-colored
+lamp inserts above the lower flippers and an arc beyond the bumpers; the seat
+shape between the upper flippers; a central medallion with twelve clear
+inserts, a steel disc, axis stars and sweeping lines; and soft, centered
+contact shadows under the bumpers, slingshots, rails and guards. Enamel seat
+plates with cream outlines and screws now sit on the four corner chamfers,
+the flippers are cream bats with a narrow red rubber edge, and carriage bolts
+line the stainless frame. None of these changes alters a collider.
+
+A unit test keeps every insert and its painted surround clear of the resting
+hardware and of the other inserts; it fails when an insert is moved onto a
+bumper. The flippers sweep over some painted linework, as on real machines.
+The [720p](screenshots/playfield-silkscreen-draft-720p-2026-12-05.png) and
+[1080p](screenshots/playfield-silkscreen-draft-1080p-2026-12-05.png) practice
+captures used ANGLE Metal on this Mac, where painting the 3072x1728 canvas
+took 10 to 35 ms. The shooter lanes and feeders remain plain steel greybox, the
+concept's clear ramps and rubber-sleeved rails have no physical counterpart
+on this table, and phone rendering of the larger texture is unverified. This
+is draft visual evidence, not release art approval.

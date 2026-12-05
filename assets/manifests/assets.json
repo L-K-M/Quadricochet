@@ -34,36 +34,32 @@
       }
     },
     {
-      "id": "tex.playfield.base.v5",
+      "id": "tex.playfield.base.silkscreen-v1",
       "status": "approved",
-      "kind": "baseColor",
-      "sourcePaths": ["assets/source/playfield/playfield-base-v5.png"],
-      "runtimePath": "textures/playfield-base-v5.png",
-      "targetDimensions": [4096, 2304],
-      "actualDimensions": [1672, 941],
-      "resolutionException": "Draft source at generated resolution; final 1080p and higher-density review is still required before release approval.",
+      "kind": "ui-code",
+      "sourcePaths": ["src/ui/playfield-art.ts"],
+      "runtimePath": null,
       "alphaRequired": false,
       "colorSpace": "sRGB",
-      "uvLayout": "world x and z projected over the crown envelope",
-      "consumer": "greybox crown mesh; registered against current physical geometry",
-      "byteBudget": 3000000,
-      "generator": "Codex imagegen skill / built-in tool",
-      "promptPath": "assets/prompts/playfield-base-v5.txt",
+      "uvLayout": "world x and z projected over the crown envelope; painted at runtime into a 3072x1728 canvas",
+      "consumer": "crown mesh base color; silkscreen drawn from the table geometry over tex.material.cream-phenolic-v1",
+      "byteBudget": 16788,
+      "generator": "project-authored canvas painter",
       "references": [
         {
-          "path": "assets/source/playfield/playfield-base-v4.png",
-          "role": "edit-target"
+          "path": "assets/source/concepts/concept-machine-v3.png",
+          "role": "style-reference"
         }
       ],
-      "creationDate": "2026-12-04",
-      "revision": 5,
-      "sha256": "e06477947e1247b2811deaa4857622a1cb7feabc1688b67eaae11308e4ce5920",
-      "rightsNotes": "Generated edit chain of original project-generated sources: v4 repainted v3 (edit target) as an early-1960s silkscreened playfield using assets/prompts/playfield-base-v4.txt with docs/validation/screenshots/playfield-art-v2-draft-720p-2026-11-28.png as the layout constraint; v5 lightened v4's lens fills with assets/prompts/playfield-base-v5.txt. No external images. Runtime file is the unmodified v5 source.",
+      "creationDate": "2026-12-05",
+      "revision": 1,
+      "sha256": "639a33605536ea068ac03533133f501f5d6b70b4d2ce124ca00be7fb31666efb",
+      "rightsNotes": "Project-authored code; Unlicense. The concept image was used only as a visual reference for the layout vocabulary (zone outlines, insert rows, central medallion). Its navy ground was not used.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-04",
-        "notes": "v4 was rejected in game: its mustard lens fills hid the amber seat targets. v5 keeps the v3 layout, linework and seat marks on a light ivory field with mustard pinstripes, so all four seat colors and the steel balls stay legible. Part of the early-1960s electromechanical redesign requested on 2026-12-04, which replaces the navy concept direction. Inspected in the running game at 1280x720 and 1920x1080 in Chromium (lobby, settings, HUD, countdown, pause, results)."
+        "date": "2026-12-05",
+        "notes": "Replaces the generated v5 playfield, whose lobes crossed the drains, shooter lanes and flippers because a generated image cannot be registered to the hardware. Every zone outline, insert surround and contact shadow is now drawn from the corner frames and collider footprints. Inspected in the running game at 1920x1080 in Chromium on ANGLE Metal."
       }
     },
     {
@@ -323,11 +319,11 @@
       "runtimePath": "textures/cream-phenolic-v1.png",
       "targetDimensions": [1024, 1024],
       "actualDimensions": [1254, 1254],
-      "resolutionException": "Generator returned a 1254 px native draft; seamless tiling and runtime derivative review are still required.",
+      "resolutionException": "Generator returned a 1254 px native draft; it is drawn as mirrored tiles so no seam is visible.",
       "alphaRequired": false,
       "colorSpace": "sRGB",
-      "uvLayout": "seamless swatch; box-face UVs pending",
-      "consumer": "draft cream phenolic plastic source; not yet assigned to a runtime material",
+      "uvLayout": "mirrored 1024 px tiles across the 3072x1728 painted playfield canvas",
+      "consumer": "ivory ground of the painted playfield (src/ui/playfield-art.ts)",
       "byteBudget": 3000000,
       "generator": "Codex imagegen skill / built-in tool",
       "promptPath": "assets/prompts/cream-phenolic-v1.txt",
@@ -345,7 +341,7 @@
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-11-29",
-        "notes": "Vision inspection confirmed a uniform warm ivory phenolic swatch with no objects or text. Seams, tiling and final material review remain open."
+        "notes": "Vision inspection confirmed a uniform warm ivory phenolic swatch with no objects or text. Seams, tiling and final material review remain open. Since 2026-12-05 it is the playfield ground, tiled with alternate tiles mirrored; no seams were visible in the running game at 1920x1080."
       }
     },
     {
@@ -1060,18 +1056,18 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "route and ownership markers",
-      "byteBudget": 124385,
+      "byteBudget": 136031,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 6,
-      "sha256": "a1ab5610bdfd370ae1337d56c8a953caed7b5a1be78b5ecdf3e4e6f0fe18057b",
+      "revision": 7,
+      "sha256": "3f3d8c2212b906c63666251732a6e47561c0c4c20902a50383d9196ad7c1ee75",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-04",
-        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Inspected in Chromium at 1280x720 and 1920x1080."
+        "date": "2026-12-05",
+        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Revision 7 paints the playfield silkscreen at runtime, adds lamp inserts, corner enamel plates and frame bolts, and reshapes the flippers. Inspected in Chromium at 1280x720 and 1920x1080 on 2026-12-05."
       }
     },
     {
