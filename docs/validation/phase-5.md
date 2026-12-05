@@ -261,3 +261,26 @@ took 10 to 35 ms. The shooter lanes and feeders remain plain steel greybox, the
 concept's clear ramps and rubber-sleeved rails have no physical counterpart
 on this table, and phone rendering of the larger texture is unverified. This
 is draft visual evidence, not release art approval.
+
+## Shooter lanes, feeders and Android rendering — 2026-12-05
+
+The shooter lanes, feeders and throat plugs were still bare greybox steel.
+Each raised lane floor now samples the painted playfield at its world
+position, and the silkscreen paints it as a worn cream strip with a black
+keyline and vermilion chevrons pointing up the lane, taken from the lane's
+real outline. The plungers keep their 12 mm collider envelope but show a red
+rubber tip on the striking face. The throat plugs are rendered as steel
+housings, as in the concept's side brackets. The clear canopies over the
+shooter lanes and service hardware stay transparent, because PLAN.md requires
+visible shooter and service troughs, but now show bright acrylic edges and
+corner screws; the feeder cover plates are screwed down at their corners.
+None of these changes alters a collider.
+
+The [1080p practice capture](screenshots/shooter-lanes-draft-1080p-2026-12-05.png)
+used Chromium on ANGLE Metal. No phone was connected, so the debug APK from
+`scripts/build.sh --install` ran in a headless Android 14 arm64 emulator with
+host GPU rendering ([capture](screenshots/android-emulator-practice-2026-12-05.png)).
+The painted texture loaded, practice play ran, and the WebView reported no
+application errors; `dumpsys gfxinfo` recorded 1,411 frames with a 16 ms
+median and 0.9% janky frames. An emulator is not a phone GPU, so real-device
+rendering and frame time remain unverified.

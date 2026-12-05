@@ -43,7 +43,7 @@
       "colorSpace": "sRGB",
       "uvLayout": "world x and z projected over the crown envelope; painted at runtime into a 3072x1728 canvas",
       "consumer": "crown mesh base color; silkscreen drawn from the table geometry over tex.material.cream-phenolic-v1",
-      "byteBudget": 16788,
+      "byteBudget": 18762,
       "generator": "project-authored canvas painter",
       "references": [
         {
@@ -52,14 +52,14 @@
         }
       ],
       "creationDate": "2026-12-05",
-      "revision": 1,
-      "sha256": "639a33605536ea068ac03533133f501f5d6b70b4d2ce124ca00be7fb31666efb",
+      "revision": 2,
+      "sha256": "364b22ff935a7809b91ec38f3e33cf39d705ff8bb2fef0e72c6596c70a4dd7c9",
       "rightsNotes": "Project-authored code; Unlicense. The concept image was used only as a visual reference for the layout vocabulary (zone outlines, insert rows, central medallion). Its navy ground was not used.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-05",
-        "notes": "Replaces the generated v5 playfield, whose lobes crossed the drains, shooter lanes and flippers because a generated image cannot be registered to the hardware. Every zone outline, insert surround and contact shadow is now drawn from the corner frames and collider footprints. Inspected in the running game at 1920x1080 in Chromium on ANGLE Metal."
+        "notes": "Replaces the generated v5 playfield, whose lobes crossed the drains, shooter lanes and flippers because a generated image cannot be registered to the hardware. Every zone outline, insert surround and contact shadow is now drawn from the corner frames and collider footprints. Inspected in the running game at 1920x1080 in Chromium on ANGLE Metal. Revision 2 paints the shooter lane floors as worn cream strips with a keyline and up-lane chevrons; also inspected in an Android 14 emulator WebView on 2026-12-05."
       }
     },
     {
@@ -1056,18 +1056,18 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "route and ownership markers",
-      "byteBudget": 136031,
+      "byteBudget": 140552,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 7,
-      "sha256": "3f3d8c2212b906c63666251732a6e47561c0c4c20902a50383d9196ad7c1ee75",
+      "revision": 8,
+      "sha256": "4e6fa3e0f3b0241a0841dcfb8681dd3302f26717ccde18b3721750726cab2019",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-05",
-        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Revision 7 paints the playfield silkscreen at runtime, adds lamp inserts, corner enamel plates and frame bolts, and reshapes the flippers. Inspected in Chromium at 1280x720 and 1920x1080 on 2026-12-05."
+        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Revision 7 paints the playfield silkscreen at runtime, adds lamp inserts, corner enamel plates and frame bolts, and reshapes the flippers. Revision 8 samples the silkscreen on the shooter lane floors, gives the plungers red rubber tips, renders the throat plugs in steel, edges and screws the clear canopies, and screws down the feeder cover plates. Inspected in Chromium at 1280x720 and 1920x1080 and in an Android 14 emulator WebView on 2026-12-05."
       }
     },
     {
