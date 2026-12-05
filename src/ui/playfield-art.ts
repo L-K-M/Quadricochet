@@ -463,7 +463,6 @@ function paintBorder(ctx: Context): void {
   }
 }
 
-/** Painted surround for each flush insert: black ring, then a seat ring. */
 /**
  * Shooter lane floors: a worn cream strip with a black keyline and vermilion
  * chevrons pointing up the lane, painted where the raised floor samples the
@@ -513,6 +512,7 @@ function paintShooterLanes(ctx: Context, lanes: ArtFootprints["lanes"]): void {
   }
 }
 
+/** Painted surround for each flush insert: black ring, then a seat ring. */
 function paintInsertSurrounds(ctx: Context): void {
   worldTransform(ctx);
   for (const spot of insertSpots()) {
