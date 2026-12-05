@@ -284,3 +284,15 @@ The painted texture loaded, practice play ran, and the WebView reported no
 application errors; `dumpsys gfxinfo` recorded 1,411 frames with a 16 ms
 median and 0.9% janky frames. An emulator is not a phone GPU, so real-device
 rendering and frame time remain unverified.
+
+## Return ramps, 2026-12-05
+
+Each corner's RETURN ramp is drawn from its own collider triangles in the
+canopy's clear acrylic with polished edges, and the inlane rail as a steel
+strip with a painted contact shadow, so nothing visible lacks a collider and
+no collider is hidden. The [1080p practice capture](screenshots/return-ramps-1080p-2026-12-05.png)
+used Chromium on ANGLE Metal. The ramp's covered turn reads as a pale
+U-shaped channel near the centre of each half of the table; its height reads
+only weakly in the overhead camera, which PLAN.md §3 asks to address with
+shading and supports in the production pass. Phone rendering of the ramps was
+not checked.
