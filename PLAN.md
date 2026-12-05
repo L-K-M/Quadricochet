@@ -1556,6 +1556,24 @@ realigning with the spinner. Both fixtures are now routing-experiment
 targets, as are the eight reflected spinner-to-crest shots in the reroute
 laboratory, which fail for the same reason.
 
+The correction also changes contacts in laboratories for hardware that is
+not installed, all outside CI. Their calibrations were tuned with the ghost
+contacts present. Against main, the routing-experiment gate gains 32
+failures that pass again with the correction off: 16 of 22 guide-curb
+cases (the guide kicker fires up to 29 times without freeing the ball,
+where one or two kicks used to), three guide-kicker cases, all 12
+experimental outlane traffic cases (the ball drops through the
+experimental outlane shaft and passes the laboratory's -0.3 m floor bound
+while still live), and the experimental-service search case, which now
+counts two service waits instead of one. One more guide-curb case fails
+only with both the correction and the new blade. These laboratories need
+recalibrating on the corrected contact model before any of that hardware
+is installed. The service-experiment gate is otherwise unchanged. Packing
+tests that passed the crown's shape to an intersection query now pass the
+small part's shape instead, because the engine rebuilds a passed shape and
+rebuilding the crown with edge correction is slow; one had begun timing
+out in CI.
+
 On this table, 24 one-minute four-computer matches (seeds 1 to 12, Easy
 and Normal) drained 31 to 35 balls each with no settled stretch of 3 s or
 more. Sixteen full 180 s Normal matches drained 104 or 105 balls each with
