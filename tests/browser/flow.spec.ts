@@ -43,7 +43,7 @@ for (const outcome of ["ok", "missing", "corrupt"] as const) {
     await expect(canvas).toBeVisible();
     const status = page.locator("[data-art-status]");
     if (outcome !== "ok") {
-      await expect(status).toHaveText(/plain surface/);
+      await expect(status).toHaveText(/linework is painted on a flat fill/);
       await expect(canvas).toHaveAttribute("data-playfield-art", "fallback");
     } else {
       expect((await loaded!)!.status()).toBe(200);

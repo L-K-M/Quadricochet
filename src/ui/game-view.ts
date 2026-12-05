@@ -89,6 +89,8 @@ interface Snapshot {
 }
 const colors = [0xe8aa43, 0x49c8dc, 0xe15ca3, 0x74cb81];
 /** Deeper enamel versions of the seat colors for the corner plates. */
+const PLAIN_SURFACE_MESSAGE =
+  "Playfield paint could not be drawn; a plain surface is shown.";
 const ENAMEL_COLORS: Readonly<Record<PlayerId, string>> = {
   1: "#d4861a",
   2: "#1f9db6",
@@ -805,12 +807,13 @@ export class GameView {
       // is shown; if the ground fails, the linework goes on a flat fill.
       let artFootprints: ArtFootprints = { circles: [], polygons: [] };
       const settlePlayfield = trackArt();
-      const paintArt = (ground: HTMLImageElement | null): void => {
+      // Returns false when no 2D context is available and nothing was painted.
+      const paintArt = (ground: HTMLImageElement | null): boolean => {
         const artCanvas = document.createElement("canvas");
         artCanvas.width = PLAYFIELD_ART_WIDTH;
         artCanvas.height = PLAYFIELD_ART_HEIGHT;
         const artContext = artCanvas.getContext("2d");
-        if (!artContext) return;
+        if (!artContext) return false;
         paintPlayfield(artContext, artFootprints, ground);
         const texture = new THREE.CanvasTexture(artCanvas);
         texture.colorSpace = THREE.SRGBColorSpace;
@@ -822,6 +825,15 @@ export class GameView {
         material.color.setHex(0xffffff);
         material.map = texture;
         this.renderer.initTexture(texture);
+        return true;
+      };
+      const reportArtFallback = (message: string): void => {
+        canvas.dataset.playfieldArt = "fallback";
+        const status =
+          this.root.querySelector<HTMLElement>("[data-art-status]");
+        if (!status) return;
+        status.hidden = false;
+        status.textContent = message;
       };
       const loadingGround = new THREE.TextureLoader().load(
         `${import.meta.env.BASE_URL}assets/textures/cream-phenolic-v1.png`,
@@ -831,25 +843,22 @@ export class GameView {
             texture.dispose();
             return;
           }
-          paintArt(texture.image as HTMLImageElement);
+          const painted = paintArt(texture.image as HTMLImageElement);
           // Only the painted canvas is uploaded; the swatch is not needed.
           texture.dispose();
-          canvas.dataset.playfieldArt = "ready";
+          if (painted) canvas.dataset.playfieldArt = "ready";
+          else reportArtFallback(PLAIN_SURFACE_MESSAGE);
         },
         undefined,
         () => {
           settlePlayfield();
           loadingGround.dispose();
           if (this.disposed) return;
-          paintArt(null);
-          canvas.dataset.playfieldArt = "fallback";
-          const status =
-            this.root.querySelector<HTMLElement>("[data-art-status]");
-          if (status) {
-            status.hidden = false;
-            status.textContent =
-              "Playfield paint texture could not load; a plain surface is shown.";
-          }
+          reportArtFallback(
+            paintArt(null)
+              ? "Playfield ground texture could not load; the linework is painted on a flat fill."
+              : PLAIN_SURFACE_MESSAGE,
+          );
         },
       );
       // Warm incandescent fill, as under a 1960s backbox's light bulbs.

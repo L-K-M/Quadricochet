@@ -1041,8 +1041,8 @@
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-04",
-        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Inspected in Chromium at 1280x720 and 1920x1080."
+        "date": "2026-12-05",
+        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Revision 7 paints the playfield silkscreen at runtime, adds lamp inserts, corner enamel plates and frame bolts, and reshapes the flippers. Inspected in Chromium at 1280x720 and 1920x1080 on 2026-12-05."
       }
     },
     {
@@ -1056,18 +1056,18 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "route and ownership markers",
-      "byteBudget": 135515,
+      "byteBudget": 135964,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 6,
-      "sha256": "7d344693b281cde162d43830559faebbbd7bf498423f5f50fe35f65d32cdb561",
+      "revision": 7,
+      "sha256": "43a2851f42e135ceb5194903f42e17258e128672591c321733e90a73ea3eaa47",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-04",
-        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Inspected in Chromium at 1280x720 and 1920x1080."
+        "date": "2026-12-05",
+        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Revision 7 paints the playfield silkscreen at runtime, adds lamp inserts, corner enamel plates and frame bolts, and reshapes the flippers. Inspected in Chromium at 1280x720 and 1920x1080 on 2026-12-05."
       }
     },
     {
