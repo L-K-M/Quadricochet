@@ -56,6 +56,7 @@ export function auditInstalledTable(game: GameSimulation): string[] {
   checkCount("slingshots", game.slings.length, 8);
   checkCount("pop bumpers", game.bumpers.length, 12);
   checkCount("spinner rotors", game.spinners.length, 4);
+  checkCount("return ramps", game.ramps.length, 4);
   checkCount("target banks", game.banks.length, 4);
   checkCount("shooter lanes", game.lanes.length, 4);
   for (const flipper of game.flippers) {
@@ -78,6 +79,11 @@ export function auditInstalledTable(game: GameSimulation): string[] {
   for (const bumper of game.bumpers) claim(bumper.id, [bumper.collider]);
   for (const spinner of game.spinners)
     claim(`spinner-${spinner.player}`, [spinner.collider]);
+  for (const ramp of game.ramps) {
+    if (ramp.id !== `ramp-${ramp.player}`)
+      errors.push(`${ramp.id}: expected ramp ID ramp-${ramp.player}`);
+    claim(ramp.id, [ramp.geometry.track, ramp.geometry.cover]);
+  }
   for (const bank of game.banks) {
     checkCount(`target bank ${bank.player}`, bank.targets.length, 3);
     for (const [index, target] of bank.targets.entries()) {
@@ -159,6 +165,11 @@ export function auditInstalledTable(game: GameSimulation): string[] {
     checkCount(
       `player ${player} spinner`,
       game.spinners.filter((s) => s.player === player).length,
+      1,
+    );
+    checkCount(
+      `player ${player} return ramp`,
+      game.ramps.filter((r) => r.player === player).length,
       1,
     );
     checkCount(
