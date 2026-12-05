@@ -1574,6 +1574,37 @@ export class GameView {
         this.instances.push(screwHeads);
         this.scene.add(screwHeads);
       }
+      // Return ramps: the track and cover are the colliders' own triangles,
+      // drawn in the canopy acrylic so the rendered ramp is exactly the
+      // physical one. The inlane rail is a steel strip like the other rails.
+      const rampMaterial = canopyMaterial.clone();
+      rampMaterial.side = THREE.DoubleSide;
+      this.materials.push(rampMaterial);
+      for (const ramp of this.game.ramps) {
+        const { vertices, rampIndices, coverIndices, railIndices } =
+          ramp.geometry;
+        const position = new THREE.BufferAttribute(vertices, 3);
+        const shell = new THREE.BufferGeometry();
+        shell.setAttribute("position", position);
+        shell.setIndex(
+          new THREE.BufferAttribute(
+            new Uint32Array([...rampIndices, ...coverIndices]),
+            1,
+          ),
+        );
+        shell.computeVertexNormals();
+        const shellMesh = new THREE.Mesh(shell, rampMaterial),
+          edges = new THREE.EdgesGeometry(shell, 25);
+        // Draw after the opaque hardware seen through it.
+        shellMesh.renderOrder = 1;
+        shellMesh.add(new THREE.LineSegments(edges, canopyEdgeMaterial));
+        const rail = new THREE.BufferGeometry();
+        rail.setAttribute("position", position);
+        rail.setIndex(new THREE.BufferAttribute(railIndices, 1));
+        rail.computeVertexNormals();
+        this.geometries.push(shell, edges, rail);
+        this.scene.add(shellMesh, new THREE.Mesh(rail, railMaterial));
+      }
       for (const collider of this.feedColliders()) {
         const half = collider.halfExtents()!;
         const geometry = new THREE.BoxGeometry(
@@ -1886,6 +1917,7 @@ export class GameView {
           ...[...staticRailColliders, ...this.game.barriers]
             .filter(standsOnPlayfield)
             .map(cuboidFootprint),
+          ...this.game.ramps.map((ramp) => ramp.geometry.railOutline),
         ],
         lanes: laneFloors,
       };

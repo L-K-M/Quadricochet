@@ -63,6 +63,13 @@ describe("ramp approach experiment", () => {
       const game = new GameSimulation(player);
       const world = game.world;
       try {
+        // This provisional crossfire approach occupies the space of the
+        // installed return ramp it would replace, so it is checked against
+        // the rest of the table with the return ramps removed.
+        for (const ramp of game.ramps) {
+          ramp.geometry.track.setEnabled(false);
+          ramp.geometry.cover.setEnabled(false);
+        }
         buildRampApproach(world, player);
         const points = rampApproachPoints(player);
         const start = new THREE.Vector3(points[0].x, points[0].y, points[0].z);

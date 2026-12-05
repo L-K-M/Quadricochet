@@ -22,6 +22,7 @@ describe("installed table audit", () => {
       game.flippers.pop();
       game.flippers[1].id = game.flippers[0].id;
       game.world.removeCollider(game.bumpers[0].collider, true);
+      game.ramps[2].geometry.cover.setEnabled(false);
       const errors = auditInstalledTable(game);
       expect(errors).toEqual(
         expect.arrayContaining([
@@ -29,6 +30,7 @@ describe("installed table audit", () => {
           `duplicate or empty feature ID: ${game.flippers[0].id}`,
           `${game.bumpers[0].id}: invalid collider`,
           "player 4 right upper flipper: expected 1, found 0",
+          "ramp-3: collider is disabled",
         ]),
       );
     } finally {

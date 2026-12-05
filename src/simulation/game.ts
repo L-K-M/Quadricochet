@@ -31,6 +31,7 @@ import {
 import { installThroatPlugs, ThroatKicker } from "../physics/throat-plug";
 import { KinematicFlipper } from "../physics/kinematic-flipper";
 import { SpinnerRotor } from "../physics/spinner-rotor";
+import { ReturnRamp } from "../physics/return-ramp";
 import { Diverter } from "../mechanisms/diverter";
 import { DropBank } from "../physics/drop-bank";
 import { Slingshot } from "../physics/slingshot";
@@ -101,6 +102,9 @@ export interface PresentationCue {
   source: string;
 }
 /** Experimental integrated core: physical table, shooter lanes, flippers and drain ledger. */
+/** Gap within which a ball counts as touching the playfield (m). */
+const CROWN_TOUCH = 0.001;
+
 export class GameSimulation {
   readonly world: RAPIER.World;
   readonly crownCollider: RAPIER.Collider;
@@ -131,6 +135,8 @@ export class GameSimulation {
   readonly slings: Slingshot[];
   readonly banks: DropBank[];
   readonly spinners: SpinnerRotor[];
+  /** Spinner-fed return ramps, one per corner, with their inlane rails. */
+  readonly ramps: ReturnRamp[];
   readonly diverters: Diverter[];
   readonly locks: LockCycle[];
   private bumperContacts = new Map<string, BumperContact>();
@@ -323,6 +329,7 @@ export class GameSimulation {
     this.spinners = players.map(
       (player) => new SpinnerRotor(this.world, player),
     );
+    this.ramps = players.map((player) => new ReturnRamp(this.world, player));
     this.diverters = players.map(() => new Diverter());
     this.banks = players.map((player) => new DropBank(this.world, player));
     this.slings = players.flatMap((player) =>
@@ -448,6 +455,8 @@ export class GameSimulation {
             bonus: result.bank ? "bank" : undefined,
           };
         }
+        // A ramp score is only emitted for a completed ordered passage.
+        if (this.ramps.some((ramp) => ramp.id === featureId)) return true;
         const bumper = [...this.bumpers, ...this.slings].find(
             (b) => b.id === featureId,
           ),
@@ -464,6 +473,7 @@ export class GameSimulation {
       },
       (ballId) => {
         const ball = this.balls.get(ballId);
+        for (const ramp of this.ramps) ramp.passages.cancel(ballId);
         if (ball) this.cue("drain", ball.physics.body.translation().x, ballId);
         if (ball?.lane && ball.launched) {
           this.rules.shooters.confirmClear(ball.lane, ball.id);
@@ -769,6 +779,7 @@ export class GameSimulation {
         state: flipper.physics.replayState(),
       })),
       spinners: this.spinners.map((spinner) => spinner.replayState()),
+      ramps: this.ramps.map((ramp) => ramp.passages.replayState()),
       banks: this.banks.map((bank) => bank.replayState()),
       diverters: this.diverters.map((diverter) => diverter.replayState()),
       bumpers: this.bumpers.map((bumper) => bumper.replayState()),
@@ -1157,6 +1168,45 @@ export class GameSimulation {
                 eventId: `${ball.id}-${tick}-${microstep}`,
                 defending: seat,
               });
+          }
+        for (const ball of active)
+          for (const ramp of this.ramps)
+            for (const crossing of ramp.crossings(
+              previous.get(ball.id)!,
+              ball.physics.body.translation(),
+            ))
+              if (ramp.record(ball.id, crossing))
+                events.push({
+                  kind: "score",
+                  priority: "score",
+                  tick,
+                  microstep,
+                  hitFraction: quantizeHitFraction(crossing.fraction),
+                  featureId: ramp.id,
+                  ballId: ball.id,
+                  sequence: 0,
+                  eventId: `${ramp.id}:${ball.id}:${tick}:${microstep}`,
+                  feature: "ramp",
+                });
+        // A ball past the crest that touches the playfield outside the
+        // ramp's outline has left the ramp (the return's lower end meets the
+        // crown, so contact inside it is normal): that passage can no
+        // longer complete, and only a new entry starts another.
+        for (const ball of active)
+          for (const ramp of this.ramps) {
+            const stage = ramp.passages.stage(ball.id);
+            if (stage === null || stage === "entry") continue;
+            let touching = false;
+            this.world.contactPair(
+              this.crownCollider,
+              ball.physics.collider,
+              (manifold) => {
+                for (let i = 0; i < manifold.numContacts(); i++)
+                  touching ||= manifold.contactDist(i) < CROWN_TOUCH;
+              },
+            );
+            if (touching && !ramp.covers(ball.physics.body.translation()))
+              ramp.passages.cancel(ball.id);
           }
         this.bumperContacts.clear();
         for (const bumper of this.bumpers)
@@ -1794,6 +1844,8 @@ export class GameSimulation {
   ): { destination: PlayerId; held: boolean; ruleFailed?: true } {
     const ball = this.balls.get(id);
     if (!ball) throw new Error("Missing service source");
+    // A recovered ball keeps its ID; it must not resume a ramp passage.
+    for (const ramp of this.ramps) ramp.passages.cancel(id);
     const available = this.availableServiceSeat(preferred, id, freshTick);
     let held = this.experimentalService && available === null;
     let prepared: PreparedServiceBall | null = null;

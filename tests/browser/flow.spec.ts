@@ -439,6 +439,23 @@ for (const viewport of ["narrow", "short"] as const) {
     });
     expect(result).toEqual({ foundEdge: true, clipped: false });
     if (viewport === "short") {
+      // The page keeps stepping the game on every animation frame, so wait
+      // until the ball has just been fed back: it then rests in the shooter
+      // lane for about 90 frames, long enough for the checks below. Where
+      // the loop above stops in the ball's cycle depends on the table.
+      const fed = await page.evaluate(() => {
+        const frame = document.querySelector<HTMLElement>("[data-frame]")!;
+        const visible = () =>
+          frame.querySelector(".ball-marker:not([hidden])") !== null;
+        let wasHidden = false;
+        for (let i = 0; i < 400; i++) {
+          window.__quadricochetFixture!.advance(8);
+          if (!visible()) wasHidden = true;
+          else if (wasHidden) return true;
+        }
+        return false;
+      });
+      expect(fed).toBe(true);
       const marker = page.locator(".ball-marker:visible").first();
       await marker.evaluate((element) => {
         (element as HTMLElement).style.fontSize = "20px";

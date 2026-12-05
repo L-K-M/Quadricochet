@@ -39,7 +39,17 @@ export class RampPassages {
     }
     return { completed: false, route: null };
   }
+  /** The ball's open passage stage, or null when it has none. */
+  stage(ballId: string): Passage["stage"] | null {
+    return this.passages.get(ballId)?.stage ?? null;
+  }
   cancel(ballId: string): void {
     this.passages.delete(ballId);
+  }
+  /** Passages in ball ID order, for replay state. */
+  replayState() {
+    return [...this.passages]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([ballId, passage]) => ({ ballId, ...passage }));
   }
 }
