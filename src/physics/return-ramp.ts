@@ -421,6 +421,10 @@ export function buildReturnRamp(
   rail.push(railStart, railStart + 1, railStart + 2);
   rail.push(railStart + 1, railStart + 3, railStart + 2);
   rail.push(last, last + 2, last + 1, last + 1, last + 2, last + 3);
+  // The rail's faces above are listed inward; reverse every triangle so
+  // they face out, matching the track's winding.
+  for (let i = 0; i < rail.length; i += 3)
+    [rail[i + 1], rail[i + 2]] = [rail[i + 2], rail[i + 1]];
   const positions = new Float32Array(vertices),
     trackIndices = new Uint32Array([...track, ...rail]),
     coverIndices = new Uint32Array(cover);
@@ -508,6 +512,12 @@ export class ReturnRamp {
       { feature: "crest", plane: switchAt(sections[crest]) },
       { feature: "exit", plane: switchAt(sections[exit - 3]) },
     ];
+  }
+  /** Whether a point lies over the ramp's floor in plan. */
+  covers(point: Vec3): boolean {
+    return this.geometry.sections.some(
+      (s) => Math.hypot(s.x - point.x, s.z - point.z) <= s.width / 2,
+    );
   }
   /** Switch crossings of a ball center moving from `from` to `to`, in order. */
   crossings(from: Vec3, to: Vec3): RampCrossing[] {

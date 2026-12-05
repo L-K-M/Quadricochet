@@ -21,6 +21,8 @@ beforeAll(async () => {
 const PLAYERS: readonly PlayerId[] = [1, 2, 3, 4];
 /** Ball center height on the crest floor, less a little tolerance. */
 const CREST_REACHED = RETURN_RAMP_LAYOUT.crestHeight + 0.008;
+/** Height above the crown a 1 m/s spinner shot must reach on the approach. */
+const WEAK_SHOT_CLIMB = 0.01;
 
 /** The flipper side whose spinner the ramp follows (s < 0 for player 1). */
 function rampSide(player: PlayerId): "left" | "right" {
@@ -169,10 +171,16 @@ describe("return ramp", () => {
           BallSleep.Never,
         );
         ball.body.setLinvel({ x: dx, y: g.x * dx + g.z * dz, z: dz }, true);
-        let highest = 0;
+        let highest = 0,
+          aboveCrown = 0;
         for (let i = 0; i < 4 * 960; i++) {
           world.step();
-          highest = Math.max(highest, ball.body.translation().y);
+          const q = ball.body.translation();
+          highest = Math.max(highest, q.y);
+          aboveCrown = Math.max(
+            aboveCrown,
+            q.y - crownHeight(q.x, q.z) - 0.0135,
+          );
         }
         const p = ball.body.translation();
         const onRamp = ramp.sections.some(
@@ -180,6 +188,8 @@ describe("return ramp", () => {
             Math.hypot(s.x - p.x, s.z - p.z) < s.width / 2 &&
             p.y > crownHeight(p.x, p.z) + 0.02,
         );
+        // It must climb onto the approach, not stop at a blocked mouth.
+        expect(aboveCrown).toBeGreaterThan(WEAK_SHOT_CLIMB);
         expect(highest).toBeLessThan(CREST_REACHED);
         expect(onRamp).toBe(false);
       } finally {
@@ -320,6 +330,47 @@ describe("return ramp", () => {
       }
   }, 60000);
 
+  it("winds the inlane rail's faces outward", () => {
+    const game = new GameSimulation(1, 1, 144);
+    try {
+      const { vertices: v, railIndices: r } = game.ramps[0].geometry;
+      const point = (k: number) =>
+        new THREE.Vector3(v[k * 3], v[k * 3 + 1], v[k * 3 + 2]);
+      // Each rail sample is four vertices: foot and top on either side.
+      const sampleCenter = (first: number) =>
+        point(first)
+          .add(point(first + 1))
+          .add(point(first + 2))
+          .add(point(first + 3))
+          .multiplyScalar(0.25);
+      const caps = 4 * 3;
+      let inward = 0;
+      for (let i = 0; i < r.length; i += 3) {
+        const [a, b, c] = [r[i], r[i + 1], r[i + 2]].map(point);
+        const normal = new THREE.Vector3().crossVectors(
+          b.clone().sub(a),
+          c.clone().sub(a),
+        );
+        const first = Math.min(r[i], r[i + 1], r[i + 2]) & ~3,
+          center = sampleCenter(first);
+        // A cap must face away from its neighbouring sample; any other face
+        // away from its own sample's center.
+        const away =
+          i >= r.length - caps
+            ? center
+                .clone()
+                .sub(
+                  sampleCenter(i < r.length - caps / 2 ? first + 4 : first - 4),
+                )
+            : a.clone().add(b).add(c).divideScalar(3).sub(center);
+        if (normal.dot(away) < 0) inward++;
+      }
+      expect(inward).toBe(0);
+    } finally {
+      game.dispose();
+    }
+  });
+
   it("reflects player 1's ramp into every other corner", () => {
     const base = returnRampSections(1);
     for (const [player, sx, sz] of [
@@ -395,6 +446,39 @@ describe("return ramp scoring", () => {
     },
     30000,
   );
+
+  it("does not complete a passage the ball abandoned after the crest", () => {
+    const player: PlayerId = 1;
+    const { game, ball } = liveBall(player);
+    try {
+      const ramp = game.ramps[0];
+      // The ball crested, then left the ramp (over the open return's
+      // rails, or through a service recovery) and reached the playfield.
+      ramp.record("base-1", { feature: "entry", fraction: 0, reverse: false });
+      ramp.record("base-1", { feature: "crest", fraction: 0, reverse: false });
+      const frame = cornerFrame(player),
+        rest = cornerPoint(frame, 0.38, 0.12);
+      ball.setTranslation(
+        { x: rest.x, y: crownHeight(rest.x, rest.z) + 0.0135, z: rest.z },
+        true,
+      );
+      ball.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      for (let tick = 0; tick < 30; tick++) game.step();
+      // A later drop into the return run must not finish the old passage.
+      const sections = ramp.geometry.sections;
+      let exit = sections.length - 1;
+      while (sections[exit].stage !== "return") exit--;
+      const high = sections[exit - 10];
+      ball.setTranslation({ x: high.x, y: high.y + 0.0145, z: high.z }, true);
+      ball.setLinvel({ x: high.tx, y: 0, z: high.tz }, true);
+      ball.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      for (let tick = 0; tick < 240; tick++) game.step();
+      expect(rampAwards(game)).toEqual([]);
+      expect(ramp.passages.replayState()).toEqual([]);
+    } finally {
+      game.dispose();
+    }
+  }, 30000);
 
   it("does not score a ball rolled backwards up the return", () => {
     const player: PlayerId = 1;

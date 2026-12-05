@@ -102,6 +102,9 @@ export interface PresentationCue {
   source: string;
 }
 /** Experimental integrated core: physical table, shooter lanes, flippers and drain ledger. */
+/** Gap within which a ball counts as touching the playfield (m). */
+const CROWN_TOUCH = 0.001;
+
 export class GameSimulation {
   readonly world: RAPIER.World;
   readonly crownCollider: RAPIER.Collider;
@@ -1185,6 +1188,26 @@ export class GameSimulation {
                   eventId: `${ramp.id}:${ball.id}:${tick}:${microstep}`,
                   feature: "ramp",
                 });
+        // A ball past the crest that touches the playfield outside the
+        // ramp's outline has left the ramp (the return's lower end meets the
+        // crown, so contact inside it is normal): that passage can no
+        // longer complete, and only a new entry starts another.
+        for (const ball of active)
+          for (const ramp of this.ramps) {
+            const stage = ramp.passages.stage(ball.id);
+            if (stage === null || stage === "entry") continue;
+            let touching = false;
+            this.world.contactPair(
+              this.crownCollider,
+              ball.physics.collider,
+              (manifold) => {
+                for (let i = 0; i < manifold.numContacts(); i++)
+                  touching ||= manifold.contactDist(i) < CROWN_TOUCH;
+              },
+            );
+            if (touching && !ramp.covers(ball.physics.body.translation()))
+              ramp.passages.cancel(ball.id);
+          }
         this.bumperContacts.clear();
         for (const bumper of this.bumpers)
           for (const contact of bumper.contacts(
@@ -1821,6 +1844,8 @@ export class GameSimulation {
   ): { destination: PlayerId; held: boolean; ruleFailed?: true } {
     const ball = this.balls.get(id);
     if (!ball) throw new Error("Missing service source");
+    // A recovered ball keeps its ID; it must not resume a ramp passage.
+    for (const ramp of this.ramps) ramp.passages.cancel(id);
     const available = this.availableServiceSeat(preferred, id, freshTick);
     let held = this.experimentalService && available === null;
     let prepared: PreparedServiceBall | null = null;
