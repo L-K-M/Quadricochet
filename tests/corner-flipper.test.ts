@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { collectFlipperImpulses } from "../src/physics/contacts";
+import { RAISE_TIME_S } from "../src/physics/flipper";
 import { KinematicFlipper } from "../src/physics/kinematic-flipper";
 import { cornerFrame, cornerPoint } from "../src/table/corners";
 beforeAll(async () => {
@@ -50,7 +51,7 @@ describe("sloped corner flipper", () => {
       );
       let peak = 0;
       flipper.setPressed(true);
-      for (let i = 0; i < 34; i++) {
+      for (let i = 0; i < Math.ceil(RAISE_TIME_S * 480); i++) {
         flipper.advance();
         world.step();
         for (const event of collectFlipperImpulses(

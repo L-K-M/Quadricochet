@@ -104,10 +104,13 @@ function replay(shot: (typeof cases)[number], microsteps: number) {
   }
 }
 
-it.each(cases.filter((shot) => shot.crossesAtTwo))(
-  "reproduces the sampled crossing at two microsteps",
+it.each(cases)(
+  "reproduces the sampled crossing outcome at two microsteps",
   (shot) => {
-    expect(replay(shot, 2)).toEqual({ contact: true, crossed: true });
+    expect(replay(shot, 2)).toEqual({
+      contact: true,
+      crossed: shot.crossesAtTwo,
+    });
   },
 );
 

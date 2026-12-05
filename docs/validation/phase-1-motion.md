@@ -1,6 +1,6 @@
 # Phase 1 motion increment
 
-The flipper motion sampler is an isolated laboratory primitive, not a game or a completed physics gate. It samples a 55-degree smoothstep rise over 70 ms and return over 90 ms at a configurable fixed microstep count. Reversals preserve position but restart the smoothstep at zero velocity; the resulting acceleration discontinuity needs physical contact testing. Tests check the stroke, sampled speed, reversal and microstep timing. The solver, contact forces, attribution, CCD and all acceptance fixtures remain outstanding.
+The flipper motion sampler is an isolated laboratory primitive, not a game or a completed physics gate. It samples a 55-degree smoothstep rise over 45 ms (70 ms before the 2026-12-05 ramp recalibration) and return over 90 ms at a configurable fixed microstep count. Reversals preserve position but restart the smoothstep at zero velocity; the resulting acceleration discontinuity needs physical contact testing. Tests check the stroke, sampled speed, reversal and microstep timing. The solver, contact forces, attribution, CCD and all acceptance fixtures remain outstanding.
 
 Opus 5.5 and GPT-6.2 Sol reviewed this increment independently. Both identified the original fixed 480 Hz sampling as incompatible with a higher microstep count and identified insufficient speed and timing assertions. The sampler and tests were updated. Their review did not certify the game or the complete physics gate.
 

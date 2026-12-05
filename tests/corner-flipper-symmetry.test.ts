@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
+import { RAISE_TIME_S } from "../src/physics/flipper";
 import { KinematicFlipper } from "../src/physics/kinematic-flipper";
 import { cornerFrame } from "../src/table/corners";
 beforeAll(async () => {
@@ -42,7 +43,7 @@ describe("mirrored flipper fixture", () => {
             ball,
           );
           flipper.setPressed(true);
-          for (let i = 0; i < 34; i++) {
+          for (let i = 0; i < Math.ceil(RAISE_TIME_S * 480); i++) {
             flipper.advance();
             world.step();
           }
