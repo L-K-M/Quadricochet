@@ -88,9 +88,10 @@ interface Snapshot {
   balls: Map<string, Pose>;
 }
 const colors = [0xe8aa43, 0x49c8dc, 0xe15ca3, 0x74cb81];
-/** Deeper enamel versions of the seat colors for the corner plates. */
+/** Status shown when no playfield paint could be drawn at all. */
 const PLAIN_SURFACE_MESSAGE =
   "Playfield paint could not be drawn; a plain surface is shown.";
+/** Deeper enamel versions of the seat colors for the corner plates. */
 const ENAMEL_COLORS: Readonly<Record<PlayerId, string>> = {
   1: "#d4861a",
   2: "#1f9db6",
