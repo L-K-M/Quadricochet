@@ -2,7 +2,7 @@
 export const FLIPPER_STROKE = (55 * Math.PI) / 180;
 export const OUTER_HZ = 240;
 export const LAB_PHYSICS_HZ = 480;
-export const RAISE_TIME_S = 0.07;
+export const RAISE_TIME_S = 0.045;
 export const RETURN_TIME_S = 0.09;
 export const PEAK_ANGULAR_SPEED = (1.5 * FLIPPER_STROKE) / RAISE_TIME_S;
 export const BALL_RADIUS = 0.0135;

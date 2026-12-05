@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import RAPIER from "@dimforge/rapier3d-compat";
-import { FlipperMotion } from "../src/physics/flipper";
+import { FlipperMotion, RAISE_TIME_S } from "../src/physics/flipper";
 
 beforeAll(async () => {
   await RAPIER.init();
@@ -36,7 +36,7 @@ describe("kinematic flipper contact laboratory", () => {
         const motion = new FlipperMotion(microsteps);
         motion.setPressed(true);
         let maxImpulse = 0;
-        for (let i = 0; i < 17 * microsteps; i++) {
+        for (let i = 0; i < Math.ceil(RAISE_TIME_S * 240) * microsteps; i++) {
           const angle = motion.step();
           bat.setNextKinematicTranslation({
             x: 0.04 * Math.cos(angle),
