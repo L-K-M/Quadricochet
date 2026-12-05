@@ -105,7 +105,7 @@ export class OneWayFlap {
         const distance = Math.hypot(p.x, p.y);
         if (distance > reach) return true;
         const halfWidth = Math.asin(Math.min(1, (radius + 0.003) / distance));
-        return Math.atan2(p.x, -p.y) + halfWidth < angle;
+        return portableAtan2(p.x, -p.y) + halfWidth < angle;
       });
       if (!below) openingClear = false;
     }
