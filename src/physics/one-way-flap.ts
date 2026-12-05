@@ -2,6 +2,7 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import type { BallSweep } from "./meter-gate";
 import { replayBody } from "./replay-body";
+import { portableAtan2 } from "../core/portable-math";
 
 /**
  * Visible motor-driven shooter stop. It closes only when its swept envelope
@@ -46,9 +47,11 @@ export class OneWayFlap {
       relative = this.inverse
         .clone()
         .multiply(new THREE.Quaternion(q.x, q.y, q.z, q.w));
+    // Openness drives the next swing, so it must round alike in every
+    // runtime or a replay drifts from its recording.
     return Math.max(
       0,
-      Math.min(1, (2 * Math.atan2(relative.z, relative.w)) / (Math.PI / 2)),
+      Math.min(1, (2 * portableAtan2(relative.z, relative.w)) / (Math.PI / 2)),
     );
   }
   requestOpen(open: boolean): void {
@@ -102,7 +105,7 @@ export class OneWayFlap {
         const distance = Math.hypot(p.x, p.y);
         if (distance > reach) return true;
         const halfWidth = Math.asin(Math.min(1, (radius + 0.003) / distance));
-        return Math.atan2(p.x, -p.y) + halfWidth < angle;
+        return portableAtan2(p.x, -p.y) + halfWidth < angle;
       });
       if (!below) openingClear = false;
     }

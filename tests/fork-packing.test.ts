@@ -63,11 +63,13 @@ it("checks four proposed compact fork placements against existing physical hardw
               !own.parent()
             )
               continue;
+            // Passing a shape rebuilds it inside the engine, which is slow
+            // for the crown trimesh, so pass the small part's shape instead.
             if (
-              own.intersectsShape(
-                other.shape,
-                other.translation(),
-                other.rotation(),
+              other.intersectsShape(
+                own.shape,
+                own.translation(),
+                own.rotation(),
               )
             )
               result.push(

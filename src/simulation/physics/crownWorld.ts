@@ -48,7 +48,11 @@ export function createCrownWorld(
   world.timestep = LAB_MICROSTEP_SECONDS;
   const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   const collider = world.createCollider(
-    RAPIER.ColliderDesc.trimesh(baked.positions, baked.indices)
+    RAPIER.ColliderDesc.trimesh(
+      baked.positions,
+      baked.indices,
+      RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+    )
       .setRestitution(PLAYFIELD_RESTITUTION)
       .setFriction(PLAYFIELD_FRICTION)
       .setCollisionGroups(0x00040001),
@@ -69,6 +73,17 @@ export function createCrownWorld(
   };
 }
 
+/** Whether the physics engine may put a resting ball to sleep. */
+export enum BallSleep {
+  /** Engine default; standalone laboratories that test waking rely on it. */
+  Allowed = "allowed",
+  /**
+   * Never sleep. The engine sleeps a body that stays slow for about a
+   * second, which freezes a ball that is turning back on a gentle slope.
+   */
+  Never = "never",
+}
+
 export interface SteelBall {
   readonly body: RAPIER.RigidBody;
   readonly collider: RAPIER.Collider;
@@ -78,13 +93,15 @@ export interface SteelBall {
 export function spawnSteelBall(
   world: RAPIER.World,
   position: Vector3Like,
+  sleep = BallSleep.Allowed,
 ): SteelBall {
   const body = world.createRigidBody(
     RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(position.x, position.y, position.z)
       .setCcdEnabled(true)
       .setLinearDamping(0)
-      .setAngularDamping(0),
+      .setAngularDamping(0)
+      .setCanSleep(sleep === BallSleep.Allowed),
   );
   const collider = world.createCollider(
     RAPIER.ColliderDesc.ball(BALL_RADIUS)

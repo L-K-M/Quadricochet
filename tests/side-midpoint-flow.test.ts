@@ -19,6 +19,8 @@ const atSideMidpoint = (p: Point) =>
 const atRailMidpoint = (p: Point) => Math.abs(p.x) < 0.2 && Math.abs(p.z) > 0.6;
 /** Slower than this, a ball counts as settled. */
 const SETTLED_SPEED = 0.08;
+/** A ball settled at a midpoint this long, in ticks, counts as parked. */
+const PARKED_TICKS = 2 * TICKS_PER_SECOND;
 
 /**
  * Places live base balls at rest on the crown, one per start point, and
@@ -140,6 +142,48 @@ describe("table midpoints", () => {
     expect(parked).toEqual([]);
   }, 120_000);
 
+  it("let a slow ball rolling up a rail turn back", () => {
+    // Along the top and bottom rails the crown falls gently away from the
+    // midpoint. A ball rolled slowly up that slope must stop and roll back
+    // down; the physics engine used to put it to sleep near the top of its
+    // roll, leaving it parked on the slope until ball search retired it.
+    const stopped: string[] = [];
+    for (const [x, z] of [
+      [0.28, 0.652],
+      [-0.28, -0.652],
+      [0.16, 0.645],
+    ]) {
+      const game = new GameSimulation(null, 4, 144);
+      try {
+        game.start();
+        while (game.rules.inventory.get("base-1").state !== "live") game.step();
+        const body = () =>
+          game.getBallBodies().find((b) => b.id === "base-1")!.body;
+        body().setTranslation({ x, y: crownHeight(x, z) + 0.0136, z }, true);
+        body().setLinvel(
+          { x: -Math.sign(x) * 0.2, y: 0, z: Math.sign(z) * 0.05 },
+          true,
+        );
+        body().setAngvel({ x: 0, y: 0, z: 0 }, true);
+        let nearest = Math.abs(x);
+        for (let t = 0; t < 8 * TICKS_PER_SECOND; t++) {
+          game.step();
+          if (game.rules.inventory.get("base-1").state !== "live") break;
+          nearest = Math.min(nearest, Math.abs(body().translation().x));
+        }
+        if (game.rules.inventory.get("base-1").state !== "live") continue;
+        const p = body().translation();
+        if (Math.abs(p.x) < nearest + 0.03)
+          stopped.push(
+            `(${x}, ${z}) -> (${p.x.toFixed(3)}, ${p.z.toFixed(3)})`,
+          );
+      } finally {
+        game.dispose();
+      }
+    }
+    expect(stopped).toEqual([]);
+  }, 120_000);
+
   it("let launched balls reach play in a four-computer match", () => {
     const game = new GameSimulation(null, 4, 144);
     try {
@@ -154,6 +198,8 @@ describe("table midpoints", () => {
       game.start();
       let samples = 0,
         parked = 0;
+      // When each live ball came to rest in a midpoint zone, or absent.
+      const restingSince = new Map<string, number>();
       for (let t = 0; t < 30 * TICKS_PER_SECOND; t++) {
         for (const computer of players) {
           const actions = computer.decide(seatView(game, computer.player));
@@ -171,10 +217,18 @@ describe("table midpoints", () => {
           const p = ball.body.translation(),
             v = ball.body.linvel();
           if (
-            Math.hypot(v.x, v.y, v.z) < SETTLED_SPEED &&
-            (atSideMidpoint(p) || atRailMidpoint(p))
-          )
-            parked++;
+            Math.hypot(v.x, v.y, v.z) >= SETTLED_SPEED ||
+            !(atSideMidpoint(p) || atRailMidpoint(p))
+          ) {
+            restingSince.delete(ball.id);
+            continue;
+          }
+          const since = restingSince.get(ball.id) ?? t;
+          restingSince.set(ball.id, since);
+          // The throat kicker's coil fires once a second and serves one
+          // ball at a time, so a ball it clears within two kicks is
+          // waiting its turn rather than parked.
+          if (t - since >= PARKED_TICKS) parked++;
         }
       }
       const drains = game.rules.ledger

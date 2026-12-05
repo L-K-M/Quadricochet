@@ -5,6 +5,24 @@ import { cornerFrame, cornerPoint } from "../table/corners";
 import { crownHeight } from "../table/crown";
 import { Spinner } from "../mechanisms/spinner";
 import { replayBody } from "./replay-body";
+import { portableAtan2 } from "../core/portable-math";
+/**
+ * Rotor blade half-extents, metres: along the axle, along the playfield
+ * normal when hanging, and through the blade. The blade hangs from the axle
+ * by its top edge, so its centre sits one half height below the axle.
+ */
+export const SPINNER_BLADE_HALF = {
+  width: 0.025,
+  height: 0.012,
+  thickness: 0.003,
+};
+/**
+ * Axle height above the crown. A 27 mm ball must pass under the blade when
+ * it swings flat, so the axle sits above the ball's top by the blade's half
+ * thickness plus 4 mm of slack for the crown's curvature. The hanging blade
+ * still reaches below the ball's centre, so a rolling ball strikes its face.
+ */
+export const SPINNER_AXLE_HEIGHT = 0.034;
 /** Physical revolute rotor; ball contacts supply all rotational energy. */
 export class SpinnerRotor {
   readonly body: RAPIER.RigidBody;
@@ -26,7 +44,11 @@ export class SpinnerRotor {
     this.base = new THREE.Quaternion().setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(x, y, z),
     );
-    const position = { x: p.x, y: crownHeight(p.x, p.z) + 0.025, z: p.z };
+    const position = {
+      x: p.x,
+      y: crownHeight(p.x, p.z) + SPINNER_AXLE_HEIGHT,
+      z: p.z,
+    };
     const mount = world.createRigidBody(
       RAPIER.RigidBodyDesc.fixed()
         .setTranslation(position.x, position.y, position.z)
@@ -39,7 +61,12 @@ export class SpinnerRotor {
         .setAngularDamping(0.12),
     );
     this.collider = world.createCollider(
-      RAPIER.ColliderDesc.cuboid(0.025, 0.018, 0.003)
+      RAPIER.ColliderDesc.cuboid(
+        SPINNER_BLADE_HALF.width,
+        SPINNER_BLADE_HALF.height,
+        SPINNER_BLADE_HALF.thickness,
+      )
+        .setTranslation(0, -SPINNER_BLADE_HALF.height, 0)
         .setMass(0.02)
         .setCollisionGroups(0x00020001),
       this.body,
@@ -84,7 +111,8 @@ export class SpinnerRotor {
         .clone()
         .invert()
         .multiply(new THREE.Quaternion(q.x, q.y, q.z, q.w));
-    const angle = 2 * Math.atan2(relative.x, relative.w);
+    // The angle is replay state, so it must round alike in every runtime.
+    const angle = 2 * portableAtan2(relative.x, relative.w);
     let delta = angle - this.lastAngle;
     while (delta > Math.PI) delta -= 2 * Math.PI;
     while (delta < -Math.PI) delta += 2 * Math.PI;

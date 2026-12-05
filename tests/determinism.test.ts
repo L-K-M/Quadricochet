@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { FixedAccumulator } from "../src/core/accumulator";
 import { GameSimulation } from "../src/simulation/game";
+import { diagnosticReplayHash } from "../src/simulation/diagnostic-replay";
 import type { PlayerId } from "../src/core/scoring";
 
 beforeAll(async () => {
@@ -63,4 +64,41 @@ describe("recorded fixed-tick commands", () => {
     expect(run(60)).toBe(reference);
     expect(run(120)).toBe(reference);
   }, 30000);
+
+  it("do not depend on how the runtime rounds Math.atan2", () => {
+    // Browsers and Node may round transcendental Math functions
+    // differently in the last bit, so a recording made in one must not
+    // diverge when replayed in the other. The hanging spinner blades
+    // swing from the first tick, so their sampled angles always count.
+    function run(): string {
+      const game = new GameSimulation(1, 1, 144);
+      try {
+        game.start();
+        for (let tick = 0; tick < 336; tick++) {
+          if (tick === 132) game.setAction(1, "left", true);
+          if (tick === 144) game.setAction(1, "left", false);
+          game.step();
+        }
+        return diagnosticReplayHash(game);
+      } finally {
+        game.dispose();
+      }
+    }
+    const reference = run();
+    const atan2 = Math.atan2,
+      bits = new DataView(new ArrayBuffer(8));
+    // Moves a nonzero finite result one representable value away from zero.
+    Math.atan2 = (y, x) => {
+      const angle = atan2(y, x);
+      if (!Number.isFinite(angle) || angle === 0) return angle;
+      bits.setFloat64(0, angle);
+      bits.setBigUint64(0, bits.getBigUint64(0) + 1n);
+      return bits.getFloat64(0);
+    };
+    try {
+      expect(run()).toBe(reference);
+    } finally {
+      Math.atan2 = atan2;
+    }
+  }, 60000);
 });

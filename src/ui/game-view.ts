@@ -45,6 +45,7 @@ import { resultRows } from "./results";
 import { DEVELOPMENT_SCOPE_NOTE, RULES_PARAGRAPHS } from "./rules-text";
 import { SEAT_GLYPHS } from "./brand";
 import { isRenderableCuboid, renderableCuboids } from "./renderable-colliders";
+import { SPINNER_BLADE_HALF } from "../physics/spinner-rotor";
 const players: PlayerId[] = [1, 2, 3, 4];
 /**
  * A rail push-button label whose key word stays visible on short screens.
@@ -1401,12 +1402,18 @@ export class GameView {
         this.feedParts.push(mesh);
         this.scene.add(mesh);
       }
-      const spinnerGeometry = new THREE.BoxGeometry(0.05, 0.036, 0.006),
+      const spinnerGeometry = new THREE.BoxGeometry(
+          SPINNER_BLADE_HALF.width * 2,
+          SPINNER_BLADE_HALF.height * 2,
+          SPINNER_BLADE_HALF.thickness * 2,
+        ),
         spinnerMaterial = new THREE.MeshStandardMaterial({
           color: 0x80b8c8,
           metalness: 0.6,
           roughness: 0.3,
         });
+      // The blade hangs from the axle, which is the body's origin.
+      spinnerGeometry.translate(0, -SPINNER_BLADE_HALF.height, 0);
       this.geometries.push(spinnerGeometry);
       this.materials.push(spinnerMaterial);
       for (let i = 0; i < this.game.spinners.length; i++) {

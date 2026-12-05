@@ -48,11 +48,13 @@ it("samples reversed fork stops against the table, ramps and junction", () => {
       for (let i = 0; i < groups.length; i++)
         for (const moving of groups[i])
           for (const other of [...prior, ...groups.slice(0, i).flat()])
+            // Passing a shape rebuilds it inside the engine, which is slow
+            // for the crown trimesh, so pass the small moving part's shape.
             if (
-              moving.intersectsShape(
-                other.shape,
-                other.translation(),
-                other.rotation(),
+              other.intersectsShape(
+                moving.shape,
+                moving.translation(),
+                moving.rotation(),
               )
             )
               collisions.push(`${i}:${moving.handle}:${other.handle}`);
