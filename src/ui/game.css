@@ -642,6 +642,16 @@
     width: 1.35rem;
     height: 1.35rem;
   }
+  /* Only each button's key word fits beside four score plates. The rest of
+     the label stays for assistive technology. */
+  .cab-more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .game-note {
     display: none;
   }
@@ -649,12 +659,19 @@
 
 /* Very short landscape screens, such as a phone with its browser bars
    showing: rails shrink further so a 15rem-tall screen fits the cabinet
-   without scrolling. The 21rem floor keeps the playfield at least 20rem
-   wide on anything shorter, which then scrolls instead. */
+   without scrolling. The playfield keeps a 20rem floor on anything
+   shorter, which then scrolls instead. */
 @media (orientation: landscape) and (max-height: 17.5rem) {
+  /* Two score plates and the push buttons need about 28rem of rail, wider
+     than a playfield this short. The rails take the spare width beside the
+     table instead; the playfield keeps its own 16:9 width. */
   .game-shell {
-    width: min(100%, max(21rem, calc((100dvh - 3.75rem) * 16 / 9 + 1rem)));
+    width: min(100%, max(30rem, calc((100dvh - 3.75rem) * 16 / 9 + 1rem)));
     padding: 0.125rem 0.5rem;
+  }
+  .game-frame {
+    width: min(100%, max(20rem, calc((100dvh - 3.75rem) * 16 / 9)));
+    margin-inline: auto;
   }
   .game-shell.has-touch {
     width: min(
@@ -664,6 +681,14 @@
           (var(--touch-column) + var(--touch-gap))
       )
     );
+  }
+  /* With touch controls, the rails span the button columns too and the
+     buttons sit beside the playfield. */
+  .game-shell.has-touch > .rail {
+    grid-column: 1 / -1;
+  }
+  .game-shell.has-touch > .touch-pad {
+    grid-row: 2;
   }
   .rail {
     min-height: 1.75rem;

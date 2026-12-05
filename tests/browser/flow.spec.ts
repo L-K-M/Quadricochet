@@ -275,6 +275,112 @@ test("a 240-pixel-tall landscape screen fits the cabinet without scrolling", asy
   ).toMatchAriaSnapshot("- text: /Player 1/");
 });
 
+test("score plates, clock and rail buttons do not overlap on short screens", async ({
+  page,
+}) => {
+  const overlaps = () =>
+    page.evaluate(() => {
+      const items = [
+        ...document.querySelectorAll(
+          ".rail > .score-plate, .rail > .hud-clock, .game-actions > .cab-button",
+        ),
+      ]
+        .filter((e) => !(e as HTMLElement).hidden)
+        .map((e) => ({
+          name: (e.textContent ?? "").trim(),
+          r: e.getBoundingClientRect(),
+        }));
+      const found: string[] = [];
+      for (const [i, a] of items.entries())
+        for (const b of items.slice(i + 1)) {
+          const x =
+            Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+          const y =
+            Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+          if (x > 0.5 && y > 0.5) found.push(`${a.name} / ${b.name}`);
+        }
+      return found;
+    });
+  await page.setViewportSize({ width: 844, height: 240 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quick practice" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  expect(await overlaps()).toEqual([]);
+  await page.getByRole("button", { name: "Exit to lobby" }).click();
+  const ready = page
+    .locator('[data-player="1"]')
+    .getByRole("button", { name: "Ready" });
+  await expect(ready).toBeVisible();
+  for (let attempt = 0; attempt < 3 && !(await ready.isEnabled()); attempt++)
+    for (const key of ["q", "w", "e"]) await page.keyboard.press(key);
+  await ready.click();
+  await page
+    .getByRole("button", { name: "Computer takes unready seats" })
+    .click();
+  await page.getByRole("button", { name: "Start four-player match" }).click();
+  await expect(page.locator("[data-frame] canvas")).toBeVisible();
+  // Four plates share the rails with the clock and four buttons.
+  for (const [width, height] of [
+    [844, 240],
+    [667, 375],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(overlaps).toEqual([]);
+  }
+  // Short labels keep their full accessible names.
+  await expect(
+    page.getByRole("button", { name: "Abandon match" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Enter fullscreen" }),
+  ).toBeVisible();
+});
+
+test("touch buttons sit beside the table under full-width rails on short screens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 240 });
+  await page.goto("/");
+  const seat = page.locator('[data-player="1"]');
+  await seat.locator("[data-device]").selectOption("touch");
+  await seat.getByRole("button", { name: "Ready", exact: true }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.locator("[data-overlay]")).toBeEmpty({ timeout: 10000 });
+  await expect(page.locator(".game-shell")).toHaveClass(/has-touch/);
+  const layout = await page.evaluate(() => {
+    const box = (e: Element) => e.getBoundingClientRect();
+    const frame = box(document.querySelector("[data-frame]")!);
+    const shell = document.querySelector(".game-shell")!;
+    const content = box(shell);
+    const style = getComputedStyle(shell);
+    const inner = {
+      left: content.left + parseFloat(style.paddingLeft),
+      right: content.right - parseFloat(style.paddingRight),
+    };
+    const rails = [...shell.querySelectorAll(":scope > .rail")].map(box);
+    const pads = [...shell.querySelectorAll(":scope > .touch-pad")].map(box);
+    const meet = (a: DOMRect, b: DOMRect) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    return {
+      railsSpan: rails.every(
+        (r) => r.left <= inner.left + 1 && r.right >= inner.right - 1,
+      ),
+      padsClear: pads.every(
+        (p) => !meet(p, frame) && rails.every((r) => !meet(p, r)),
+      ),
+      pads: pads.length,
+      scrolls: document.documentElement.scrollHeight > innerHeight,
+    };
+  });
+  expect(layout).toEqual({
+    railsSpan: true,
+    padsClear: true,
+    pads: 2,
+    scrolls: false,
+  });
+});
+
 for (const viewport of ["narrow", "short"] as const) {
   test(`ownership badges remain inside a ${viewport} game frame`, async ({
     page,
