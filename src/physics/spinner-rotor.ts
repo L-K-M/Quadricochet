@@ -5,6 +5,7 @@ import { cornerFrame, cornerPoint } from "../table/corners";
 import { crownHeight } from "../table/crown";
 import { Spinner } from "../mechanisms/spinner";
 import { replayBody } from "./replay-body";
+import { portableAtan2 } from "../core/portable-math";
 /**
  * Rotor blade half-extents, metres: along the axle, along the playfield
  * normal when hanging, and through the blade. The blade hangs from the axle
@@ -110,7 +111,8 @@ export class SpinnerRotor {
         .clone()
         .invert()
         .multiply(new THREE.Quaternion(q.x, q.y, q.z, q.w));
-    const angle = 2 * Math.atan2(relative.x, relative.w);
+    // The angle is replay state, so it must round alike in every runtime.
+    const angle = 2 * portableAtan2(relative.x, relative.w);
     let delta = angle - this.lastAngle;
     while (delta > Math.PI) delta -= 2 * Math.PI;
     while (delta < -Math.PI) delta += 2 * Math.PI;

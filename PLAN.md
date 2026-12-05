@@ -335,6 +335,8 @@ The mandatory determinism domain is the same exact engine/app build and same run
 
 The release promise is reproducible replays on the same pinned build. Broader determinism must be tested rather than assumed: Rapier's WASM guarantee depends on identical setup, operations, and ordering; JavaScript transcendental initialization can differ between platforms. Online lockstep is outside scope. [Rapier determinism requirements](https://rapier.rs/docs/user_guides/javascript/determinism/).
 
+Chromium and Node round `Math.atan2` differently in the last bit, which broke the production test that replays a browser recording in Node once the hanging spinner blades began to swing. Mechanism angles that a replay hashes or that feed the next physics step therefore use `portableAtan2` (`src/core/portable-math.ts`), an fdlibm port built from basic IEEE arithmetic only; `tests/determinism.test.ts` replays a practice game with `Math.atan2` nudged by one unit in the last place. Flap rotation still goes through `Math.sin` and `Math.cos`, and the flap's opening check through `Math.asin`; nudging each of those by one unit in the last place did not change that replay's hash, because the flaps settle at a stop, but a new mechanism that holds an intermediate angle must use portable functions.
+
 ## 5. Physics specification and calibration gates
 
 ### 5.1 Balls and passive surfaces
