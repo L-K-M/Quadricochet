@@ -1598,3 +1598,5 @@ balls in open play either. The earlier 432,000-tick practice
 soak figure of 97% of ticks at eight live balls was measured on the trapping
 table and no longer applies. The required eight-ball pressure workload still
 needs real multiball.
+
+The playfield silkscreen is now painted from the table geometry over the generated ivory phenolic ground instead of the generated v5 image, whose lobes crossed the drains, shooter lanes and flippers. It follows the concept's layout vocabulary (seat flipper zones, lamp insert rows, central medallion, corner identity plates, cream flippers, framed cabinet) in the section 7.1 palette, and adds contact shadows under fixed hardware. `docs/validation/phase-5.md` records the captures and remaining gaps; visual release approval remains open.

@@ -14,7 +14,7 @@ for (const outcome of ["ok", "missing", "corrupt"] as const) {
   test(`playfield artwork ${outcome} leaves a usable game surface`, async ({
     page,
   }) => {
-    const artUrl = /\/assets\/textures\/playfield-base-v\d+\.png$/;
+    const artUrl = /\/assets\/textures\/cream-phenolic-v\d+\.png$/;
     if (outcome !== "ok")
       await page.route(artUrl, (route) =>
         outcome === "missing"
@@ -560,7 +560,7 @@ test("a delayed art load cannot affect a later practice session", async ({
       set(value: string) {
         descriptor.set!.call(
           this,
-          /playfield-base-v\d+\.png$/.test(value)
+          /cream-phenolic-v\d+\.png$/.test(value)
             ? `${value}?art-session=${++imageNumber}`
             : value,
         );
@@ -569,7 +569,7 @@ test("a delayed art load cannot affect a later practice session", async ({
   });
   let first = true;
   await page.route(
-    /\/assets\/textures\/playfield-base-v\d+\.png\?art-session=\d+$/,
+    /\/assets\/textures\/cream-phenolic-v\d+\.png\?art-session=\d+$/,
     async (route) => {
       if (first) {
         first = false;
@@ -638,7 +638,7 @@ test("artwork that arrives during play does not compile new shaders", async ({
     release = resolve;
   });
   await page.route(
-    /\/assets\/textures\/playfield-base-v\d+\.png$/,
+    /\/assets\/textures\/cream-phenolic-v\d+\.png$/,
     async (route) => {
       await held;
       await route.continue().catch(() => {});

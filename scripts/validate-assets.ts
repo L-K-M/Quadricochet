@@ -556,7 +556,8 @@ export function validateAssets(
       error("audio kind requires an audio asset id");
     if (
       id.startsWith("tex.") &&
-      !["baseColor", "dataMap", "texture"].includes(String(a.kind))
+      // A ui-code texture is painted at runtime from its source file.
+      !["baseColor", "dataMap", "texture", "ui-code"].includes(String(a.kind))
     )
       error("texture asset kind is invalid");
     for (const key of [
@@ -674,7 +675,7 @@ export function validateAssets(
       }
     }
     if (
-      id.startsWith("tex.") ||
+      (id.startsWith("tex.") && a.kind !== "ui-code") ||
       id.startsWith("concept.") ||
       [".png", ".webp", ".jpg", ".jpeg", ".avif"].includes(extension)
     ) {

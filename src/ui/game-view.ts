@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type RAPIER from "@dimforge/rapier3d-compat";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GameSimulation } from "../simulation/game";
 import { DiagnosticReplaySession } from "../simulation/diagnostic-replay";
@@ -46,6 +47,15 @@ import { DEVELOPMENT_SCOPE_NOTE, RULES_PARAGRAPHS } from "./rules-text";
 import { SEAT_GLYPHS } from "./brand";
 import { isRenderableCuboid, renderableCuboids } from "./renderable-colliders";
 import { SPINNER_BLADE_HALF } from "../physics/spinner-rotor";
+import {
+  CENTER_DISC_RADIUS,
+  PLAYFIELD_ART_HEIGHT,
+  PLAYFIELD_ART_WIDTH,
+  SEAT_COLORS,
+  insertSpots,
+  paintPlayfield,
+  type ArtFootprints,
+} from "./playfield-art";
 const players: PlayerId[] = [1, 2, 3, 4];
 /**
  * A rail push-button label whose key word stays visible on short screens.
@@ -78,6 +88,13 @@ interface Snapshot {
   balls: Map<string, Pose>;
 }
 const colors = [0xe8aa43, 0x49c8dc, 0xe15ca3, 0x74cb81];
+/** Deeper enamel versions of the seat colors for the corner plates. */
+const ENAMEL_COLORS: Readonly<Record<PlayerId, string>> = {
+  1: "#d4861a",
+  2: "#1f9db6",
+  3: "#c3307d",
+  4: "#3e9a52",
+};
 const VIEW_HALF_WIDTH = 1.27;
 /** Longest the start countdown waits for shader compilation and artwork. */
 const PREWARM_TIMEOUT_MS = 3000;
@@ -782,38 +799,56 @@ export class GameView {
       this.geometries.push(rimGeometry);
       this.materials.push(rimMaterial);
       this.scene.add(new THREE.Mesh(rimGeometry, rimMaterial));
+      // The silkscreen is painted from the table geometry onto the generated
+      // ivory phenolic ground once that loads, so every outline and shadow
+      // stays registered to its hardware. Until then the plain ivory crown
+      // is shown; if the ground fails, the linework goes on a flat fill.
+      let artFootprints: ArtFootprints = { circles: [], polygons: [] };
       const settlePlayfield = trackArt();
-      const loadingTexture = new THREE.TextureLoader().load(
-        `${import.meta.env.BASE_URL}assets/textures/playfield-base-v5.png`,
+      const paintArt = (ground: HTMLImageElement | null): void => {
+        const artCanvas = document.createElement("canvas");
+        artCanvas.width = PLAYFIELD_ART_WIDTH;
+        artCanvas.height = PLAYFIELD_ART_HEIGHT;
+        const artContext = artCanvas.getContext("2d");
+        if (!artContext) return;
+        paintPlayfield(artContext, artFootprints, ground);
+        const texture = new THREE.CanvasTexture(artCanvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = Math.min(
+          8,
+          this.renderer.capabilities.getMaxAnisotropy(),
+        );
+        this.textures.push(texture);
+        material.color.setHex(0xffffff);
+        material.map = texture;
+        this.renderer.initTexture(texture);
+      };
+      const loadingGround = new THREE.TextureLoader().load(
+        `${import.meta.env.BASE_URL}assets/textures/cream-phenolic-v1.png`,
         (texture) => {
           settlePlayfield();
           if (this.disposed) {
             texture.dispose();
             return;
           }
-          texture.colorSpace = THREE.SRGBColorSpace;
-          texture.anisotropy = Math.min(
-            8,
-            this.renderer.capabilities.getMaxAnisotropy(),
-          );
-          this.textures.push(texture);
-          material.color.setHex(0xffffff);
-          material.map = texture;
-          this.renderer.initTexture(texture);
+          paintArt(texture.image as HTMLImageElement);
+          // Only the painted canvas is uploaded; the swatch is not needed.
+          texture.dispose();
           canvas.dataset.playfieldArt = "ready";
         },
         undefined,
         () => {
           settlePlayfield();
-          loadingTexture.dispose();
+          loadingGround.dispose();
           if (this.disposed) return;
+          paintArt(null);
           canvas.dataset.playfieldArt = "fallback";
           const status =
             this.root.querySelector<HTMLElement>("[data-art-status]");
           if (status) {
             status.hidden = false;
             status.textContent =
-              "Playfield artwork could not load; a plain surface is shown.";
+              "Playfield paint texture could not load; a plain surface is shown.";
           }
         },
       );
@@ -878,9 +913,11 @@ export class GameView {
         flipperGeometry(0.085, 0.0125),
         flipperGeometry(0.07, 0.0125),
       ];
+      // Cream phenolic flipper bats with a narrow red rubber edge, as in
+      // the concept and on period machines.
       const flipperFaces = [
-        flipperGeometry(0.073, 0.0073),
-        flipperGeometry(0.058, 0.0073),
+        flipperGeometry(0.081, 0.0104),
+        flipperGeometry(0.066, 0.0104),
       ];
       const flipperRubber = new THREE.MeshStandardMaterial({
         map: placeholder,
@@ -917,45 +954,60 @@ export class GameView {
       // visible in the reference without adding imaginary collision hardware.
       // Orient each insert to the actual crowned surface rather than a flat
       // approximation, so it remains seated as the playfield rises.
-      const insertLens = new THREE.CircleGeometry(0.0105, 24);
+      const insertLens = new THREE.CircleGeometry(1, 28);
       insertLens.rotateX(-Math.PI / 2);
-      const insertBezel = new THREE.TorusGeometry(0.0115, 0.0011, 6, 24);
+      const insertBezel = new THREE.TorusGeometry(1.08, 0.1, 6, 28);
       insertBezel.rotateX(Math.PI / 2);
+      // Translucent lamp inserts lit from below, tinted per instance with
+      // the owning seat's color; the shared center ring is milky clear.
       const lensMaterial = new THREE.MeshPhysicalMaterial({
-        color: 0xe5d9b9,
-        metalness: 0.08,
-        roughness: 0.28,
-        clearcoat: 0.65,
-        clearcoatRoughness: 0.2,
+        color: 0xffffff,
+        emissive: 0x2c2214,
+        metalness: 0.02,
+        roughness: 0.22,
+        clearcoat: 0.8,
+        clearcoatRoughness: 0.15,
       });
       this.geometries.push(insertLens, insertBezel);
       this.materials.push(lensMaterial);
-      const insertDiscs = new THREE.InstancedMesh(insertLens, lensMaterial, 8);
+      const spots = insertSpots();
+      const insertDiscs = new THREE.InstancedMesh(
+        insertLens,
+        lensMaterial,
+        spots.length + 1,
+      );
       const insertRims = new THREE.InstancedMesh(
         insertBezel,
         screwInstancedMaterial,
-        8,
+        spots.length,
       );
       const up = new THREE.Vector3(0, 1, 0);
-      for (let i = 0; i < 8; i++) {
-        const angle = (i * Math.PI) / 4;
-        const x = 0.215 * Math.cos(angle),
-          z = 0.215 * Math.sin(angle);
+      const seated = (x: number, z: number, size: number) => {
         const epsilon = 0.001;
         const normal = new THREE.Vector3(
           collaredHeight(x - epsilon, z) - collaredHeight(x + epsilon, z),
           2 * epsilon,
           collaredHeight(x, z - epsilon) - collaredHeight(x, z + epsilon),
         ).normalize();
-        const transform = new THREE.Matrix4().compose(
+        return new THREE.Matrix4().compose(
           new THREE.Vector3(x, collaredHeight(x, z) + 0.0015, z),
           new THREE.Quaternion().setFromUnitVectors(up, normal),
-          new THREE.Vector3(1, 1, 1),
+          new THREE.Vector3(size, size, size),
         );
+      };
+      const tint = new THREE.Color();
+      spots.forEach((spot, i) => {
+        const transform = seated(spot.x, spot.z, spot.radius);
         insertDiscs.setMatrixAt(i, transform);
         insertRims.setMatrixAt(i, transform);
-      }
+        tint.set(spot.player ? SEAT_COLORS[spot.player] : "#f4ecd6");
+        insertDiscs.setColorAt(i, tint);
+      });
+      // The flush steel disc at the table center shares the lens geometry.
+      insertDiscs.setMatrixAt(spots.length, seated(0, 0, CENTER_DISC_RADIUS));
+      insertDiscs.setColorAt(spots.length, tint.set("#9fa3a0"));
       insertDiscs.instanceMatrix.needsUpdate = true;
+      insertDiscs.instanceColor!.needsUpdate = true;
       insertRims.instanceMatrix.needsUpdate = true;
       this.instances.push(insertDiscs, insertRims);
       this.scene.add(insertDiscs, insertRims);
@@ -1002,7 +1054,7 @@ export class GameView {
         face.position.y = 0.006;
         mesh.add(face);
         const screw = new THREE.Mesh(screwGeometry, flipperScrew);
-        screw.position.set(-(flipper.upper ? 0.07 : 0.085) / 2, 0.013, 0);
+        screw.position.set(-(flipper.upper ? 0.07 : 0.085) / 2, 0.0168, 0);
         mesh.add(screw);
         this.scene.add(mesh);
         this.flippers.push(mesh);
@@ -1657,6 +1709,55 @@ export class GameView {
       slingScrews.instanceMatrix.needsUpdate = true;
       this.instances.push(slingScrews);
       this.scene.add(slingScrews);
+      // Footprints of hardware standing on the playfield, for the painted
+      // contact shadows. Raised roofs and canopies are not included.
+      const cuboidFootprint = (collider: RAPIER.Collider) => {
+        const half = collider.halfExtents()!,
+          p = collider.translation(),
+          q = collider.rotation();
+        const rotation = new THREE.Quaternion(q.x, q.y, q.z, q.w);
+        return [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([i, k]) => {
+          const corner = new THREE.Vector3(
+            i * half.x,
+            -half.y,
+            k * half.z,
+          ).applyQuaternion(rotation);
+          return { x: p.x + corner.x, z: p.z + corner.z };
+        });
+      };
+      const standsOnPlayfield = (collider: RAPIER.Collider) => {
+        const half = collider.halfExtents()!,
+          p = collider.translation();
+        // Some guards extend past the cabinet; sample the crown at its edge.
+        const x = THREE.MathUtils.clamp(p.x, -HALF_WIDTH, HALF_WIDTH),
+          z = THREE.MathUtils.clamp(p.z, -HALF_DEPTH, HALF_DEPTH);
+        return p.y - half.y < collaredHeight(x, z) + 0.03;
+      };
+      artFootprints = {
+        circles: this.game.bumpers.map((bumper) => ({
+          x: bumper.center.x,
+          z: bumper.center.z,
+          radius: 0.037,
+        })),
+        polygons: [
+          ...this.game.slings.map((sling) =>
+            [3, 4, 5].map((i) => ({
+              x: sling.vertices[i * 3],
+              z: sling.vertices[i * 3 + 2],
+            })),
+          ),
+          ...[...staticRailColliders, ...this.game.barriers]
+            .filter(standsOnPlayfield)
+            .map(cuboidFootprint),
+        ],
+      };
+      this.addCornerPlates(placeholder);
+      this.addFrameHardware(screwInstancedMaterial);
       for (const [x, z, hx, hz] of [
         [-1.21, 0, 0.01, 0.685],
         [1.21, 0, 0.01, 0.685],
@@ -1854,6 +1955,197 @@ export class GameView {
    * are created first so their programs are included. A stalled compile or
    * request cannot hold the countdown longer than the timeout.
    */
+  /**
+   * Enamel identity plates on the solid chamfers that seal each cabinet
+   * corner, as in the approved concept. They lie on top of the chamfer,
+   * outside the playable envelope, and change no collider.
+   */
+  private addCornerPlates(placeholder: THREE.Texture): void {
+    const screwGeometry = new THREE.CylinderGeometry(0.0042, 0.0042, 0.002, 14);
+    const screwMaterial = new THREE.MeshStandardMaterial({
+      color: 0xc9cbc4,
+      metalness: 0.85,
+      roughness: 0.3,
+    });
+    const screws = new THREE.InstancedMesh(
+      screwGeometry,
+      screwMaterial,
+      this.game.cornerFillers.length * 3,
+    );
+    this.geometries.push(screwGeometry);
+    this.materials.push(screwMaterial);
+    this.instances.push(screws);
+    this.game.cornerFillers.forEach((filler, index) => {
+      const player = players[index];
+      const top: THREE.Vector2[] = [];
+      let height = 0;
+      for (let i = 0; i < filler.vertices.length; i += 6) {
+        top.push(
+          new THREE.Vector2(filler.vertices[i + 3], filler.vertices[i + 5]),
+        );
+        height = filler.vertices[i + 4];
+      }
+      if (top.length !== 3) return;
+      // Inset the triangle evenly by scaling it about its incenter.
+      const sides = [0, 1, 2].map((i) =>
+        top[(i + 1) % 3].distanceTo(top[(i + 2) % 3]),
+      );
+      const perimeter = sides[0] + sides[1] + sides[2];
+      const incenter = new THREE.Vector2();
+      top.forEach((vertex, i) =>
+        incenter.addScaledVector(vertex, sides[i] / perimeter),
+      );
+      const area = Math.abs(
+        (top[1].x - top[0].x) * (top[2].y - top[0].y) -
+          (top[2].x - top[0].x) * (top[1].y - top[0].y),
+      );
+      const inradius = area / perimeter;
+      const inset = (distance: number) =>
+        top.map((vertex) =>
+          incenter.clone().lerp(vertex, (inradius - distance) / inradius),
+        );
+      const plate = inset(0.012);
+      const shape = new THREE.Shape();
+      plate.forEach((vertex, i) => {
+        // Round each corner with a short curve through the vertex.
+        const previous = plate[(i + 2) % 3],
+          next = plate[(i + 1) % 3];
+        const from = vertex.clone().lerp(previous, 0.09),
+          to = vertex.clone().lerp(next, 0.09);
+        if (i === 0) shape.moveTo(from.x, -from.y);
+        else shape.lineTo(from.x, -from.y);
+        shape.quadraticCurveTo(vertex.x, -vertex.y, to.x, -to.y);
+      });
+      shape.closePath();
+      const geometry = new THREE.ShapeGeometry(shape, 6);
+      geometry.rotateX(-Math.PI / 2);
+      const minX = Math.min(...top.map((v) => v.x)),
+        minZ = Math.min(...top.map((v) => v.y)),
+        extent = Math.max(
+          Math.max(...top.map((v) => v.x)) - minX,
+          Math.max(...top.map((v) => v.y)) - minZ,
+        );
+      const position = geometry.getAttribute("position");
+      const uv = geometry.getAttribute("uv");
+      for (let i = 0; i < position.count; i++)
+        uv.setXY(
+          i,
+          (position.getX(i) - minX) / extent,
+          1 - (position.getZ(i) - minZ) / extent,
+        );
+      uv.needsUpdate = true;
+      geometry.computeVertexNormals();
+
+      const size = 512,
+        art = document.createElement("canvas");
+      art.width = size;
+      art.height = size;
+      const context = art.getContext("2d");
+      const enamel = ENAMEL_COLORS[player];
+      const material = new THREE.MeshPhysicalMaterial({
+        map: placeholder,
+        color: enamel,
+        metalness: 0.08,
+        roughness: 0.42,
+        clearcoat: 0.6,
+        clearcoatRoughness: 0.3,
+      });
+      if (context) {
+        const toCanvas = (v: THREE.Vector2): [number, number] => [
+          ((v.x - minX) / extent) * size,
+          ((v.y - minZ) / extent) * size,
+        ];
+        context.fillStyle = enamel;
+        context.fillRect(0, 0, size, size);
+        const shade = context.createLinearGradient(0, 0, size, size);
+        shade.addColorStop(0, "rgba(255, 245, 220, 0.18)");
+        shade.addColorStop(1, "rgba(40, 20, 0, 0.22)");
+        context.fillStyle = shade;
+        context.fillRect(0, 0, size, size);
+        // Cream pinstripe just inside the plate edge.
+        context.strokeStyle = "#f2e6c8";
+        context.lineWidth = 0.003 * (size / extent);
+        context.lineJoin = "round";
+        context.beginPath();
+        inset(0.021).forEach((vertex, i) =>
+          i
+            ? context.lineTo(...toCanvas(vertex))
+            : context.moveTo(...toCanvas(vertex)),
+        );
+        context.closePath();
+        context.stroke();
+        // The seat's shape as a cream outline, upright on screen.
+        const [cx, cy] = toCanvas(incenter);
+        const r = inradius * 0.52 * (size / extent);
+        context.lineWidth = 0.0058 * (size / extent);
+        context.beginPath();
+        if (player === 1) {
+          context.moveTo(cx, cy - r);
+          context.lineTo(cx + r * 0.95, cy + r * 0.68);
+          context.lineTo(cx - r * 0.95, cy + r * 0.68);
+          context.closePath();
+        } else if (player === 2)
+          context.rect(cx - r * 0.72, cy - r * 0.72, r * 1.44, r * 1.44);
+        else if (player === 3) {
+          context.moveTo(cx, cy - r);
+          context.lineTo(cx + r * 0.8, cy);
+          context.lineTo(cx, cy + r);
+          context.lineTo(cx - r * 0.8, cy);
+          context.closePath();
+        } else context.arc(cx, cy, r * 0.8, 0, 2 * Math.PI);
+        context.stroke();
+        const texture = new THREE.CanvasTexture(art);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        this.textures.push(texture);
+        material.map = texture;
+        material.color.setHex(0xffffff);
+      }
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.y = height + 0.0005;
+      this.geometries.push(geometry);
+      this.materials.push(material);
+      this.scene.add(mesh);
+      plate.forEach((vertex, i) => {
+        const p = incenter.clone().lerp(vertex, 0.8);
+        screws.setMatrixAt(
+          index * 3 + i,
+          new THREE.Matrix4().makeTranslation(p.x, height + 0.0015, p.y),
+        );
+      });
+    });
+    screws.instanceMatrix.needsUpdate = true;
+    this.scene.add(screws);
+  }
+
+  /** Carriage bolts along the stainless frame; presentation only. */
+  private addFrameHardware(material: THREE.Material): void {
+    const positions: [number, number][] = [];
+    for (const side of [-1, 1]) {
+      for (let z = -0.6; z <= 0.6001; z += 0.3)
+        positions.push([side * 1.245, z]);
+      for (let x = -1.0; x <= 1.0001; x += 0.4)
+        positions.push([x, side * 0.703]);
+    }
+    const geometry = new THREE.SphereGeometry(
+      0.0058,
+      14,
+      6,
+      0,
+      2 * Math.PI,
+      0,
+      Math.PI / 2,
+    );
+    geometry.scale(1, 0.45, 1);
+    const bolts = new THREE.InstancedMesh(geometry, material, positions.length);
+    positions.forEach(([x, z], i) =>
+      bolts.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0.045, z)),
+    );
+    bolts.instanceMatrix.needsUpdate = true;
+    this.geometries.push(geometry);
+    this.instances.push(bolts);
+    this.scene.add(bolts);
+  }
+
   private prewarm(pendingArt: readonly Promise<void>[]): void {
     this.sync();
     const compiled = this.renderer
