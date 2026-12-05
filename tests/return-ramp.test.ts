@@ -330,42 +330,48 @@ describe("return ramp", () => {
       }
   }, 60000);
 
-  it("winds the inlane rail's faces outward", () => {
+  it("winds every corner's inlane rail faces outward", () => {
     const game = new GameSimulation(1, 1, 144);
     try {
-      const { vertices: v, railIndices: r } = game.ramps[0].geometry;
-      const point = (k: number) =>
-        new THREE.Vector3(v[k * 3], v[k * 3 + 1], v[k * 3 + 2]);
-      // Each rail sample is four vertices: foot and top on either side.
-      const sampleCenter = (first: number) =>
-        point(first)
-          .add(point(first + 1))
-          .add(point(first + 2))
-          .add(point(first + 3))
-          .multiplyScalar(0.25);
-      const caps = 4 * 3;
-      let inward = 0;
-      for (let i = 0; i < r.length; i += 3) {
-        const [a, b, c] = [r[i], r[i + 1], r[i + 2]].map(point);
-        const normal = new THREE.Vector3().crossVectors(
-          b.clone().sub(a),
-          c.clone().sub(a),
-        );
-        const first = Math.min(r[i], r[i + 1], r[i + 2]) & ~3,
-          center = sampleCenter(first);
-        // A cap must face away from its neighbouring sample; any other face
-        // away from its own sample's center.
-        const away =
-          i >= r.length - caps
-            ? center
-                .clone()
-                .sub(
-                  sampleCenter(i < r.length - caps / 2 ? first + 4 : first - 4),
-                )
-            : a.clone().add(b).add(c).divideScalar(3).sub(center);
-        if (normal.dot(away) < 0) inward++;
+      // Corners 2 and 4 mirror the layout, the likeliest place to flip.
+      expect(game.ramps).toHaveLength(4);
+      for (const ramp of game.ramps) {
+        const { vertices: v, railIndices: r } = ramp.geometry;
+        const point = (k: number) =>
+          new THREE.Vector3(v[k * 3], v[k * 3 + 1], v[k * 3 + 2]);
+        // Each rail sample is four vertices: foot and top on either side.
+        const sampleCenter = (first: number) =>
+          point(first)
+            .add(point(first + 1))
+            .add(point(first + 2))
+            .add(point(first + 3))
+            .multiplyScalar(0.25);
+        const caps = 4 * 3;
+        let inward = 0;
+        for (let i = 0; i < r.length; i += 3) {
+          const [a, b, c] = [r[i], r[i + 1], r[i + 2]].map(point);
+          const normal = new THREE.Vector3().crossVectors(
+            b.clone().sub(a),
+            c.clone().sub(a),
+          );
+          const first = Math.min(r[i], r[i + 1], r[i + 2]) & ~3,
+            center = sampleCenter(first);
+          // A cap must face away from its neighbouring sample; any other face
+          // away from its own sample's center.
+          const away =
+            i >= r.length - caps
+              ? center
+                  .clone()
+                  .sub(
+                    sampleCenter(
+                      i < r.length - caps / 2 ? first + 4 : first - 4,
+                    ),
+                  )
+              : a.clone().add(b).add(c).divideScalar(3).sub(center);
+          if (normal.dot(away) < 0) inward++;
+        }
+        expect(inward, ramp.id).toBe(0);
       }
-      expect(inward).toBe(0);
     } finally {
       game.dispose();
     }
