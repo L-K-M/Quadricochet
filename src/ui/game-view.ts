@@ -242,6 +242,8 @@ export class GameView {
   private readonly launchMeters: LaunchMeter[] = [];
   private readonly shooterFlaps: THREE.Group[] = [];
   private readonly feedParts: THREE.Mesh[] = [];
+  /** Front and rear well lamps for each corner's lock. */
+  private readonly lockLamps: THREE.MeshStandardMaterial[][] = [];
   private readonly targets: THREE.Mesh[] = [];
   private readonly spinnerMeshes: THREE.Mesh[] = [];
   private readonly ballGeometry = new THREE.SphereGeometry(0.0135, 20, 12);
@@ -1605,6 +1607,38 @@ export class GameView {
         this.geometries.push(shell, edges, rail);
         this.scene.add(shellMesh, new THREE.Mesh(rail, railMaterial));
       }
+      // Lock lanes: the chute is drawn from its collider triangles like the
+      // ramps; a lamp under each well shows the lock's state.
+      const lampGeometry = new THREE.CircleGeometry(0.009, 20);
+      lampGeometry.rotateX(-Math.PI / 2);
+      this.geometries.push(lampGeometry);
+      for (const lock of this.game.lockControllers) {
+        const { vertices, indices } = lock.hardware;
+        const shell = new THREE.BufferGeometry();
+        shell.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+        shell.setIndex(new THREE.BufferAttribute(indices, 1));
+        shell.computeVertexNormals();
+        const edges = new THREE.EdgesGeometry(shell, 25);
+        const shellMesh = new THREE.Mesh(shell, rampMaterial);
+        shellMesh.renderOrder = 1;
+        shellMesh.add(new THREE.LineSegments(edges, canopyEdgeMaterial));
+        this.geometries.push(shell, edges);
+        this.scene.add(shellMesh);
+        const lamps = (["front", "rear"] as const).map((stop) => {
+          const material = new THREE.MeshStandardMaterial({
+            color: 0x5a3a10,
+            emissive: 0x000000,
+            roughness: 0.4,
+          });
+          this.materials.push(material);
+          const lamp = new THREE.Mesh(lampGeometry, material),
+            floor = lock.hardware.wellFloor(stop);
+          lamp.position.set(floor.x, floor.y + 0.0006, floor.z);
+          this.scene.add(lamp);
+          return material;
+        });
+        this.lockLamps.push(lamps);
+      }
       for (const collider of this.feedColliders()) {
         const half = collider.halfExtents()!;
         const geometry = new THREE.BoxGeometry(
@@ -2781,6 +2815,9 @@ export class GameView {
         tray.stop.collider,
         tray.pusher.collider,
       ]),
+      ...this.game.lockControllers.flatMap(
+        (lock) => lock.hardware.movingColliders,
+      ),
       ...this.game.serviceOverflows.flatMap((pocket, index) => [
         pocket.gate.collider,
         pocket.pusher.collider,
@@ -2807,6 +2844,23 @@ export class GameView {
         q = collider.rotation();
       this.feedParts[index].position.set(p.x, p.y, p.z);
       this.feedParts[index].quaternion.set(q.x, q.y, q.z, q.w);
+    });
+    // A lit lock lights its first well; holding one ball lights both; a
+    // multiball release flashes them.
+    const flash = Math.floor(this.game.rules.match.tick / 30) % 2 === 0;
+    this.game.locks.forEach((cycle, index) => {
+      const [front, rear] = this.lockLamps[index] ?? [];
+      if (!front || !rear) return;
+      const on = (material: THREE.MeshStandardMaterial, lit: boolean) =>
+        material.emissive.setHex(lit ? 0xffa020 : 0x000000);
+      const state = cycle.state;
+      on(
+        front,
+        state === "lit" ||
+          state === "one-held" ||
+          (state === "releasing" && flash),
+      );
+      on(rear, state === "one-held" || (state === "releasing" && flash));
     });
     this.game.lanes.forEach((lane, index) => {
       const p = lane.plunger.body.translation(),

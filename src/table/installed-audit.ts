@@ -84,6 +84,9 @@ export function auditInstalledTable(game: GameSimulation): string[] {
       errors.push(`${ramp.id}: expected ramp ID ramp-${ramp.player}`);
     claim(ramp.id, [ramp.geometry.track, ramp.geometry.cover]);
   }
+  checkCount("lock lanes", game.lockControllers.length, 4);
+  for (const lock of game.lockControllers)
+    claim(lock.id, lock.hardware.colliders);
   for (const bank of game.banks) {
     checkCount(`target bank ${bank.player}`, bank.targets.length, 3);
     for (const [index, target] of bank.targets.entries()) {
