@@ -163,7 +163,7 @@ export class LockCycle {
     this.cooldownDeadline = tick + 15 * TICKS_PER_SECOND;
     this.stateValue = "cooldown";
   }
-  /** Called only after both locked balls and the reserved extras have entered their physical release paths. */
+  /** Called once both stored releases and every extra feed have been recorded. */
   completeRelease(tick: number): void {
     if (this.stateValue !== "releasing" || !this.held || !this.secondHeld)
       throw new Error("Release not in progress");
@@ -182,15 +182,9 @@ export class LockCycle {
       this.extraFeeds.size !== this.extras.length
     )
       throw new Error("Release sequence is incomplete");
-    if (
-      ![this.held, this.secondHeld].every((id) =>
-        ["ejecting", "live"].includes(this.inventory.get(id).state),
-      ) ||
-      !this.extras.every((id) =>
-        ["shooter", "live"].includes(this.inventory.get(id).state),
-      )
-    )
-      throw new Error("Release paths are not yet occupied");
+    // Each release was checked against its physical path when recorded; a
+    // released ball may since have rolled out and drained, so its current
+    // state is not a condition here.
     this.held = null;
     this.secondHeld = null;
     this.extras = [];

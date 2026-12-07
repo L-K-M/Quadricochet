@@ -87,6 +87,28 @@ describe("lock admission cycle", () => {
     lock.completeRelease(70);
     expect(lock.state).toBe("cooldown");
   });
+  it("completes a release after a released ball has already drained", () => {
+    const { inventory, lock } = setup();
+    lock.light(0);
+    lock.reserve("first", "base-1", 1);
+    lock.capture("first", "base-1", 2);
+    lock.reserve("second", "base-2", 3);
+    lock.capture("second", "base-2", 4);
+    for (const id of ["base-1", "base-2"])
+      inventory.transition(id, "locked", "ejecting");
+    lock.recordStoredRelease("base-1", 10);
+    lock.recordStoredRelease("base-2", 70);
+    // The first stored ball rolls out and drains while the extras feed.
+    inventory.transition("base-1", "ejecting", "live");
+    inventory.transition("base-1", "live", "draining");
+    inventory.transition("base-1", "draining", "trough");
+    for (const id of ["extra-1", "extra-2"]) {
+      inventory.transition(id, "trough", "shooter");
+      lock.recordExtraFeed(id, 300);
+    }
+    lock.completeRelease(300);
+    expect(lock.state).toBe("cooldown");
+  });
   it("counts pending captures across two locks when protecting the two free balls", () => {
     const { inventory, lock: first } = setup();
     const second = new LockCycle(inventory);
