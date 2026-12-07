@@ -1,0 +1,391 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import RAPIER from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import { TICKS_PER_SECOND } from "../src/core/clock";
+import type { PlayerId } from "../src/core/scoring";
+import { GameSimulation } from "../src/simulation/game";
+import {
+  LOCK_LANE,
+  lockLaneLayout,
+  RampLockHardware,
+} from "../src/physics/ramp-lock";
+import {
+  RETURN_RAMP_LAYOUT,
+  ReturnRamp,
+  returnRampSections,
+} from "../src/physics/return-ramp";
+import {
+  BallSleep,
+  createCrownWorld,
+  spawnSteelBall,
+} from "../src/simulation/physics/crownWorld";
+import { cornerFrame } from "../src/table/corners";
+import { crownHeight } from "../src/table/crown";
+
+beforeAll(async () => {
+  await RAPIER.init();
+});
+
+const FRONT_REST = LOCK_LANE.stopA - LOCK_LANE.stopHalfThickness - 0.0135;
+const REAR_REST = FRONT_REST - LOCK_LANE.stopSpacing;
+
+/**
+ * The lock hardware alone: playfield, one corner's ramp and lane, and balls
+ * sent up the approach at a measured flipper-shot speed (about 2 m/s at the
+ * entry lip, from the full game's upper-flipper shots).
+ */
+function laneLab(player: PlayerId) {
+  const lab = createCrownWorld(true);
+  const world = lab.world;
+  world.timestep = 1 / 960;
+  const layout = lockLaneLayout(
+    returnRampSections(player),
+    RETURN_RAMP_LAYOUT.width,
+  );
+  const ramp = new ReturnRamp(world, player, RETURN_RAMP_LAYOUT, {
+    from: layout.gapFrom,
+    to: layout.gapTo,
+    side: layout.side,
+  });
+  const lane = new RampLockHardware(
+    world,
+    layout,
+    ramp.geometry.sections,
+    RETURN_RAMP_LAYOUT.width,
+  );
+  const balls: { id: string; body: RAPIER.RigidBody }[] = [];
+  /** Ramp switches each ball has crossed, in order. */
+  const switches = new Map<string, string[]>();
+  const step = (microsteps: number) => {
+    for (let i = 0; i < microsteps; i++) {
+      const before = balls.map((b) => b.body.translation());
+      lane.step(world.timestep, balls);
+      world.step();
+      balls.forEach((b, k) => {
+        for (const c of ramp.crossings(before[k], b.body.translation()))
+          switches.get(b.id)!.push(c.feature);
+      });
+    }
+  };
+  const shoot = (id: string) => {
+    const s = ramp.geometry.sections[2];
+    const ball = spawnSteelBall(
+      world,
+      { x: s.x, y: s.y + 0.014, z: s.z },
+      BallSleep.Never,
+    );
+    ball.body.setLinvel({ x: s.tx * 1.95, y: 0, z: s.tz * 1.95 }, true);
+    balls.push({ id, body: ball.body });
+    switches.set(id, []);
+    step(2 * 960);
+  };
+  const at = (id: string) => {
+    const body = balls.find((b) => b.id === id)!.body;
+    const p = body.translation();
+    return {
+      inLane: lane.inLane(p),
+      d: lane.laneCoordinates(p).d,
+      speed: Math.hypot(...Object.values(body.linvel())),
+    };
+  };
+  return {
+    world,
+    ramp,
+    lane,
+    balls,
+    switches,
+    step,
+    shoot,
+    at,
+    dispose: lab.dispose,
+  };
+}
+
+describe("ramp lock lane hardware", () => {
+  it.each([1, 2, 3, 4] as const)(
+    "steers corner %s's ramp ball into the lane and holds it at the front stop",
+    (player) => {
+      const lab = laneLab(player);
+      try {
+        lab.lane.requestStop("front", true);
+        lab.lane.requestFlap(true);
+        lab.step(120);
+        lab.shoot("a");
+        const at = lab.at("a");
+        expect(at.inLane).toBe(true);
+        expect(at.speed).toBeLessThan(0.01);
+        expect(at.d).toBeCloseTo(FRONT_REST, 2);
+      } finally {
+        lab.dispose();
+      }
+    },
+  );
+
+  it.each([1, 2] as const)(
+    "holds two balls in corner %s's lane and releases them 300 ms apart onto the playfield",
+    (player) => {
+      const lab = laneLab(player);
+      try {
+        lab.lane.requestStop("front", true);
+        lab.lane.requestFlap(true);
+        lab.step(120);
+        lab.shoot("a");
+        lab.lane.requestStop("rear", true);
+        lab.step(96);
+        expect(lab.lane.stopUp("rear")).toBe(true);
+        lab.shoot("b");
+        expect(lab.at("b").d).toBeCloseTo(REAR_REST, 2);
+        lab.lane.requestFlap(false);
+        lab.lane.requestStop("front", false);
+        const left = new Map<string, number>();
+        const previous = new Map(
+          lab.balls.map((b) => [b.id, b.body.translation()]),
+        );
+        for (let microstep = 0; microstep < 3 * 960; microstep++) {
+          if (microstep === 288) lab.lane.requestStop("rear", false);
+          lab.step(1);
+          for (const { id, body } of lab.balls) {
+            const to = body.translation();
+            if (lab.lane.crossings(previous.get(id)!, to).lip !== null)
+              left.set(id, microstep);
+            previous.set(id, to);
+          }
+        }
+        expect([...left.keys()].sort()).toEqual(["a", "b"]);
+        expect(left.get("b")! - left.get("a")!).toBeGreaterThan(240);
+        for (const id of ["a", "b"]) expect(lab.at(id).inLane).toBe(false);
+      } finally {
+        lab.dispose();
+      }
+    },
+  );
+
+  it("passes a ramp ball along the return while the flap is closed", () => {
+    const lab = laneLab(1);
+    try {
+      lab.lane.requestStop("front", true);
+      lab.lane.requestStop("rear", true);
+      lab.step(120);
+      lab.shoot("a");
+      expect(lab.switches.get("a")).toEqual(["entry", "crest", "exit"]);
+    } finally {
+      lab.dispose();
+    }
+  });
+
+  it("never moves the flap or raises a stop into a ball", () => {
+    const lab = laneLab(1);
+    try {
+      lab.lane.requestStop("front", true);
+      lab.lane.requestFlap(true);
+      lab.step(120);
+      lab.shoot("a");
+      // A ball resting at the front stop blocks the rear stop's stroke.
+      const body = lab.balls[0].body;
+      const s = lab.lane.layout.sections;
+      const rear = s.find(
+        (x) => x.d >= LOCK_LANE.stopA - LOCK_LANE.stopSpacing,
+      )!;
+      body.setTranslation(
+        {
+          x: (rear.near.x + rear.far.x) / 2,
+          y: (rear.yNear + rear.yFar) / 2 + 0.03,
+          z: (rear.near.z + rear.far.z) / 2,
+        },
+        true,
+      );
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      lab.lane.requestStop("rear", true);
+      lab.lane.step(1 / 960, lab.balls);
+      lab.world.step();
+      expect(lab.lane.postHeight("rear")).toBeLessThan(1e-6);
+    } finally {
+      lab.dispose();
+    }
+  });
+});
+
+function rampSide(player: PlayerId): "left" | "right" {
+  return player === 1 || player === 3 ? "left" : "right";
+}
+
+/** Place a ball on the upper ramp-side flipper and flip it up the ramp. */
+function shoot(game: GameSimulation, player: PlayerId, id: string) {
+  const ball = game.getBallBodies().find((b) => b.id === id)!.body;
+  const side = rampSide(player);
+  const upper = game.flippers.find(
+    (f) => f.player === player && f.side === side && f.upper,
+  )!.physics;
+  const rotation = new THREE.Quaternion().copy(upper.body.rotation()),
+    rest = new THREE.Vector3(1, 0, 0).applyQuaternion(rotation),
+    normal = new THREE.Vector3(0, 1, 0).applyQuaternion(rotation),
+    frame = cornerFrame(player),
+    inward = new THREE.Vector3(frame.inward.x, frame.inward.y, frame.inward.z);
+  const face = new THREE.Vector3().crossVectors(normal, rest).normalize();
+  if (face.dot(inward) < 0) face.negate();
+  const start = upper.pivot
+    .clone()
+    .addScaledVector(rest, 0.6 * 0.07)
+    .addScaledVector(face, 0.0125 + 0.0135 + 0.012);
+  start.y = crownHeight(start.x, start.z) + 0.0135;
+  ball.setTranslation(start, true);
+  ball.setLinvel({ x: -face.x * 0.5, y: 0, z: -face.z * 0.5 }, true);
+  ball.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  for (let tick = 0; tick < 2 * 240; tick++) {
+    if (tick === 15) game.setAction(player, side, true);
+    if (tick === 60) game.setAction(player, side, false);
+    game.step();
+  }
+}
+
+/**
+ * A practice game with four live base balls. Balls 3 and 4 are parked above
+ * the table as kinematic bodies: still live for the lock's capacity rules,
+ * but out of the way of the shots. Unpark them within a few seconds, before
+ * the stuck-ball search would recover them.
+ */
+function lockGame(player: PlayerId) {
+  const game = new GameSimulation(player, 4, 144);
+  game.start();
+  const ids = ["base-1", "base-2", "base-3", "base-4"];
+  for (let tick = 0; tick < 240 * 60; tick++) {
+    if (ids.every((id) => game.rules.inventory.get(id).state === "live")) break;
+    if (tick % 120 === 0) {
+      game.setAction(player, "launch", true);
+      game.step();
+      game.setAction(player, "launch", false);
+    }
+    game.step();
+  }
+  expect(ids.map((id) => game.rules.inventory.get(id).state)).toEqual([
+    "live",
+    "live",
+    "live",
+    "live",
+  ]);
+  const parked = ["base-3", "base-4"];
+  parked.forEach((id, i) => {
+    const body = game.getBallBodies().find((b) => b.id === id)!.body;
+    body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+    // High over the table's centre: past every shooter lane's clear line,
+    // and above the glass, so no other ball can reach it.
+    body.setTranslation({ x: 0, y: 0.3, z: -0.1 + 0.2 * i }, true);
+  });
+  const unpark = () => {
+    for (const id of parked) {
+      const body = game.getBallBodies().find((b) => b.id === id)!.body;
+      const p = cornerFrame(player).origin;
+      body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+      body.setTranslation({ x: p.x * 0.6, y: p.y + 0.06, z: p.z * 0.6 }, true);
+    }
+  };
+  // Light the lock as a completed drop-target bank would.
+  game.locks[player - 1].light(game.rules.match.tick);
+  return { game, unpark };
+}
+
+function awards(game: GameSimulation, reason: string) {
+  return game.rules.ledger.history().filter((e) => e.reason === reason);
+}
+
+describe("ramp lock and multiball", () => {
+  it.each([1, 2] as const)(
+    "locks two ramp shots at corner %s, starts multiball and releases both",
+    (player) => {
+      const { game, unpark } = lockGame(player);
+      try {
+        const cycle = game.locks[player - 1];
+        shoot(game, player, "base-1");
+        expect(game.rules.inventory.get("base-1").state).toBe("locked");
+        expect(cycle.state).toBe("one-held");
+        expect(awards(game, "ramp")).toEqual([]);
+
+        shoot(game, player, "base-2");
+        unpark();
+        expect(cycle.state).toBe("releasing");
+        expect(awards(game, "multiball")).toEqual([
+          expect.objectContaining({ player, points: 1000 }),
+        ]);
+        const extras = game.rules.inventory
+          .replayState()
+          .tokens.filter((t) => !t.base)
+          .map((t) => t.id);
+        expect(extras).toHaveLength(2);
+
+        // Both stored balls roll out; the extras are fed to the shooter.
+        for (
+          let tick = 0;
+          tick < 20 * TICKS_PER_SECOND && cycle.state === "releasing";
+          tick++
+        ) {
+          game.step();
+          if (tick % 240 === 0) {
+            game.setAction(player, "launch", true);
+            game.step();
+            game.setAction(player, "launch", false);
+          }
+        }
+        expect(cycle.state).toBe("cooldown");
+        for (const id of ["base-1", "base-2"])
+          expect(game.rules.inventory.get(id).state).not.toMatch(
+            /locked|ejecting|capturing/,
+          );
+        expect(awards(game, "ramp")).toEqual([]);
+        expect(game.faultMessage).toBeNull();
+      } finally {
+        game.dispose();
+      }
+    },
+    120000,
+  );
+
+  it("ejects a lone locked ball when its timer runs out", () => {
+    const player: PlayerId = 1;
+    const { game, unpark } = lockGame(player);
+    try {
+      const cycle = game.locks[0];
+      shoot(game, player, "base-1");
+      expect(cycle.state).toBe("one-held");
+      unpark();
+      for (
+        let tick = 0;
+        tick < 15 * TICKS_PER_SECOND && cycle.state === "one-held";
+        tick++
+      )
+        game.step();
+      expect(cycle.state).toBe("cooldown");
+      for (let tick = 0; tick < TICKS_PER_SECOND; tick++) game.step();
+      expect(game.rules.inventory.get("base-1").state).not.toMatch(
+        /locked|ejecting/,
+      );
+      expect(
+        game.lockLanes[0].inLane(
+          game
+            .getBallBodies()
+            .find((b) => b.id === "base-1")!
+            .body.translation(),
+        ),
+      ).toBe(false);
+      expect(game.faultMessage).toBeNull();
+    } finally {
+      game.dispose();
+    }
+  }, 120000);
+
+  it("sends a shot along the return when the rules cannot reserve a lock", () => {
+    // One live ball: capturing it would leave fewer than two in play.
+    const game = new GameSimulation(1, 1, 144);
+    try {
+      game.start();
+      while (game.rules.inventory.get("base-1").state !== "live") game.step();
+      game.locks[0].light(game.rules.match.tick);
+      shoot(game, 1, "base-1");
+      for (let tick = 0; tick < 240; tick++) game.step();
+      expect(game.locks[0].state).toBe("lit");
+      expect(awards(game, "ramp")).toHaveLength(1);
+      expect(game.lockLanes[0].flapOpen).toBe(0);
+    } finally {
+      game.dispose();
+    }
+  }, 60000);
+});

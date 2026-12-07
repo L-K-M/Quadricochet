@@ -321,6 +321,14 @@ export function returnRampSections(
   return sections;
 }
 
+/** An opening in one side wall between two return sections (`to` exclusive). */
+export interface WallGap {
+  readonly from: number;
+  readonly to: number;
+  /** +1 for the left wall in the direction of travel, -1 for the right. */
+  readonly side: 1 | -1;
+}
+
 export interface ReturnRampGeometry {
   readonly track: RAPIER.Collider;
   readonly cover: RAPIER.Collider;
@@ -340,6 +348,7 @@ export function buildReturnRamp(
   world: RAPIER.World,
   player: PlayerId,
   layout: ReturnRampLayout = RETURN_RAMP_LAYOUT,
+  gap: WallGap | null = null,
 ): ReturnRampGeometry {
   const sections = returnRampSections(player, layout);
   const vertices: number[] = [];
@@ -375,8 +384,10 @@ export function buildReturnRamp(
     track.push(a + 3, b + 3, a + 7, a + 7, b + 3, b + 7);
     track.push(a, b, a + 3, a + 3, b, b + 3);
     track.push(a + 4, a + 7, b + 4, a + 7, b + 7, b + 4);
-    track.push(a, a + 1, b, a + 1, b + 1, b);
-    track.push(a + 4, b + 4, a + 5, a + 5, b + 4, b + 5);
+    const open = gap !== null && i >= gap.from && i < gap.to;
+    if (!open || gap.side !== 1) track.push(a, a + 1, b, a + 1, b + 1, b);
+    if (!open || gap.side !== -1)
+      track.push(a + 4, b + 4, a + 5, a + 5, b + 4, b + 5);
     if (sections[i].covered && sections[i + 1].covered)
       cover.push(a + 2, b + 2, a + 6, a + 6, b + 2, b + 6);
   }
@@ -525,9 +536,10 @@ export class ReturnRamp {
     world: RAPIER.World,
     readonly player: PlayerId,
     layout: ReturnRampLayout = RETURN_RAMP_LAYOUT,
+    gap: WallGap | null = null,
   ) {
     this.id = `ramp-${player}`;
-    this.geometry = buildReturnRamp(world, player, layout);
+    this.geometry = buildReturnRamp(world, player, layout, gap);
     const sections = this.geometry.sections;
     const crest = sections.findIndex((s) => s.stage === "turn");
     let exit = sections.length - 1;

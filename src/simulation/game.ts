@@ -31,7 +31,13 @@ import {
 import { installThroatPlugs, ThroatKicker } from "../physics/throat-plug";
 import { KinematicFlipper } from "../physics/kinematic-flipper";
 import { SpinnerRotor } from "../physics/spinner-rotor";
-import { ReturnRamp } from "../physics/return-ramp";
+import {
+  RETURN_RAMP_LAYOUT,
+  ReturnRamp,
+  returnRampSections,
+} from "../physics/return-ramp";
+import { lockLaneLayout, RampLockHardware } from "../physics/ramp-lock";
+import { LockController } from "./lock-controller";
 import { Diverter } from "../mechanisms/diverter";
 import { DropBank } from "../physics/drop-bank";
 import { Slingshot } from "../physics/slingshot";
@@ -138,6 +144,10 @@ export class GameSimulation {
   readonly spinners: SpinnerRotor[];
   /** Spinner-fed return ramps, one per corner, with their inlane rails. */
   readonly ramps: ReturnRamp[];
+  /** Each corner's lock lane beside its return ramp, by player index. */
+  readonly lockLanes: RampLockHardware[];
+  /** Each corner's lock sequence, driving its lane from its lock cycle. */
+  readonly lockControllers: LockController[];
   readonly diverters: Diverter[];
   readonly locks: LockCycle[];
   private bumperContacts = new Map<string, BumperContact>();
@@ -330,7 +340,26 @@ export class GameSimulation {
     this.spinners = players.map(
       (player) => new SpinnerRotor(this.world, player),
     );
-    this.ramps = players.map((player) => new ReturnRamp(this.world, player));
+    this.ramps = [];
+    this.lockLanes = [];
+    for (const player of players) {
+      const sections = returnRampSections(player),
+        lane = lockLaneLayout(sections, RETURN_RAMP_LAYOUT.width);
+      const ramp = new ReturnRamp(this.world, player, RETURN_RAMP_LAYOUT, {
+        from: lane.gapFrom,
+        to: lane.gapTo,
+        side: lane.side,
+      });
+      this.ramps.push(ramp);
+      this.lockLanes.push(
+        new RampLockHardware(
+          this.world,
+          lane,
+          ramp.geometry.sections,
+          RETURN_RAMP_LAYOUT.width,
+        ),
+      );
+    }
     this.diverters = players.map(() => new Diverter());
     this.banks = players.map((player) => new DropBank(this.world, player));
     this.slings = players.flatMap((player) =>
@@ -456,6 +485,9 @@ export class GameSimulation {
             bonus: result.bank ? "bank" : undefined,
           };
         }
+        // Multiball is scored once, when the second capture commits.
+        if (this.lockControllers.some((lock) => lock.id === featureId))
+          return true;
         // A ramp score is only emitted for a completed ordered passage.
         const ramp = this.ramps.find((ramp) => ramp.id === featureId);
         if (ramp) {
@@ -513,6 +545,16 @@ export class GameSimulation {
       },
     );
     this.locks = players.map(() => new LockCycle(this.rules.inventory));
+    this.lockControllers = players.map(
+      (player, i) =>
+        new LockController(
+          player,
+          this.lockLanes[i],
+          this.ramps[i],
+          this.locks[i],
+          this.rules,
+        ),
+    );
     for (let i = 0; i < baseCount; i++) {
       const seat = practiceSeat ?? ((i + 1) as PlayerId);
       this.rules.shooters.enqueue({
@@ -785,6 +827,7 @@ export class GameSimulation {
       })),
       spinners: this.spinners.map((spinner) => spinner.replayState()),
       ramps: this.ramps.map((ramp) => ramp.passages.replayState()),
+      lockControllers: this.lockControllers.map((lock) => lock.replayState()),
       banks: this.banks.map((bank) => bank.replayState()),
       diverters: this.diverters.map((diverter) => diverter.replayState()),
       bumpers: this.bumpers.map((bumper) => bumper.replayState()),
@@ -984,6 +1027,12 @@ export class GameSimulation {
         });
         for (const lane of this.lanes)
           lane.flap.step(this.world.timestep, sweeps);
+        const lockBalls = [...this.balls.values()].map((ball) => ({
+          id: ball.id,
+          body: ball.physics.body,
+        }));
+        for (const lock of this.lockLanes)
+          lock.step(this.world.timestep, lockBalls);
         const feedBalls = [...this.balls.values()].map((ball) => ({
           id: ball.id,
           body: ball.physics.body,
@@ -1174,30 +1223,45 @@ export class GameSimulation {
                 defending: seat,
               });
           }
-        for (const ball of active)
+        // A ball reserved for a lock is still on the ramp until it enters
+        // the lock lane, and may yet complete an ordinary return.
+        const onRamps = [...this.balls.values()].filter((b) =>
+          ["live", "capturing"].includes(this.rules.inventory.get(b.id).state),
+        );
+        for (const ball of onRamps)
           for (const ramp of this.ramps)
             for (const crossing of ramp.crossings(
               previous.get(ball.id)!,
               ball.physics.body.translation(),
-            ))
-              if (ramp.record(ball.id, crossing))
-                events.push({
-                  kind: "score",
-                  priority: "score",
-                  tick,
-                  microstep,
-                  hitFraction: quantizeHitFraction(crossing.fraction),
-                  featureId: ramp.id,
-                  ballId: ball.id,
-                  sequence: 0,
-                  eventId: `${ramp.id}:${ball.id}:${tick}:${microstep}`,
-                  feature: "ramp",
-                });
+            )) {
+              const completed = ramp.record(ball.id, crossing);
+              const lock = this.lockControllers[ramp.player - 1];
+              if (
+                crossing.feature === "crest" &&
+                !crossing.reverse &&
+                this.rules.inventory.get(ball.id).state === "live"
+              )
+                lock.offer(ball.id, tick);
+              if (!completed) continue;
+              lock.abandon(ball.id);
+              events.push({
+                kind: "score",
+                priority: "score",
+                tick,
+                microstep,
+                hitFraction: quantizeHitFraction(crossing.fraction),
+                featureId: ramp.id,
+                ballId: ball.id,
+                sequence: 0,
+                eventId: `${ramp.id}:${ball.id}:${tick}:${microstep}`,
+                feature: "ramp",
+              });
+            }
         // A ball past the crest that touches the playfield outside the
         // ramp's outline has left the ramp (the return's lower end meets the
         // crown, so contact inside it is normal): that passage can no
         // longer complete, and only a new entry starts another.
-        for (const ball of active)
+        for (const ball of onRamps)
           for (const ramp of this.ramps) {
             const stage = ramp.passages.stage(ball.id);
             if (stage === null || stage === "entry") continue;
@@ -1210,9 +1274,35 @@ export class GameSimulation {
                   touching ||= manifold.contactDist(i) < CROWN_TOUCH;
               },
             );
-            if (touching && !ramp.covers(ball.physics.body.translation()))
+            if (touching && !ramp.covers(ball.physics.body.translation())) {
               ramp.passages.cancel(ball.id);
+              this.lockControllers[ramp.player - 1].abandon(ball.id);
+            }
           }
+        const lockBodies = [...this.balls.values()].map((b) => ({
+          id: b.id,
+          body: b.physics.body,
+        }));
+        for (const lock of this.lockControllers) {
+          const result = lock.step(tick, lockBodies, previous);
+          if (result.captured)
+            this.cue("gate", lock.hardware.flap.body.translation().x, lock.id);
+          if (result.multiball) {
+            events.push({
+              kind: "score",
+              priority: "score",
+              tick,
+              microstep,
+              hitFraction: quantizeHitFraction(1),
+              featureId: lock.id,
+              ballId: result.multiball,
+              sequence: 0,
+              eventId: `${lock.id}:${result.multiball}:${tick}:${microstep}`,
+              feature: "multiball",
+            });
+            this.cue("bank", lock.hardware.flap.body.translation().x, lock.id);
+          }
+        }
         this.bumperContacts.clear();
         for (const bumper of this.bumpers)
           for (const contact of bumper.contacts(
@@ -2107,6 +2197,16 @@ export class GameSimulation {
     for (const ball of [...this.balls.values()]) {
       if (ball.lane || this.rules.inventory.get(ball.id).state !== "live")
         continue;
+      // A ball waiting at a lock stop is held on purpose; its controller
+      // releases it on the lock's own deadlines.
+      if (
+        this.lockLanes.some((lane) =>
+          lane.inLane(ball.physics.body.translation()),
+        )
+      ) {
+        this.searches.delete(ball.id);
+        continue;
+      }
       const p = ball.physics.body.translation(),
         v = ball.physics.body.linvel(),
         speed = Math.hypot(v.x, v.y, v.z);
