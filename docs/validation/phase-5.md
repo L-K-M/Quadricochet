@@ -296,3 +296,14 @@ U-shaped channel near the centre of each half of the table; its height reads
 only weakly in the overhead camera, which PLAN.md §3 asks to address with
 shading and supports in the production pass. Phone rendering of the ramps was
 not checked.
+
+## Ramp locks, 2026-12-07
+
+Each corner's lock lane is drawn from its collider triangles in the same
+clear acrylic as the ramps, inside the ramp's hairpin; the flap and the two
+stops are steel parts that follow their physics bodies, and a lamp under each
+well shows the lock's state. The [1080p practice capture](screenshots/ramp-locks-1080p-2026-12-07.png)
+used Chromium on ANGLE Metal with every lock dark, so the lit lamps were not
+captured. The lane reads only faintly against the playfield in the overhead
+camera. A preview build with the locks was installed on the Mate XT, but the
+phone was locked, so the ramps and locks have not been seen on a real phone.
