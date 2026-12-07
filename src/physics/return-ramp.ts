@@ -276,6 +276,10 @@ export function returnRampSections(
       const from = distance[returnStart - 1],
         t = (distance[i] - from) / (distance[exitIndex] - from);
       y = turnEndY + (exitY - turnEndY) * smooth(t);
+      // The crown is not monotonic under the eased descent; never let the
+      // floor sink beneath it, where the playfield would hide it and the
+      // ball would ride the crown instead.
+      y = Math.max(y, crownHeight(p.x, p.z) - LIP_DEPTH);
     }
     const a = world[Math.max(0, i - 1)],
       b = world[Math.min(world.length - 1, i + 1)];
@@ -455,6 +459,28 @@ export function buildReturnRamp(
 const SWITCH_HALF_HEIGHT = 0.02;
 
 /** A switch plane across the channel at a section, facing travel. */
+/** Plan distance from a point to the segment `from`-`to`. */
+function planDistance(
+  point: { x: number; z: number },
+  from: Vec3,
+  to: Vec3,
+): number {
+  const dx = to.x - from.x,
+    dz = to.z - from.z,
+    length = dx * dx + dz * dz;
+  const t =
+    length === 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(
+            1,
+            ((point.x - from.x) * dx + (point.z - from.z) * dz) / length,
+          ),
+        );
+  return Math.hypot(from.x + dx * t - point.x, from.z + dz * t - point.z);
+}
+
 function switchAt(section: RampSection): SwitchPlane {
   return {
     center: {
@@ -487,10 +513,14 @@ export class ReturnRamp {
   readonly id: string;
   readonly geometry: ReturnRampGeometry;
   readonly passages = new RampPassages();
+  /** Where a completed passage leaves the ramp: the exit switch. */
+  readonly exit: Vec3;
   private readonly switches: readonly {
     feature: RampCrossing["feature"];
     plane: SwitchPlane;
   }[];
+  /** A plan circle containing every switch aperture, for cheap culling. */
+  private readonly reach: { x: number; z: number; radius: number };
   constructor(
     world: RAPIER.World,
     readonly player: PlayerId,
@@ -512,6 +542,20 @@ export class ReturnRamp {
       { feature: "crest", plane: switchAt(sections[crest]) },
       { feature: "exit", plane: switchAt(sections[exit - 3]) },
     ];
+    this.exit = this.switches[2].plane.center;
+    const centers = this.switches.map((s) => s.plane.center),
+      x = centers.reduce((sum, c) => sum + c.x, 0) / centers.length,
+      z = centers.reduce((sum, c) => sum + c.z, 0) / centers.length;
+    this.reach = {
+      x,
+      z,
+      radius: Math.max(
+        ...this.switches.map(
+          ({ plane: p }) =>
+            Math.hypot(p.center.x - x, p.center.z - z) + p.halfWidth,
+        ),
+      ),
+    };
   }
   /** Whether a point lies over the ramp's floor in plan. */
   covers(point: Vec3): boolean {
@@ -522,6 +566,8 @@ export class ReturnRamp {
   /** Switch crossings of a ball center moving from `from` to `to`, in order. */
   crossings(from: Vec3, to: Vec3): RampCrossing[] {
     const found: RampCrossing[] = [];
+    // Every live ball is tested every microstep; most are nowhere near.
+    if (planDistance(this.reach, from, to) > this.reach.radius) return found;
     for (const { feature, plane } of this.switches) {
       const forward = sweptSwitch(from, to, plane, 0);
       if (forward !== null) {
