@@ -1242,6 +1242,9 @@ export class GameSimulation {
                 this.rules.inventory.get(ball.id).state === "live"
               )
                 lock.offer(ball.id, tick);
+              // A shot too weak for the turn rolls back over the crest.
+              if (crossing.feature === "crest" && crossing.reverse)
+                lock.abandon(ball.id);
               if (!completed) continue;
               lock.abandon(ball.id);
               events.push({

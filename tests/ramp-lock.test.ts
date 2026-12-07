@@ -288,7 +288,12 @@ function rampSide(player: PlayerId): "left" | "right" {
 }
 
 /** Place a ball on the upper ramp-side flipper and flip it up the ramp. */
-function shoot(game: GameSimulation, player: PlayerId, id: string) {
+function shoot(
+  game: GameSimulation,
+  player: PlayerId,
+  id: string,
+  onTick: (tick: number) => void = () => {},
+) {
   const ball = game.getBallBodies().find((b) => b.id === id)!.body;
   const side = rampSide(player);
   const upper = game.flippers.find(
@@ -313,6 +318,7 @@ function shoot(game: GameSimulation, player: PlayerId, id: string) {
     if (tick === 15) game.setAction(player, side, true);
     if (tick === 60) game.setAction(player, side, false);
     game.step();
+    onTick(tick);
   }
 }
 
@@ -470,6 +476,92 @@ describe("ramp lock and multiball", () => {
       game.dispose();
     }
   }, 120000);
+
+  it("feeds multiball extras to the locking corner's shooter", () => {
+    const player: PlayerId = 1;
+    const { game, unpark } = lockGame(player);
+    try {
+      shoot(game, player, "base-1");
+      expect(game.locks[0].state).toBe("one-held");
+      // The second ball is controlled by another player when it locks.
+      const seats = new Map<string, PlayerId>();
+      shoot(game, player, "base-2", (tick) => {
+        if (tick === 80) {
+          game.rules.reducer.suspend("base-2");
+          game.rules.reducer.reactivate("base-2", {
+            controller: 2,
+            attackEligible: true,
+          });
+        }
+        for (const seat of [1, 2, 3, 4] as const)
+          for (const serve of game.rules.shooters.queued(seat))
+            if (serve.reason === "new-multiball") seats.set(serve.ballId, seat);
+      });
+      unpark();
+      expect(game.locks[0].state).toBe("releasing");
+      expect(awards(game, "multiball")).toEqual([
+        expect.objectContaining({ player: 2 }),
+      ]);
+      expect([...seats.values()]).toEqual([player, player]);
+    } finally {
+      game.dispose();
+    }
+  }, 120000);
+
+  it("abandons a reservation when the shot rolls back over the crest", () => {
+    const player: PlayerId = 1;
+    const { game, unpark } = lockGame(player);
+    try {
+      unpark();
+      const sections = game.ramps[0].geometry.sections;
+      const crest = sections.findIndex((s) => s.stage === "turn");
+      const s = sections[crest - 2];
+      const body = game.getBallBodies().find((b) => b.id === "base-1")!.body;
+      body.setTranslation({ x: s.x, y: s.y + 0.0145, z: s.z }, true);
+      body.setLinvel({ x: s.tx * 0.4, y: 0, z: s.tz * 0.4 }, true);
+      body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      let tick = 0;
+      for (; tick < 60; tick++) {
+        game.step();
+        if (game.rules.inventory.get("base-1").state === "capturing") break;
+      }
+      expect(game.rules.inventory.get("base-1").state).toBe("capturing");
+      // Too weak to make the turn: it rolls back down the approach.
+      body.setLinvel({ x: -s.tx * 0.6, y: 0, z: -s.tz * 0.6 }, true);
+      for (let i = 0; i < TICKS_PER_SECOND / 2; i++) game.step();
+      expect(game.rules.inventory.get("base-1").state).toBe("live");
+      expect(game.locks[0].state).toBe("lit");
+      expect(game.lockLanes[0].flapOpen).toBe(0);
+    } finally {
+      game.dispose();
+    }
+  }, 120000);
+
+  it("lets out a ball that reached a well without entering past the flap", () => {
+    // One live ball: the rules cannot capture it, so it must not stay.
+    const game = new GameSimulation(1, 1, 144);
+    try {
+      game.start();
+      while (game.rules.inventory.get("base-1").state !== "live") game.step();
+      while (!game.lockLanes[0].stopUp("front")) game.step();
+      const floor = game.lockLanes[0].wellFloor("front");
+      const body = game.getBallBodies().find((b) => b.id === "base-1")!.body;
+      body.setTranslation(
+        { x: floor.x, y: floor.y + 0.0145, z: floor.z },
+        true,
+      );
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      let tick = 0;
+      for (; tick < 3 * TICKS_PER_SECOND; tick++) {
+        game.step();
+        if (!game.lockLanes[0].inLane(body.translation())) break;
+      }
+      expect(tick).toBeLessThan(3 * TICKS_PER_SECOND);
+      expect(game.rules.inventory.get("base-1").state).toBe("live");
+    } finally {
+      game.dispose();
+    }
+  }, 60000);
 
   it("sends a shot along the return when the rules cannot reserve a lock", () => {
     // One live ball: capturing it would leave fewer than two in play.

@@ -131,6 +131,10 @@ export class LockController {
         } else if (inventory.get(ball.id).state === "live")
           this.strays.add(ball.id);
       }
+      // A live ball can also get in backward over the lip while a stop is
+      // down; any unowned live ball in the lane is handled as a stray.
+      if (inventory.get(ball.id).state === "live" && this.hardware.inLane(to))
+        this.strays.add(ball.id);
       // A released ball is back in play once it rolls over the lip, or
       // once it is no longer over the lane at all (knocked out over a wall).
       const out =
@@ -213,7 +217,8 @@ export class LockController {
         for (const [i, extra] of extras.entries())
           this.rules.shooters.enqueue({
             ballId: extra,
-            seat: controller ?? this.player,
+            // The lock fixes the destination, whoever scored the capture.
+            seat: this.player,
             readyTick: tick + i,
             reason: "new-multiball",
             controller,
