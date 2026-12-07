@@ -131,7 +131,12 @@ export class LockController {
         } else if (inventory.get(ball.id).state === "live")
           this.strays.add(ball.id);
       }
-      if (crossing.lip !== null) {
+      // A released ball is back in play once it rolls over the lip, or
+      // once it is no longer over the lane at all (knocked out over a wall).
+      const out =
+        crossing.lip !== null ||
+        (this.leaving.has(ball.id) && !this.hardware.inLane(to));
+      if (out) {
         this.strays.delete(ball.id);
         this.rejected.delete(ball.id);
         if (this.leaving.delete(ball.id)) {

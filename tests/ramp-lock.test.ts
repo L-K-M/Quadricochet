@@ -450,6 +450,27 @@ describe("ramp lock and multiball", () => {
     }
   }, 120000);
 
+  it("frees an ejected ball that leaves the lane without crossing its lip", () => {
+    const player: PlayerId = 1;
+    const { game, unpark } = lockGame(player);
+    try {
+      const cycle = game.locks[0];
+      shoot(game, player, "base-1");
+      unpark();
+      while (game.rules.inventory.get("base-1").state === "locked") game.step();
+      expect(game.rules.inventory.get("base-1").state).toBe("ejecting");
+      // Knocked out over the lane's wall instead of rolling over its lip.
+      const body = game.getBallBodies().find((b) => b.id === "base-1")!.body;
+      const p = cornerFrame(player).origin;
+      body.setTranslation({ x: p.x * 0.6, y: p.y + 0.06, z: p.z * 0.6 }, true);
+      for (let tick = 0; tick < 24; tick++) game.step();
+      expect(game.rules.inventory.get("base-1").state).not.toBe("ejecting");
+      expect(cycle.state).toBe("cooldown");
+    } finally {
+      game.dispose();
+    }
+  }, 120000);
+
   it("sends a shot along the return when the rules cannot reserve a lock", () => {
     // One live ball: capturing it would leave fewer than two in play.
     const game = new GameSimulation(1, 1, 144);
