@@ -1056,18 +1056,18 @@
       "colorSpace": "sRGB",
       "uvLayout": "DOM/CSS typography; no UV consumer",
       "consumer": "route and ownership markers",
-      "byteBudget": 142107,
+      "byteBudget": 144548,
       "generator": "project deterministic UI",
       "references": [],
       "creationDate": "2026-11-29",
-      "revision": 9,
-      "sha256": "c6a5a44cdbf0de63663c6754a91281b1cfc000df3de1244cd62df94f44448f26",
+      "revision": 10,
+      "sha256": "2ce4c89f9d99d8b5f7230de973e30c84cd56fe6fed989514754a84cc5bec9bd4",
       "rightsNotes": "Project-authored UI code; Unlicense.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
         "date": "2026-12-05",
-        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Revision 7 paints the playfield silkscreen at runtime, adds lamp inserts, corner enamel plates and frame bolts, and reshapes the flippers. Revision 8 samples the silkscreen on the shooter lane floors, gives the plungers red rubber tips, renders the throat plugs in steel, edges and screws the clear canopies, and screws down the feeder cover plates. Inspected in Chromium at 1280x720 and 1920x1080 and in an Android 14 emulator WebView on 2026-12-05. Revision 9 draws the return ramps from their collider triangles in clear acrylic with edges and the inlane rails as steel strips with painted contact shadows; inspected in Chromium at 1920x1080 on 2026-12-05."
+        "notes": "Updated for the early-1960s redesign: scores render as DOM score reels in Oswald behind backglass windows, the countdown is a lit insert, and the playfield, frame, ball and lighting materials changed. Revision 7 paints the playfield silkscreen at runtime, adds lamp inserts, corner enamel plates and frame bolts, and reshapes the flippers. Revision 8 samples the silkscreen on the shooter lane floors, gives the plungers red rubber tips, renders the throat plugs in steel, edges and screws the clear canopies, and screws down the feeder cover plates. Inspected in Chromium at 1280x720 and 1920x1080 and in an Android 14 emulator WebView on 2026-12-05. Revision 9 draws the return ramps from their collider triangles in clear acrylic with edges and the inlane rails as steel strips with painted contact shadows; inspected in Chromium at 1920x1080 on 2026-12-05. Revision 10 draws each lock lane from its collider triangles with its flap and stops, and a lamp under each well; inspected in Chromium at 1920x1080 on 2026-12-07."
       }
     },
     {
