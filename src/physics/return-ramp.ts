@@ -458,7 +458,6 @@ export function buildReturnRamp(
 /** Switch aperture height around a rolling ball's center on the floor. */
 const SWITCH_HALF_HEIGHT = 0.02;
 
-/** A switch plane across the channel at a section, facing travel. */
 /** Plan distance from a point to the segment `from`-`to`. */
 function planDistance(
   point: { x: number; z: number },
@@ -481,6 +480,7 @@ function planDistance(
   return Math.hypot(from.x + dx * t - point.x, from.z + dz * t - point.z);
 }
 
+/** A switch plane across the channel at a section, facing travel. */
 function switchAt(section: RampSection): SwitchPlane {
   return {
     center: {
