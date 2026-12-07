@@ -205,6 +205,84 @@ describe("ramp lock lane hardware", () => {
   });
 });
 
+describe("ramp lock lane surroundings", () => {
+  it.each([1, 2] as const)(
+    "adds no resting place around corner %s's lock lane",
+    (player) => {
+      const game = new GameSimulation(player, 1, 144, 0, 2);
+      try {
+        const world = game.world;
+        const ramp = game.ramps[player - 1].geometry,
+          lane = game.lockLanes[player - 1];
+        const overRamp = (p: { x: number; z: number }, margin: number) =>
+          ramp.sections.some(
+            (s) => Math.hypot(s.x - p.x, s.z - p.z) < s.width / 2 + margin,
+          );
+        const nearLane = (p: { x: number; z: number }, margin: number) =>
+          lane.layout.sections.some(
+            (s) =>
+              Math.hypot(
+                (s.near.x + s.far.x) / 2 - p.x,
+                (s.near.z + s.far.z) / 2 - p.z,
+              ) <
+              LOCK_LANE.laneWidth / 2 + margin,
+          );
+        const resting: string[] = [];
+        let released = 0;
+        const frame = cornerFrame(player),
+          reflect = player === 1 ? 1 : -1;
+        for (let u = 0.36; u <= 0.78; u += 0.02)
+          for (let s = -0.62; s <= -0.26; s += 0.02) {
+            const q = {
+              x:
+                frame.origin.x +
+                frame.inward.x * u +
+                frame.right.x * s * reflect,
+              z:
+                frame.origin.z +
+                frame.inward.z * u +
+                frame.right.z * s * reflect,
+            };
+            // Only the playfield around the lane, not inside the islands.
+            if (!nearLane(q, 0.08) || nearLane(q, 0.018) || overRamp(q, 0.018))
+              continue;
+            const at = { x: q.x, y: crownHeight(q.x, q.z) + 0.0137, z: q.z };
+            let blocked = false;
+            world.intersectionsWithShape(
+              at,
+              { x: 0, y: 0, z: 0, w: 1 },
+              new RAPIER.Ball(0.0135),
+              (c) => {
+                blocked ||=
+                  c.handle !== game.crownCollider.handle && !c.isSensor();
+                return !blocked;
+              },
+            );
+            if (blocked) continue;
+            const ball = spawnSteelBall(world, at, BallSleep.Never);
+            released++;
+            let still = 0;
+            for (let i = 0; i < 4 * 480; i++) {
+              world.step();
+              const v = ball.body.linvel();
+              still = Math.hypot(v.x, v.y, v.z) < 0.01 ? still + 1 : 0;
+            }
+            const p = ball.body.translation();
+            const drained = p.y < crownHeight(p.x, p.z) - 0.03;
+            if (!drained && still > 480 && nearLane(p, 0.1))
+              resting.push(`(${u.toFixed(2)}, ${s.toFixed(2)})`);
+            world.removeRigidBody(ball.body);
+          }
+        expect(released).toBeGreaterThan(40);
+        expect(resting).toEqual([]);
+      } finally {
+        game.dispose();
+      }
+    },
+    300000,
+  );
+});
+
 function rampSide(player: PlayerId): "left" | "right" {
   return player === 1 || player === 3 ? "left" : "right";
 }
