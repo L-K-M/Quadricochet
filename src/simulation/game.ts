@@ -94,7 +94,8 @@ export interface PresentationCue {
     | "bank"
     | "gate"
     | "target-reset"
-    | "trough";
+    | "trough"
+    | "ramp";
   x: number;
   strength: number;
   tick: number;
@@ -456,7 +457,11 @@ export class GameSimulation {
           };
         }
         // A ramp score is only emitted for a completed ordered passage.
-        if (this.ramps.some((ramp) => ramp.id === featureId)) return true;
+        const ramp = this.ramps.find((ramp) => ramp.id === featureId);
+        if (ramp) {
+          this.cue("ramp", ramp.exit.x, featureId);
+          return true;
+        }
         const bumper = [...this.bumpers, ...this.slings].find(
             (b) => b.id === featureId,
           ),

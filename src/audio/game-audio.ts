@@ -35,6 +35,7 @@ const sounds: Record<PresentationCue["kind"], string> = {
   gate: "click",
   "target-reset": "clank",
   trough: "ratchet",
+  ramp: "bank",
 };
 
 /** Draft sound presentation, deliberately independent of the simulation clock. */

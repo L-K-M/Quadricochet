@@ -377,6 +377,50 @@ describe("return ramp", () => {
     }
   });
 
+  it("keeps the return floor flush with or above the playfield", () => {
+    // Below the crown the opaque playfield would hide the floor the ball
+    // rolls on, and the ball would ride the crown instead.
+    for (const player of PLAYERS) {
+      const below = returnRampSections(player)
+        .filter((s) => s.stage === "return")
+        .map((s) => crownHeight(s.x, s.z) - s.y)
+        .filter((depth) => depth > 0.0005 + 1e-9);
+      expect(below, `player ${player}`).toEqual([]);
+    }
+  });
+
+  it("detects every switch at its aperture edges despite culling", () => {
+    const game = new GameSimulation(1, 1, 144);
+    try {
+      for (const ramp of game.ramps)
+        for (const side of [-0.99, 0, 0.99]) {
+          const path = ramp.geometry.sections.map((s) => ({
+            x: s.x + side * (s.width / 2) * s.tz,
+            y: s.y + 0.0135,
+            z: s.z - side * (s.width / 2) * s.tx,
+          }));
+          const seen = path
+            .slice(1)
+            .flatMap((to, i) => ramp.crossings(path[i], to))
+            .map((c) => `${c.feature}${c.reverse ? "-" : ""}`);
+          expect(seen, `${ramp.id} at ${side}`).toEqual([
+            "entry",
+            "crest",
+            "exit",
+          ]);
+        }
+      // A ball across the table crosses nothing.
+      expect(
+        game.ramps[0].crossings(
+          { x: 1, y: 0.03, z: 0.5 },
+          { x: 1.01, y: 0.03, z: 0.5 },
+        ),
+      ).toEqual([]);
+    } finally {
+      game.dispose();
+    }
+  });
+
   it("reflects player 1's ramp into every other corner", () => {
     const base = returnRampSections(1);
     for (const [player, sx, sz] of [
@@ -438,13 +482,20 @@ describe("return ramp scoring", () => {
         ball.setTranslation(start, true);
         ball.setLinvel({ x: -face.x * 0.5, y: 0, z: -face.z * 0.5 }, true);
         ball.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        const cues = [];
         for (let tick = 0; tick < 5 * 240; tick++) {
           if (tick === 15) game.setAction(player, side, true);
           if (tick === 60) game.setAction(player, side, false);
           game.step();
+          cues.push(...game.takeCues());
         }
         expect(rampAwards(game)).toEqual([
           expect.objectContaining({ player, points: 750 }),
+        ]);
+        // The completion is announced once, from the ramp's exit.
+        const exit = game.ramps[player - 1].exit;
+        expect(cues.filter((cue) => cue.kind === "ramp")).toEqual([
+          expect.objectContaining({ source: `ramp-${player}`, x: exit.x }),
         ]);
       } finally {
         game.dispose();
