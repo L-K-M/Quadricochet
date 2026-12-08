@@ -74,6 +74,10 @@ func target_hit(index: int, ball: Ball) -> void:
 		_reset_timer = RESET_DELAY
 
 
+func down_count() -> int:
+	return _down.count(true)
+
+
 func all_down() -> bool:
 	return not _down.has(false)
 

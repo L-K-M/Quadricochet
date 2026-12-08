@@ -26,6 +26,8 @@ var clear_plastic: StandardMaterial3D
 var ball_steel: StandardMaterial3D
 var hole: StandardMaterial3D
 var wood: StandardMaterial3D
+## Cream silkscreen ink for printed lines on the playfield.
+var ink: StandardMaterial3D
 var playfield: ShaderMaterial
 var _cap_shader: Shader
 var _plates := {}
@@ -34,7 +36,7 @@ var _plates := {}
 func _init() -> void:
 	chrome = _metal(Color(0.92, 0.92, 0.94), 0.12)
 	steel = _metal(Color(0.80, 0.80, 0.82), 0.22)
-	brushed = _metal(Color(0.70, 0.70, 0.72), 0.38)
+	brushed = _metal(Color(0.55, 0.56, 0.58), 0.42)
 	brushed.anisotropy_enabled = true
 	brushed.anisotropy = 0.6
 	ball_steel = _metal(Color(0.95, 0.95, 0.97), 0.05)
@@ -55,6 +57,7 @@ func _init() -> void:
 	clear_plastic.cull_mode = BaseMaterial3D.CULL_DISABLED
 	hole = _plain(Color(0.01, 0.01, 0.015), 0.9)
 	wood = _plain(Color(0.36, 0.22, 0.12), 0.55)
+	ink = _plain(CREAM, 0.35)
 	playfield = ShaderMaterial.new()
 	playfield.shader = load("res://shaders/playfield.gdshader")
 	_cap_shader = load("res://shaders/bumper_cap.gdshader")
