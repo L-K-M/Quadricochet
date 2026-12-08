@@ -471,7 +471,10 @@ func _pad_button(device: int, button: JoyButton) -> void:
 				game.back_to_lobby()
 		Game.State.RESULTS:
 			if button == JOY_BUTTON_A:
-				if game.rules.mode == MatchRules.Mode.SCORE_ATTACK and seat == 0 and si.kind(game.solo_seat) == SeatInput.Kind.NONE:
+				if game.rules.mode == MatchRules.Mode.SCORE_ATTACK and si.kind(game.solo_seat) == SeatInput.Kind.NONE:
+					if seat != 0:
+						game.start_score_attack(seat)
+						return
 					si.assign(game.solo_seat, SeatInput.Kind.PAD, device)
 				game.rematch()
 			elif button == JOY_BUTTON_B:

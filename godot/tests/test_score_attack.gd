@@ -76,3 +76,18 @@ func test_finishing_and_retrying_score_attack_resets_the_table() -> void:
 	check(game.state == Game.State.COUNTDOWN and game.solo_seat == 1, "retry keeps the same mode and seat")
 	check(game.rules.jackpot_progress.is_empty() and table.banks[1].down_count() == 0, "retry resets shot goals and drop targets")
 	check(game.rules.scores[1] == 0 and game.score_attack_best == final_score, "retry starts scoring from zero and keeps the record")
+
+
+func test_a_joined_pad_can_retry_if_the_solo_pad_disconnects_at_results() -> void:
+	build_world()
+	game.seat_input.assign(1, SeatInput.Kind.PAD, 7)
+	game.seat_input.assign(2, SeatInput.Kind.PAD, 8)
+	game.start_score_attack(1)
+	game._finish()
+	game._on_joy_connection_changed(7, false)
+	var front := Front.new()
+	front.game = game
+	front._pad_button(8, JOY_BUTTON_A)
+	front.free()
+	check(game.state == Game.State.COUNTDOWN and game.solo_seat == 2, "Play again starts at the remaining pad's corner")
+	check(game.seat_input.seat_of_pad(8) == 2, "the remaining pad keeps its seat")
