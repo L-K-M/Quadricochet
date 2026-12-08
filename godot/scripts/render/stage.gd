@@ -71,7 +71,8 @@ func build() -> void:
 	# machine: warm pools of light along each wall.
 	var w := TableGeometry.HALF_WIDTH
 	var d := TableGeometry.HALF_DEPTH
-	for x in [-0.8, -0.27, 0.27, 0.8]:
+	# Clear of the ramps, which run along the long walls between |x| 0.25 and 0.7.
+	for x in [-0.95, 0.0, 0.95]:
 		for z in [-d + 0.02, d - 0.02]:
 			_gi_bulb(Vector3(x, 0.05 + TableGeometry.surface_height(x, z), z))
 	# A reflection probe gives chrome and the balls something to mirror.

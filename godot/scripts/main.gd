@@ -7,6 +7,8 @@ extends Node3D
 ##   --demo               start a four-computer match at once (attract mode
 ##                        and screenshots)
 ##   --stats              print frame rate and rendering counts every 2 s
+##   --window=<w>x<h>     run in a window of that size (1280x800 matches
+##                        the Steam Deck screen)
 
 var palette: Palette
 var stage: Stage
@@ -30,6 +32,10 @@ func _ready() -> void:
 			demo = true
 		elif arg == "--stats":
 			_stats = true
+		elif arg.begins_with("--window="):
+			var dims := arg.get_slice("=", 1).split("x")
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_size(Vector2i(int(dims[0]), int(dims[1])))
 	palette = Palette.new()
 	stage = Stage.new()
 	add_child(stage)
