@@ -14,6 +14,7 @@ const POINTS := {
 	&"sling": 25,
 	&"target": 250,
 	&"bank": 1000,
+	&"ramp": 750,
 }
 const DRAIN_PENALTY := -1000
 const ATTACK_BONUS := 2000

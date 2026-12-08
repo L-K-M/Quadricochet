@@ -181,3 +181,44 @@ func test_a_ball_from_the_field_cannot_roll_back_into_the_shooter_lane() -> void
 		if is_instance_valid(ball):
 			game.balls.erase(ball)
 			ball.queue_free()
+
+
+func test_ramp_shot_is_made_and_returns_to_the_inlane() -> void:
+	build_world()
+	_play()
+	var made := {}
+	table.feature.connect(func(kind: StringName, seat: int, _ball: Ball) -> void:
+		if kind == &"ramp":
+			made[seat] = true)
+	var balls := {}
+	for seat in TableGeometry.SEATS:
+		var at := TableGeometry.local_point(seat, Table.RAMP_ENTRY_U - 0.08, Table.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
+		var up := TableGeometry.inward(seat) * 2.3
+		var ball := spawn_ball(at, Vector3(up.x, 0.25, up.y))
+		ball.controller = seat
+		balls[seat] = ball
+	await step(2.5)
+	for seat in TableGeometry.SEATS:
+		check(made.has(seat), "seat %d ramp shot made" % seat)
+		var ball: Ball = balls[seat]
+		if not is_instance_valid(ball):
+			errors.append("seat %d ball drained instead of returning" % seat)
+			continue
+		var l := _local(seat, ball)
+		# The inlane feeds the ball onto the flipper on the ramp's side.
+		check(l.x < 0.36 and l.y < 0.0, "seat %d ball came back to its outer-side flipper (u %.2f, s %.2f)" % [seat, l.x, l.y])
+		check(game.rules.scores[seat] >= 750, "seat %d scored the ramp (%d)" % [seat, game.rules.scores[seat]])
+
+
+func test_weak_ramp_shot_rolls_back_without_scoring() -> void:
+	build_world()
+	_play()
+	var made := false
+	table.feature.connect(func(kind: StringName, _seat: int, _ball: Ball) -> void:
+		if kind == &"ramp":
+			made = true)
+	var at := TableGeometry.local_point(1, Table.RAMP_ENTRY_U - 0.08, Table.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
+	var ball := spawn_ball(at, Vector3(1.0, 0.1, 0.0))
+	ball.controller = 1
+	await step(2.0)
+	check(not made, "a weak shot does not count as a ramp")

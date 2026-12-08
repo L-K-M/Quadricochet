@@ -21,6 +21,11 @@ const FLIPPER_LENGTH := 0.085
 ## Rest tip offset for the positive-side flipper; the other is mirrored.
 const FLIPPER_REST := Vector2(-0.0425, -0.0736)
 const LANE_TOP_U := 0.66
+const RAMP_ENTRY_U := 0.56
+const RAMP_TURN_U := 0.76
+const RAMP_ENTRY_S := -0.16
+const RAMP_RETURN_S := -0.285
+const RAMP_HEIGHT := 0.062
 const LANE_ARC_RADIUS := 0.09
 
 var palette: Palette
@@ -30,6 +35,7 @@ var plungers := {}
 var lane_rest := {}
 var bumpers: Array[PopBumper] = []
 var banks := {}
+var ramps := {}
 var inserts := {}
 var balls_provider: Callable
 
@@ -359,8 +365,9 @@ func _build_corner_features(seat: int) -> void:
 	# bat instead of letting it jam there.
 	_rail(seat, [Vector2(pivot.x + 0.075, -(TableGeometry.ROW_HALF - 0.003)),
 		Vector2(pivot.x + 0.004, pivot.y - 0.006)], palette.chrome, 0.006, 0.03)
-	# Pop bumper triangle above the slings.
-	for p: Vector2 in [Vector2(0.64, -0.11), Vector2(0.64, 0.09), Vector2(0.76, -0.01)]:
+	_build_ramp(seat)
+	# Pop bumper triangle above the slings, right of the ramp entrance.
+	for p: Vector2 in [Vector2(0.62, 0.02), Vector2(0.62, 0.15), Vector2(0.74, 0.085)]:
 		var b := PopBumper.new()
 		b.setup(L(seat, p.x, p.y), palette.bumper_cap(), palette.chrome, palette.rubber)
 		add_child(b)
@@ -392,6 +399,42 @@ func _build_corner_features(seat: int) -> void:
 		_halo(L(seat, u, 0.0), disc.top_radius)
 		lamps.append(m)
 	inserts[seat] = lamps
+
+
+## A clear ramp on the outer side of each corner, as on the concept: the
+## entrance faces the flippers, the ramp climbs, turns back toward the
+## outer wall over a U-bend and drops the ball into that side's inlane.
+## A made ramp scores and returns the ball safely to the player's flipper.
+func _build_ramp(seat: int) -> void:
+	var pts: Array[Vector2] = []
+	var hs: Array[float] = []
+	# Entrance climb.
+	for i in 9:
+		var t := float(i) / 8.0
+		pts.append(Vector2(lerpf(RAMP_ENTRY_U, RAMP_TURN_U, t), RAMP_ENTRY_S))
+		hs.append(RAMP_HEIGHT * (t * t * (3.0 - 2.0 * t)))
+	# U-turn toward the outer wall.
+	var r := (RAMP_RETURN_S - RAMP_ENTRY_S) * -0.5
+	var centre := Vector2(RAMP_TURN_U, RAMP_ENTRY_S - r)
+	for i in range(1, 12):
+		var phi := PI * 0.5 - PI * float(i) / 11.0
+		pts.append(centre + Vector2(cos(phi), sin(phi)) * r)
+		hs.append(RAMP_HEIGHT + 0.004 * sin(PI * float(i) / 11.0))
+	var crest := 9 + 5
+	# Return leg, descending, then easing into the inlane.
+	for spec: Array in [[0.70, RAMP_RETURN_S, RAMP_HEIGHT], [0.58, RAMP_RETURN_S, RAMP_HEIGHT - 0.004],
+			[0.48, RAMP_RETURN_S + 0.01, RAMP_HEIGHT - 0.012], [0.42, -0.25, 0.044], [0.37, -0.242, 0.034]]:
+		pts.append(Vector2(spec[0], spec[1]))
+		hs.append(spec[2])
+	var world := PackedVector2Array()
+	for p in pts:
+		world.append(L(seat, p.x, p.y))
+	var ramp := Ramp.new()
+	ramp.name = "Ramp%d" % seat
+	add_child(ramp)
+	ramp.build(world, PackedFloat32Array(hs), crest, palette.clear_plastic, palette.chrome)
+	ramp.made.connect(func(ball: Ball) -> void: feature.emit(&"ramp", seat, ball))
+	ramps[seat] = ramp
 
 
 # --- centre ----------------------------------------------------------------
