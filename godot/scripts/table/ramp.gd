@@ -118,6 +118,10 @@ func _sensor(at: Vector3, crest: bool) -> void:
 		var ball: Ball = body
 		var now := _clock
 		if crest:
+			# Forget balls that rolled back or drained since their crest.
+			for seen: Variant in _crest_seen.keys():
+				if not is_instance_valid(seen) or now - float(_crest_seen[seen]) >= MADE_WINDOW:
+					_crest_seen.erase(seen)
 			_crest_seen[ball] = now
 		elif _crest_seen.has(ball) and now - float(_crest_seen[ball]) < MADE_WINDOW:
 			_crest_seen.erase(ball)

@@ -69,7 +69,8 @@ static func _global(node: Node3D) -> Transform3D:
 static func _static_instances(root: Node) -> Array:
 	var out := []
 	for child in root.get_children():
-		if child is Flipper or child is Plunger or child is DropTargetBank or child is Spinner or child is Ball:
+		if child is Flipper or child is Plunger or child is DropTargetBank or child is Spinner or child is LaneGate \
+				or child is Ball:
 			continue
 		if child is MeshInstance3D:
 			out.append(child)

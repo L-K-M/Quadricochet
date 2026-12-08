@@ -1,12 +1,17 @@
 class_name Spinner
 extends Node3D
 ## A spinner: a thin plate hung across a lane on a horizontal axle. A ball
-## passing underneath flicks it round; it scores once per half turn while
-## it spins down. The plate is light enough that its effect on the ball is
-## ignored, so it has no collider; a sensor across the lane detects the
-## pass.
+## passing underneath flicks it round; it scores once per full turn while
+## it spins down (PLAN.md 2.4). The plate is light enough that its effect
+## on the ball is ignored, so it has no collider; a sensor across the lane
+## detects the pass.
+##
+## The plate only ever turns one way, so back-and-forth jitter cannot farm
+## turns. Each pass latches its ball's controller at contact time, and the
+## turns that follow score for that driver even if the ball changes hands
+## or drains while the plate coasts (PLAN.md 2.5).
 
-signal turned(ball: Ball)
+signal turned(driver: int)
 
 const PLATE_WIDTH := 0.044
 const AXLE_HEIGHT := 0.034
@@ -17,8 +22,8 @@ const FRICTION := 5.5
 var _plate: MeshInstance3D
 var _angle := 0.0
 var _rate := 0.0
-var _half_turns := 0.0
-var _last_ball: Ball = null
+var _travel := 0.0
+var _driver := 0
 var _across := Vector3.RIGHT
 
 
@@ -65,23 +70,25 @@ func _on_body(body: Node3D) -> void:
 		return
 	var ball: Ball = body
 	var speed := absf(ball.linear_velocity.dot(-global_transform.basis.z))
+	if speed <= 0.0:
+		return
 	_rate = maxf(_rate, speed * SPIN_PER_SPEED)
-	_last_ball = ball
+	_driver = ball.controller
 
 
 func _physics_process(delta: float) -> void:
 	if _rate <= 0.0:
 		return
 	_angle += _rate * delta
-	_half_turns += _rate * delta / PI
-	while _half_turns >= 1.0:
-		_half_turns -= 1.0
-		if is_instance_valid(_last_ball):
-			turned.emit(_last_ball)
+	_travel += _rate * delta
+	while _travel >= TAU:
+		_travel -= TAU
+		turned.emit(_driver)
 	_rate = maxf(0.0, _rate - FRICTION * delta * (1.0 + _rate * 0.05))
 	if _rate == 0.0:
 		_angle = 0.0
-		_half_turns = 0.0
+		_travel = 0.0
+		_driver = 0
 
 
 func _process(_delta: float) -> void:

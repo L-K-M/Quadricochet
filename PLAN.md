@@ -20,16 +20,19 @@ The game is being ported from the TypeScript web build to Godot, in `godot/`. Th
 
 **Port status.** The first slice (`godot/`) has the full table shell and corner hardware (two lower flippers and one upper flipper per seat, slingshots, inlanes and outlanes, a drop-target bank, three pop bumpers, a plunger lane with a one-way gate at its mouth), two ridge bumpers and the centre rosette; the rules of §2 for scoring, drains, attack credit, serving, staggered opening launches and the three-second serve timeout; attribution only from flipper contacts above an impulse threshold; stuck-ball service recovery (a ball that stops making progress for five seconds is lifted off and its token requeued at a shooter with its attribution, since the visible search coils of §2.6 are not built yet); a lobby where controllers join by pressing A; pause with a frozen resume countdown; controller-disconnect handling; computer players; results; and headless tests for geometry, rules and physics, including a 40-second four-computer soak.
 
+The second slice adds the concept's cabinet dressing and lamps that follow the game, one clear ramp per corner with a spinner before it, lock saucers with multiball, and the draft mechanical sounds. Where it differs from §2:
+
+- Each ramp returns to its own inlane; the RETURN/CROSSFIRE diverter and the crossfire route are not built yet.
+- Spinners score 100 per full turn for the controller latched when the ball passed; the plate turns one way only.
+- Locks follow the §2.5 cycle (20-second window, 12-second first-ball hold, 15-second cooldown, any player's ball, a second capture starts multiball with two new balls up that corner's shooter, at least two balls left rolling, the cap of eight). Admission is decided when a ball settles in the saucer: there is no metering pocket or pending reservation, and the saucer centres a slow ball in its cup without a modelled cup surface.
+
 **Remaining, in order.**
 
-1. Visual pass: cabinet wood and side art, rubber rings and posts, sling plastics art, lamp inserts that follow game state, ball readability at Deck size.
-2. One clear-plastic ramp per corner, as on the concept, with spinners.
-3. Locks and two-ball multiball, ported from the web build's rules.
-4. Audio, from the existing draft sounds.
-5. Mechanical ball search with visible coils and gates before service recovery (§2.6).
-6. Settings: remapping, volumes, computer difficulty, quality presets.
-7. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.
-8. Retire the web build: remove the TypeScript sources, npm tooling and web CI.
+1. The ramp diverter and crossfire route (§2.5), and a physical saucer cup.
+2. Mechanical ball search with visible coils and gates before service recovery (§2.6).
+3. Settings: remapping, volumes, computer difficulty, quality presets.
+4. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.
+5. Retire the web build: remove the TypeScript sources, npm tooling and web CI.
 
 ## 1. Purpose, provenance, and repository baseline
 

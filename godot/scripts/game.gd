@@ -36,6 +36,12 @@ const STUCK_SPEED := 0.03
 const CRADLE_SPEED := 0.10
 const CRADLE_TRAVEL := 0.005
 const CRADLE_TIME := 0.5
+## A lock needs this many other balls rolling free (PLAN.md 2.6).
+const MIN_FREE_BALLS := 2
+## New balls fed for multiball, and how long after the start they come up
+## the shooter (the stored balls leave the saucer first).
+const MULTIBALL_EXTRAS := 2
+const MULTIBALL_FEED_DELAY := 0.5
 
 var palette: Palette
 var table: Table
@@ -64,6 +70,8 @@ var _stuck := {}
 ## ball -> {"at": Vector3, "path": float, "time": float} while it rests on
 ## a held flipper.
 var _cradle := {}
+## Each corner's lock (PLAN.md 2.5), by seat.
+var locks := {}
 var _paused_from := State.PLAYING
 ## Competitive clocks run from the first opening launch; practice waits for
 ## the player's first launch (PLAN.md 2.1).
@@ -78,8 +86,10 @@ func setup(p_palette: Palette, p_table: Table) -> void:
 	table = p_table
 	table.balls_provider = func() -> Array: return balls
 	table.feature.connect(_on_feature)
+	table.spun.connect(_on_spun)
 	for seat in TableGeometry.SEATS:
 		table.saucers[seat].captured.connect(_on_saucer_captured.bind(seat))
+		locks[seat] = LockCycle.new()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 
@@ -178,6 +188,7 @@ func _reset_table() -> void:
 	_queued = {1: 0, 2: 0, 3: 0, 4: 0}
 	for seat in TableGeometry.SEATS:
 		table.saucers[seat].reset()
+		locks[seat] = LockCycle.new()
 		for f: Flipper in table.flippers[seat].values():
 			f.pressed = false
 		table.plungers[seat].reset()
@@ -206,6 +217,7 @@ func _physics_process(delta: float) -> void:
 			_watch_drains()
 			_watch_returns(delta)
 			_watch_stuck(delta)
+			_watch_locks(delta)
 			if not _clock_running:
 				_clock_running = practice_seat == 0 or table.plungers[practice_seat].is_firing()
 			if _clock_running and rules.tick(delta):
@@ -429,29 +441,86 @@ func _on_feature(kind: StringName, seat: int, ball: Ball) -> void:
 	if points != 0:
 		scored.emit(ball.controller, points, kind, ball.global_position)
 	if kind == &"bank" and seat != 0 and not rules.finished:
-		rules.lock_lit[seat] = true
+		locks[seat].light()
 
 
-## A ball settled in a corner's saucer. If that corner's lock is lit and
-## the corner's own player sent the ball there, lock it and serve them an
-## extra ball; the second lock starts multiball. Otherwise kick it out.
+func _on_spun(_seat: int, driver: int, at: Vector3) -> void:
+	_emit_points(driver, rules.score_feature(&"spinner", driver), &"spinner", at)
+
+
+## A ball settled in a corner's saucer. Any player's ball can use a lit
+## lock (PLAN.md 2.5): the first capture is held with no replacement, the
+## second starts multiball for that ball's controller. A ball the lock
+## cannot take is kicked straight back out, without score.
 func _on_saucer_captured(ball: Ball, seat: int) -> void:
 	var saucer: Saucer = table.saucers[seat]
-	var on_table := balls.size() + _returning.size()
-	if rules.lock_lit[seat] and ball.controller == seat and not rules.finished \
-			and state == State.PLAYING and on_table < MatchRules.BALL_CAP:
-		rules.lock_lit[seat] = false
-		saucer.lock(ball)
-		_emit_points(seat, rules.score_feature(&"lock", seat), &"lock", saucer.global_position)
-		if saucer.locked_count() >= 2:
-			_emit_points(seat, rules.score_feature(&"multiball", seat), &"multiball", saucer.global_position)
-			saucer.release_all()
-			multiball.emit(seat)
-		else:
-			_returning.append({"seat": seat, "timer": 0.3, "extra": true})
+	var lock: LockCycle = locks[seat]
+	if not _lock_admits(lock, saucer, ball):
+		saucer.eject(ball)
 		return
-	_emit_points(ball.controller, rules.score_feature(&"saucer", ball.controller), &"saucer", saucer.global_position)
-	saucer.eject(ball)
+	saucer.lock(ball)
+	if not lock.capture():
+		return
+	# The bonus and the new balls go to the second captured ball's
+	# controller; the stored balls keep theirs.
+	var trigger := ball.controller
+	_emit_points(trigger, rules.score_feature(&"multiball", trigger), &"multiball", saucer.global_position)
+	saucer.release_all()
+	multiball.emit(seat)
+	# The two new balls come up this corner's shooter after the stored
+	# balls are out; the occupied-channel queue spaces them.
+	for i in MULTIBALL_EXTRAS:
+		_returning.append({"seat": seat, "timer": MULTIBALL_FEED_DELAY, "extra": true,
+			"controller": trigger, "attack_eligible": false})
+
+
+## PLAN.md 2.6: a lock admits only while lit, and only if at least two
+## other balls stay free to roll; a multiball start must also keep the
+## table within the ball cap.
+func _lock_admits(lock: LockCycle, saucer: Saucer, ball: Ball) -> bool:
+	if state != State.PLAYING or rules.finished or not lock.is_open():
+		return false
+	if _free_balls(ball) < MIN_FREE_BALLS:
+		return false
+	var starts_multiball := saucer.locked_count() > 0
+	return not starts_multiball or balls.size() + _returning.size() + MULTIBALL_EXTRAS <= MatchRules.BALL_CAP
+
+
+## Balls rolling free on the table, other than `except`: not held by a
+## saucer and not waiting in a shooter lane.
+func _free_balls(except: Ball) -> int:
+	var count := 0
+	for b in balls:
+		if b == except or _in_any_lane(b):
+			continue
+		var held := false
+		for seat in TableGeometry.SEATS:
+			held = held or table.saucers[seat].holds(b)
+		if not held:
+			count += 1
+	return count
+
+
+func _in_any_lane(ball: Ball) -> bool:
+	for seat in TableGeometry.SEATS:
+		if _in_lane(seat, ball):
+			return true
+	return false
+
+
+## Advance the lock timers, release balls a deadline orders out, and start
+## cooldown once a release has finished.
+func _watch_locks(delta: float) -> void:
+	for seat in TableGeometry.SEATS:
+		var lock: LockCycle = locks[seat]
+		var saucer: Saucer = table.saucers[seat]
+		lock.advance(delta)
+		if lock.state != LockCycle.State.RELEASING:
+			continue
+		if saucer.locked_count() > 0:
+			saucer.release_all()
+		elif not saucer.is_releasing():
+			lock.released()
 
 
 func _emit_points(seat: int, points: int, reason: StringName, at: Vector3) -> void:

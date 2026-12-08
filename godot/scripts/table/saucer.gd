@@ -71,6 +71,16 @@ func is_busy() -> bool:
 	return _settling != null or not _release_queue.is_empty()
 
 
+## True while locked balls are still waiting to be kicked out.
+func is_releasing() -> bool:
+	return not _release_queue.is_empty()
+
+
+## True for a ball in the cup, locked, or waiting to be released.
+func holds(ball: Ball) -> bool:
+	return ball == _settling or _locked.has(ball) or _release_queue.has(ball)
+
+
 ## Kick the waiting ball back into play.
 func eject(ball: Ball) -> void:
 	if ball == _settling:

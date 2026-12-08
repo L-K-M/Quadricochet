@@ -53,7 +53,7 @@ func _process(delta: float) -> void:
 			_light(arrows[i], 1.0 if on else 0.0)
 		# The saucer glows in the seat's colour while its lock is lit.
 		var saucer: Saucer = table.saucers[seat]
-		var lit: bool = game.state != Game.State.LOBBY and game.rules.lock_lit[seat]
+		var lit: bool = game.state != Game.State.LOBBY and game.locks[seat].is_open()
 		saucer.lamp.light_energy = 1.4 if lit else 0.0
 
 

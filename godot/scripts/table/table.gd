@@ -7,6 +7,8 @@ extends Node3D
 ## A feature fired for a ball; `seat` is the corner the device belongs to
 ## (0 for shared centre hardware).
 signal feature(kind: StringName, seat: int, ball: Ball)
+## A spinner completed a full turn for the driver it latched at contact.
+signal spun(seat: int, driver: int, at: Vector3)
 
 const WALL_T := 0.008
 const RAIL_H := 0.035
@@ -39,6 +41,7 @@ var bumpers: Array[PopBumper] = []
 var banks := {}
 var ramps := {}
 var saucers := {}
+var spinners := {}
 var inserts := {}
 var balls_provider: Callable
 
@@ -455,7 +458,8 @@ func _build_ramp(seat: int) -> void:
 	add_child(spinner)
 	var at := L(seat, RAMP_ENTRY_U - 0.045, RAMP_ENTRY_S)
 	spinner.setup(at, L(seat, RAMP_ENTRY_U + 0.1, RAMP_ENTRY_S) - at, palette.chrome, palette.steel)
-	spinner.turned.connect(func(ball: Ball) -> void: feature.emit(&"spinner", seat, ball))
+	spinner.turned.connect(func(driver: int) -> void: spun.emit(seat, driver, spinner.global_position))
+	spinners[seat] = spinner
 
 
 # --- centre ----------------------------------------------------------------

@@ -210,7 +210,7 @@ func test_ramp_shot_is_made_and_returns_to_the_inlane() -> void:
 		check(game.rules.scores[seat] >= 750, "seat %d scored the ramp (%d)" % [seat, game.rules.scores[seat]])
 		var spins := game.rules.ledger.filter(func(e: Dictionary) -> bool:
 			return e["seat"] == seat and e["reason"] == &"spinner").size()
-		check(spins >= 4, "seat %d spinner turned on the way in (%d half turns)" % [seat, spins])
+		check(spins >= 2, "seat %d spinner turned on the way in (%d full turns)" % [seat, spins])
 
 
 func test_weak_ramp_shot_rolls_back_without_scoring() -> void:
@@ -225,3 +225,59 @@ func test_weak_ramp_shot_rolls_back_without_scoring() -> void:
 	ball.controller = 1
 	await step(2.0)
 	check(not made, "a weak shot does not count as a ramp")
+
+
+func test_the_lane_gate_flap_is_drawn_by_the_moving_body() -> void:
+	build_world()
+	var gates := 0
+	for body in table.find_children("*", "RigidBody3D", true, false):
+		if not body is LaneGate:
+			continue
+		gates += 1
+		check(not body.find_children("*", "MeshInstance3D", true, false).is_empty(),
+			"%s still draws its own flap" % body.name)
+	check(gates == 4, "four lane gates (%d)" % gates)
+
+
+## Drive a spinner by hand: one pass at `speed`, then let it spin down.
+## Returns [turns emitted, drivers emitted, angle travelled].
+func _spin(spinner: Spinner, ball: Ball, speed: float, on_turn := Callable()) -> Array:
+	var got := []
+	spinner.turned.connect(func(driver: Variant) -> void:
+		got.append(driver)
+		if on_turn.is_valid():
+			on_turn.call())
+	ball.linear_velocity = -spinner.global_transform.basis.z * speed
+	spinner._on_body(ball)
+	var travelled := 0.0
+	var dt := 1.0 / 480.0
+	for i in 480 * 6:
+		travelled += spinner._rate * dt
+		spinner._physics_process(dt)
+	return [got.size(), got, travelled]
+
+
+func test_a_spinner_scores_once_per_full_turn() -> void:
+	build_world()
+	var ball := spawn_ball(TableGeometry.local_point(1, 0.5, 0.0, 0.02))
+	ball.freeze = true
+	ball.controller = 1
+	var result := _spin(table.spinners[1], ball, 2.0)
+	var turns: int = result[0]
+	var travelled: float = result[2]
+	check(turns > 0, "a fast pass turns the spinner")
+	check(turns == int(travelled / TAU), "%d awards for %.2f full turns" % [turns, travelled / TAU])
+	check(MatchRules.POINTS[&"spinner"] == 100, "a full turn scores 100 (PLAN.md 2.4)")
+
+
+func test_a_spinner_credits_the_driver_latched_at_contact() -> void:
+	build_world()
+	var ball := spawn_ball(TableGeometry.local_point(1, 0.5, 0.0, 0.02))
+	ball.freeze = true
+	ball.controller = 2
+	# The ball changes hands while the spinner is still coasting.
+	var result := _spin(table.spinners[1], ball, 2.0, func() -> void: ball.controller = 3)
+	var drivers: Array = result[1]
+	check(not drivers.is_empty(), "the spinner turned")
+	for d: Variant in drivers:
+		check(d is int and d == 2, "every turn credits seat 2, latched at contact (got %s)" % [d])
