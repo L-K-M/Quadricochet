@@ -231,7 +231,7 @@ func _refresh() -> void:
 				_card_action("Menu", "Esc", "Resume", game.resume)
 			else:
 				for seat in missing:
-					_card_line("%s's controller is disconnected. Press A on any controller to take that corner." % Palette.SEAT_NAMES[seat])
+					_card_line("%s's controller is disconnected. Press A on the reconnected controller or a spare one to take that corner." % Palette.SEAT_NAMES[seat])
 			_card_action("View", "Backspace", "End the match", game.back_to_lobby)
 		Game.State.RESULTS:
 			_show_results()
