@@ -48,12 +48,13 @@ func _init() -> void:
 	cream_plastic.clearcoat_enabled = true
 	cream_plastic.clearcoat = 0.8
 	clear_plastic = StandardMaterial3D.new()
-	clear_plastic.albedo_color = Color(0.85, 0.92, 1.0, 0.18)
+	clear_plastic.albedo_color = Color(0.82, 0.9, 1.0, 0.1)
 	clear_plastic.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	clear_plastic.roughness = 0.04
-	clear_plastic.metallic_specular = 0.9
+	clear_plastic.roughness = 0.06
+	clear_plastic.metallic_specular = 0.45
 	clear_plastic.rim_enabled = true
-	clear_plastic.rim = 0.6
+	clear_plastic.rim = 0.25
+	clear_plastic.rim_tint = 0.8
 	clear_plastic.cull_mode = BaseMaterial3D.CULL_DISABLED
 	hole = _plain(Color(0.01, 0.01, 0.015), 0.9)
 	wood = _plain(Color(0.36, 0.22, 0.12), 0.55)
@@ -61,6 +62,15 @@ func _init() -> void:
 	playfield = ShaderMaterial.new()
 	playfield.shader = load("res://shaders/playfield.gdshader")
 	_cap_shader = load("res://shaders/bumper_cap.gdshader")
+
+
+## Materials that never change at run time, so meshes using them can be
+## merged into one draw call per material.
+func static_materials() -> Array:
+	var out := [chrome, steel, brushed, rubber, white_rubber, ink, wood, hole, clear_plastic]
+	for seat in TableGeometry.SEATS:
+		out.append(plate(seat))
+	return out
 
 
 ## Enamelled corner plate for a seat.

@@ -14,7 +14,12 @@ const POINTS := {
 	&"sling": 25,
 	&"target": 250,
 	&"bank": 1000,
+	&"ramp": 750,
+	&"spinner": 100,
+	&"multiball": 1000,
 }
+## Balls allowed on the table at once, locked balls included.
+const BALL_CAP := 8
 const DRAIN_PENALTY := -1000
 const ATTACK_BONUS := 2000
 
