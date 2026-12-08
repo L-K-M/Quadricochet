@@ -26,6 +26,48 @@ jobs:
       - name: shellcheck
         run: shellcheck scripts/*.sh
 
+  godot:
+    name: Godot tests and Steam Deck export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT_VERSION: 4.7.2
+      # SHA-512 values from the release's SHA512-SUMS.txt.
+      GODOT_SHA512: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+      TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Godot and the Linux export template
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          cd "$RUNNER_TEMP"
+          curl -fsSLo godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          echo "$GODOT_SHA512  godot.zip" | sha512sum -c -
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          curl -fsSLo templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          echo "$TEMPLATES_SHA512  templates.tpz" | sha512sum -c -
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          unzip -q -j templates.tpz templates/linux_release.x86_64 templates/version.txt -d "$dest"
+          rm templates.tpz
+          echo "GODOT=$RUNNER_TEMP/godot" >> "$GITHUB_ENV"
+
+      - name: Rules and physics tests
+        run: scripts/godot.sh test
+
+      - name: Export the Steam Deck build
+        run: scripts/godot.sh export
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quadricochet-linux-x86_64
+          path: godot/build/linux/quadricochet.x86_64
+          retention-days: 14
+
   web:
     name: Web build when implementation exists
     runs-on: ubuntu-latest

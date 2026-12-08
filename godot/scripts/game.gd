@@ -1,0 +1,345 @@
+class_name Game
+extends Node3D
+## Match flow: lobby, countdown, play, pause and results.
+##
+## Physics and rules run in `_physics_process` at the fixed physics rate;
+## presentation reads the state in `_process`.
+
+signal state_changed(state: State)
+signal scored(seat: int, points: int, reason: StringName, at: Vector3)
+
+enum State { LOBBY, COUNTDOWN, PLAYING, PAUSED, RESUMING, RESULTS }
+
+const COUNTDOWN := 3.0
+## Opening launches are staggered by 29 ticks of 240 Hz (PLAN.md 2.1).
+const OPENING_STAGGER := 29.0 / 240.0
+## A served ball waiting in its lane launches itself after this long.
+const SERVE_TIMEOUT := 3.0
+## Time a drained ball spends travelling back to its shooter.
+const RETURN_DELAY := 0.8
+## A ball that has not moved this far in this time is nudged by a kick from
+## below, the way a machine's ball search fires its coils.
+const STUCK_TIME := 6.0
+const STUCK_DISTANCE := 0.01
+
+var palette: Palette
+var table: Table
+var seat_input := SeatInput.new()
+var rules := MatchRules.new()
+var state := State.LOBBY
+var computers := {}
+var balls: Array[Ball] = []
+## Seat whose ball is in practice; 0 in competitive play.
+var practice_seat := 0
+var countdown_left := 0.0
+var opening_order: Array[int] = [1, 2, 3, 4]
+var rematches := 0
+
+var _serial := 0
+var _lane_wait := {}
+## Balls travelling under an apron back to a shooter: [{ball_seat, timer}].
+var _returning: Array[Dictionary] = []
+var _queued := {1: 0, 2: 0, 3: 0, 4: 0}
+var _opening_timer := 0.0
+var _opening_next := 0
+var _stuck := {}
+var _paused_from := State.PLAYING
+
+
+func setup(p_palette: Palette, p_table: Table) -> void:
+	# The game keeps running its own clock while the tree is paused, so it
+	# can count a resume down; the table and balls stay pausable.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	palette = p_palette
+	table = p_table
+	table.balls_provider = func() -> Array: return balls
+	table.feature.connect(_on_feature)
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+
+
+# --- lobby -----------------------------------------------------------------
+
+## Start a four-seat match; empty seats get computer players.
+func start_match() -> void:
+	if seat_input.humans() == 0:
+		return
+	practice_seat = 0
+	rules = MatchRules.new(MatchRules.Mode.COMPETITIVE)
+	_fill_computers()
+	# Rotate who launches first between rematches.
+	opening_order = [1, 2, 3, 4]
+	for i in rematches % 4:
+		opening_order.push_back(opening_order.pop_front())
+	_reset_table()
+	for seat in TableGeometry.SEATS:
+		_spawn_in_lane(seat)
+	_begin_countdown()
+
+
+## Four computer players, for attract mode and screenshots.
+func start_demo() -> void:
+	practice_seat = 0
+	rules = MatchRules.new(MatchRules.Mode.COMPETITIVE)
+	for seat in TableGeometry.SEATS:
+		seat_input.assign(seat, SeatInput.Kind.COMPUTER)
+	_fill_computers()
+	_reset_table()
+	for seat in TableGeometry.SEATS:
+		_spawn_in_lane(seat)
+	_begin_countdown()
+
+
+## Untimed practice for one seat with one ball.
+func start_practice(seat: int) -> void:
+	practice_seat = seat
+	rules = MatchRules.new(MatchRules.Mode.PRACTICE)
+	computers.clear()
+	_reset_table()
+	_spawn_in_lane(seat)
+	opening_order = [seat]
+	_begin_countdown()
+
+
+func back_to_lobby() -> void:
+	get_tree().paused = false
+	_reset_table()
+	_set_state(State.LOBBY)
+
+
+func rematch() -> void:
+	rematches += 1
+	start_match()
+
+
+func _fill_computers() -> void:
+	computers.clear()
+	for seat in TableGeometry.SEATS:
+		if seat_input.kind(seat) == SeatInput.Kind.NONE or seat_input.kind(seat) == SeatInput.Kind.COMPUTER:
+			seat_input.assign(seat, SeatInput.Kind.COMPUTER)
+			computers[seat] = ComputerPlayer.new(seat)
+
+
+func _begin_countdown() -> void:
+	countdown_left = COUNTDOWN
+	_opening_next = 0
+	_opening_timer = 0.0
+	_set_state(State.COUNTDOWN)
+
+
+func _reset_table() -> void:
+	for ball in balls:
+		ball.queue_free()
+	balls.clear()
+	_returning.clear()
+	_lane_wait.clear()
+	_stuck.clear()
+	_queued = {1: 0, 2: 0, 3: 0, 4: 0}
+	for seat in TableGeometry.SEATS:
+		for f: Flipper in table.flippers[seat].values():
+			f.pressed = false
+		table.plungers[seat].pull(false)
+
+
+# --- simulation ------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if get_tree().paused:
+		if state == State.RESUMING:
+			countdown_left -= delta
+			if countdown_left <= 0.0:
+				get_tree().paused = false
+				_set_state(_paused_from)
+		return
+	match state:
+		State.COUNTDOWN:
+			countdown_left -= delta
+			_drive_seats(delta, false)
+			if countdown_left <= 0.0:
+				_set_state(State.PLAYING)
+		State.PLAYING:
+			_opening_launches(delta)
+			_drive_seats(delta, true)
+			_watch_lanes(delta)
+			_watch_drains()
+			_watch_returns(delta)
+			_watch_stuck(delta)
+			if rules.tick(delta):
+				_finish()
+		State.RESULTS:
+			_watch_drains()
+
+
+func _opening_launches(delta: float) -> void:
+	if _opening_next >= opening_order.size():
+		return
+	_opening_timer -= delta
+	while _opening_timer <= 0.0 and _opening_next < opening_order.size():
+		var seat := opening_order[_opening_next]
+		# A seat already charging keeps its own launch; others auto-launch.
+		if not table.plungers[seat].is_busy():
+			table.plungers[seat].auto_launch()
+		_lane_wait.erase(seat)
+		_opening_next += 1
+		_opening_timer += OPENING_STAGGER
+
+
+func _drive_seats(delta: float, launch_allowed: bool) -> void:
+	for seat in TableGeometry.SEATS:
+		var acts: Dictionary
+		if computers.has(seat):
+			var cpu: ComputerPlayer = computers[seat]
+			acts = cpu.actions(balls, delta)
+			acts["launch"] = cpu.launch(_ball_waiting(seat), delta)
+		elif practice_seat != 0 and seat != practice_seat:
+			acts = {"left": false, "right": false, "launch": false}
+		else:
+			acts = seat_input.actions(seat)
+		var pair: Dictionary = table.flippers[seat]
+		pair["left"].pressed = acts["left"]
+		pair["right"].pressed = acts["right"]
+		if pair.has("upper_left"):
+			pair["upper_left"].pressed = acts["left"]
+		if pair.has("upper_right"):
+			pair["upper_right"].pressed = acts["right"]
+		if launch_allowed:
+			table.plungers[seat].pull(acts["launch"])
+
+
+func _ball_waiting(seat: int) -> bool:
+	for ball in balls:
+		if _in_lane(seat, ball):
+			return true
+	return false
+
+
+func _in_lane(seat: int, ball: Ball) -> bool:
+	var l := TableGeometry.world_to_local(seat, Vector2(ball.global_position.x, ball.global_position.z))
+	return l.y > TableGeometry.ROW_HALF and l.y < TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH \
+		and l.x < 0.2 and l.x > -0.05
+
+
+## Serve timeout: a ball left resting in its lane launches itself.
+func _watch_lanes(delta: float) -> void:
+	for seat in TableGeometry.SEATS:
+		if _opening_next < opening_order.size() and opening_order.slice(_opening_next).has(seat):
+			continue
+		var waiting := _ball_waiting(seat)
+		if not waiting or table.plungers[seat].is_busy():
+			_lane_wait.erase(seat)
+			continue
+		_lane_wait[seat] = _lane_wait.get(seat, 0.0) + delta
+		if _lane_wait[seat] >= SERVE_TIMEOUT:
+			table.plungers[seat].auto_launch()
+			_lane_wait.erase(seat)
+
+
+func _watch_drains() -> void:
+	for ball in balls.duplicate():
+		var seat := Table.is_drained(ball)
+		if seat == 0:
+			continue
+		var entries := rules.drain(seat, ball.controller, ball.attack_eligible)
+		for e in entries:
+			scored.emit(e["seat"], e["points"], e["reason"], ball.global_position)
+		balls.erase(ball)
+		ball.queue_free()
+		if state != State.PLAYING:
+			continue
+		# Practice returns every ball to the practising seat.
+		var serve_seat := practice_seat if practice_seat != 0 else seat
+		_returning.append({"seat": serve_seat, "timer": RETURN_DELAY})
+
+
+func _watch_returns(delta: float) -> void:
+	for r in _returning.duplicate():
+		r["timer"] -= delta
+		if r["timer"] > 0.0:
+			continue
+		var seat: int = r["seat"]
+		# One ball in a lane at a time; the rest wait in the trough.
+		if _ball_waiting(seat) or table.plungers[seat].is_busy():
+			r["timer"] = 0.2
+			continue
+		_returning.erase(r)
+		_spawn_in_lane(seat)
+
+
+func _watch_stuck(delta: float) -> void:
+	for ball in balls:
+		var p := ball.global_position
+		var info: Dictionary = _stuck.get(ball, {"at": p, "time": 0.0})
+		if p.distance_to(info["at"]) > STUCK_DISTANCE or _in_lane(TableGeometry.seat_at(p.x, p.z), ball):
+			info = {"at": p, "time": 0.0}
+		else:
+			info["time"] += delta
+			if info["time"] >= STUCK_TIME:
+				# Kick toward the table centre and a little upward.
+				var toward := (-Vector3(p.x, 0, p.z)).normalized()
+				ball.linear_velocity = toward * 0.8 + Vector3.UP * 0.6
+				info = {"at": p, "time": 0.0}
+		_stuck[ball] = info
+
+
+func _spawn_in_lane(seat: int) -> void:
+	_serial += 1
+	var ball := Ball.new(_serial, palette.ball_steel)
+	add_child(ball)
+	ball.process_mode = Node.PROCESS_MODE_PAUSABLE
+	ball.global_position = table.lane_rest[seat]
+	# A served ball belongs to its server and is not yet an attack.
+	ball.controller = seat
+	ball.attack_eligible = false
+	ball.body_entered.connect(_on_ball_contact.bind(ball))
+	balls.append(ball)
+
+
+func _on_ball_contact(body: Node, ball: Ball) -> void:
+	if body is Flipper:
+		var f: Flipper = body
+		ball.controller = f.seat
+		ball.attack_eligible = true
+	if body.has_method("ball_hit"):
+		body.call("ball_hit", ball)
+
+
+func _on_feature(kind: StringName, _seat: int, ball: Ball) -> void:
+	var points := rules.score_feature(kind, ball.controller)
+	if points != 0:
+		scored.emit(ball.controller, points, kind, ball.global_position)
+
+
+func _finish() -> void:
+	for seat in TableGeometry.SEATS:
+		table.plungers[seat].pull(false)
+	_set_state(State.RESULTS)
+
+
+# --- pause and devices ----------------------------------------------------
+
+func pause() -> void:
+	if state not in [State.PLAYING, State.COUNTDOWN]:
+		return
+	_paused_from = state
+	get_tree().paused = true
+	_set_state(State.PAUSED)
+
+
+## Resume through a countdown with physics still frozen, so nobody is
+## surprised by a ball already moving (PLAN.md 5).
+func resume() -> void:
+	if state != State.PAUSED or not seat_input.missing_seats().is_empty():
+		return
+	countdown_left = COUNTDOWN
+	_set_state(State.RESUMING)
+
+
+func _on_joy_connection_changed(device: int, connected: bool) -> void:
+	if connected:
+		return
+	if seat_input.seat_of_pad(device) != 0 and state in [State.PLAYING, State.COUNTDOWN]:
+		pause()
+
+
+func _set_state(s: State) -> void:
+	state = s
+	state_changed.emit(s)
