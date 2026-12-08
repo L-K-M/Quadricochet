@@ -10,6 +10,7 @@ signal scored(seat: int, points: int, reason: StringName, at: Vector3)
 ## A ball that stopped making progress was taken off the table and queued
 ## at `seat`'s shooter.
 signal recovered(seat: int, at: Vector3)
+signal drained(seat: int, at: Vector3)
 
 enum State { LOBBY, COUNTDOWN, PLAYING, PAUSED, RESUMING, RESULTS }
 
@@ -297,6 +298,7 @@ func _watch_drains() -> void:
 		var seat := Table.is_drained(ball)
 		if seat == 0:
 			continue
+		drained.emit(seat, ball.global_position)
 		var entries := rules.drain(seat, ball.controller, ball.attack_eligible)
 		for e in entries:
 			scored.emit(e["seat"], e["points"], e["reason"], ball.global_position)
