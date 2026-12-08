@@ -72,3 +72,28 @@ func test_a_controller_lost_while_paused_refreshes_the_pause_card() -> void:
 	game._on_joy_connection_changed(7, false)
 	check(game.state == Game.State.PAUSED, "still paused")
 	check(changes[0] > 0, "the pause card is rebuilt to ask for the controller")
+
+
+func test_ending_a_match_frees_a_lost_controller_seat() -> void:
+	build_world()
+	game.seat_input.assign(1, SeatInput.Kind.KEYS, 1)
+	game.seat_input.assign(2, SeatInput.Kind.PAD, 7)
+	game.start_match()
+	await step(Game.COUNTDOWN + 0.2)
+	game._on_joy_connection_changed(7, false)
+	check(game.state == Game.State.PAUSED, "the lost controller paused the match")
+	game.back_to_lobby()
+	check(game.seat_input.kind(2) == SeatInput.Kind.NONE, "the lost controller's seat is free in the lobby")
+
+
+func test_reconnecting_while_paused_refreshes_the_pause_card() -> void:
+	build_world()
+	game.seat_input.assign(1, SeatInput.Kind.KEYS, 1)
+	game.seat_input.assign(2, SeatInput.Kind.PAD, 7)
+	game.start_match()
+	await step(Game.COUNTDOWN + 0.2)
+	game._on_joy_connection_changed(7, false)
+	var changes := [0]
+	game.state_changed.connect(func(_s: Game.State) -> void: changes[0] += 1)
+	game._on_joy_connection_changed(7, true)
+	check(changes[0] > 0, "the pause card is rebuilt to offer Resume")

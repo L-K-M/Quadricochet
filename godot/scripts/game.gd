@@ -30,7 +30,7 @@ const STUCK_TIME := 5.0
 const STUCK_PATH := 0.02
 const STUCK_SPEED := 0.03
 ## A cradle (PLAN.md 2.3): resting on a raised, held flipper below
-## CRADLE_SPEED with less than CRADLE_TRAVEL of travel for CRADLE_TIME.
+## CRADLE_SPEED with less than CRADLE_TRAVEL of path length for CRADLE_TIME.
 const CRADLE_SPEED := 0.10
 const CRADLE_TRAVEL := 0.005
 const CRADLE_TIME := 0.5
@@ -59,7 +59,8 @@ var _queued := {1: 0, 2: 0, 3: 0, 4: 0}
 var _opening_timer := 0.0
 var _opening_next := 0
 var _stuck := {}
-## ball -> {"at": Vector3, "time": float} while it rests on a held flipper.
+## ball -> {"at": Vector3, "path": float, "time": float} while it rests on
+## a held flipper.
 var _cradle := {}
 var _paused_from := State.PLAYING
 ## Competitive clocks run from the first opening launch; practice waits for
@@ -123,10 +124,12 @@ func start_practice(seat: int) -> void:
 func back_to_lobby() -> void:
 	get_tree().paused = false
 	_reset_table()
-	# Computers only ever fill seats nobody took, so free them for joining.
+	# Computers only ever fill seats nobody took, so free them for joining,
+	# along with seats whose controller was lost during the match.
 	computers.clear()
+	var missing := seat_input.missing_seats()
 	for seat in TableGeometry.SEATS:
-		if seat_input.kind(seat) == SeatInput.Kind.COMPUTER:
+		if seat_input.kind(seat) == SeatInput.Kind.COMPUTER or missing.has(seat):
 			seat_input.clear(seat)
 	_set_state(State.LOBBY)
 
@@ -363,11 +366,12 @@ func _cradled(ball: Ball, delta: float) -> bool:
 	var held := f != null and f.pressed and f.progress > 0.9 \
 		and ball.linear_velocity.length() < CRADLE_SPEED
 	var p := ball.global_position
-	var info: Dictionary = _cradle.get(ball, {"at": p, "time": 0.0})
-	if not held or p.distance_to(info["at"]) >= CRADLE_TRAVEL:
-		info = {"at": p, "time": 0.0}
-	else:
-		info["time"] += delta
+	var info: Dictionary = _cradle.get(ball, {"at": p, "path": 0.0, "time": 0.0})
+	info["path"] += p.distance_to(info["at"])
+	info["at"] = p
+	info["time"] += delta
+	if not held or info["path"] >= CRADLE_TRAVEL:
+		info = {"at": p, "path": 0.0, "time": 0.0}
 	_cradle[ball] = info
 	return held and info["time"] >= CRADLE_TIME
 
@@ -439,7 +443,12 @@ func resume() -> void:
 ## with a computer or another player instead of leaving it dead.
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	var seat := seat_input.seat_of_pad(device)
-	if connected or seat == 0:
+	if seat == 0:
+		return
+	if connected:
+		# The same pad came back: rebuild the pause card so it offers Resume.
+		if state == State.PAUSED:
+			_set_state(State.PAUSED)
 		return
 	match state:
 		State.LOBBY, State.RESULTS:

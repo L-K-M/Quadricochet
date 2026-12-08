@@ -188,3 +188,20 @@ func test_a_return_waits_while_the_shooter_channel_is_occupied() -> void:
 	game._returning.append({"seat": 1, "timer": 0.0})
 	await step(0.1)
 	check(game.balls.size() == 1, "no second ball was fed into the channel (%d balls)" % game.balls.size())
+
+
+func test_a_ball_rocking_on_a_held_flipper_is_not_a_cradle() -> void:
+	build_world()
+	var f: Flipper = table.flippers[1]["left"]
+	f.pressed = true
+	f.progress = 1.0
+	var at := f.global_transform * Vector3(f.length * 0.4, 0.0, 0.03)
+	var ball := spawn_ball(at)
+	ball.freeze = true
+	# Rock ±2 mm: never 5 mm from the start, but far more than 5 mm of travel.
+	var cradled := false
+	for i in int(Game.CRADLE_TIME * 2.0 / 0.01):
+		ball.flipper_contact = f
+		ball.global_position = at + Vector3(0.002 if i % 2 == 0 else -0.002, 0.0, 0.0)
+		cradled = game._cradled(ball, 0.01) or cradled
+	check(not cradled, "a rocking ball is not cradled")
