@@ -112,6 +112,21 @@ func test_reflected_shots_follow_reflected_paths() -> void:
 		check(l.distance_to(ref) < 0.01, "seat %d path %s matches seat 1 %s" % [seat, l, ref])
 
 
+func test_a_computer_releases_its_flipper_with_a_ball_still_in_range() -> void:
+	build_world()
+	var ball := spawn_ball(TableGeometry.local_point(1, 0.12, 0.05, TableGeometry.BALL_RADIUS))
+	var cpu := ComputerPlayer.new(1)
+	var side := "left" if TableGeometry.is_mirrored(1) else "right"
+	var was_pressed := false
+	var strokes := 0
+	for i in 480:
+		var pressed: bool = cpu.actions(game.balls, 1.0 / 480.0)[side]
+		if pressed and not was_pressed:
+			strokes += 1
+		was_pressed = pressed
+	check(strokes > 1, "the flipper releases and takes another shot while the ball stays in range")
+
+
 func test_four_computer_players_keep_every_ball_on_the_table() -> void:
 	build_world()
 	game.start_demo()

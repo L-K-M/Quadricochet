@@ -496,7 +496,7 @@ func _key(code: Key) -> void:
 			elif code == KEY_P:
 				_start_practice()
 			elif code == KEY_X:
-				_start_score_attack()
+				_start_score_attack(true)
 		Game.State.PLAYING, Game.State.COUNTDOWN:
 			if code == KEY_ESCAPE:
 				game.pause()
@@ -530,14 +530,17 @@ func _start_practice() -> void:
 			return
 
 
-func _start_score_attack() -> void:
+func _start_score_attack(keyboard_only := false) -> void:
 	var si := game.seat_input
 	for seat in TableGeometry.SEATS:
-		if si.kind(seat) in [SeatInput.Kind.PAD, SeatInput.Kind.KEYS]:
+		var kind := si.kind(seat)
+		if kind == SeatInput.Kind.KEYS or (kind == SeatInput.Kind.PAD and not keyboard_only):
 			game.start_score_attack(seat)
 			return
-	si.assign(1, SeatInput.Kind.KEYS, 1)
-	game.start_score_attack(1)
+	var free := si.first_free_seat()
+	if free != 0:
+		si.assign(free, SeatInput.Kind.KEYS, free)
+		game.start_score_attack(free)
 
 
 func _retry() -> void:

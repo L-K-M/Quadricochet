@@ -13,7 +13,9 @@ const HOLD := 0.16
 
 var seat := 1
 var level := Level.NORMAL
-var _hold := {"left": 0.0, "right": 0.0}
+## A stroke includes time for the spring to return the bat before the bot
+## aims again. A ball that stays in range cannot keep the bat raised forever.
+var _stroke_left := {"left": 0.0, "right": 0.0}
 var _seen := {"left": -1.0, "right": -1.0}
 var _launch_hold := 0.0
 var _launch_target := 0.6
@@ -43,16 +45,18 @@ func actions(balls: Array, delta: float) -> Dictionary:
 		want[_player_side(local_side)] = true
 	var out := {"left": false, "right": false, "launch": false}
 	for side in ["left", "right"]:
-		if want[side]:
-			if _seen[side] < 0.0:
-				_seen[side] = 0.0
-			_seen[side] += delta
-			if _seen[side] >= REACTION[level]:
-				_hold[side] = HOLD
-		else:
+		var remaining := maxf(0.0, _stroke_left[side] - delta)
+		_stroke_left[side] = remaining
+		if remaining > 0.0:
+			out[side] = remaining > Flipper.DOWN_TIME
+			continue
+		if not want[side]:
 			_seen[side] = -1.0
-		if _hold[side] > 0.0:
-			_hold[side] -= delta
+			continue
+		_seen[side] = maxf(0.0, _seen[side]) + delta
+		if _seen[side] >= REACTION[level]:
+			_seen[side] = -1.0
+			_stroke_left[side] = HOLD + Flipper.DOWN_TIME
 			out[side] = true
 	return out
 
