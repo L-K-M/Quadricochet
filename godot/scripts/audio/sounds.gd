@@ -43,6 +43,9 @@ func setup(p_game: Game, p_table: Table) -> void:
 	table.feature.connect(func(kind: StringName, _seat: int, ball: Ball) -> void:
 		play(kind, ball.global_position))
 	game.drained.connect(func(_seat: int, at: Vector3) -> void: play(&"drain", at))
+	game.scored.connect(func(_seat: int, _points: int, reason: StringName, at: Vector3) -> void:
+		if reason == &"jackpot":
+			play(&"bank", at, 3.0, 0.85))
 
 
 func _player() -> AudioStreamPlayer3D:

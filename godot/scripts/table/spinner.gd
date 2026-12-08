@@ -86,9 +86,14 @@ func _physics_process(delta: float) -> void:
 		turned.emit(_driver)
 	_rate = maxf(0.0, _rate - FRICTION * delta * (1.0 + _rate * 0.05))
 	if _rate == 0.0:
-		_angle = 0.0
-		_travel = 0.0
-		_driver = 0
+		reset()
+
+
+func reset() -> void:
+	_angle = 0.0
+	_rate = 0.0
+	_travel = 0.0
+	_driver = 0
 
 
 func _process(_delta: float) -> void:
