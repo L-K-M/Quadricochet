@@ -85,8 +85,9 @@ void fragment() {
 	float wear = 0.85 + 0.15 * noise(p * 40.0);
 
 	ALBEDO = mix(base, stripe * wear, lines);
-	ROUGHNESS = mix(0.18, 0.4, lines) + scratch * 0.2;
-	SPECULAR = 0.6;
-	CLEARCOAT = 1.0;
-	CLEARCOAT_ROUGHNESS = 0.08 + 0.1 * cloud;
+	// Glossy, but the room is mirrored dimly so the lacquer stays navy.
+	ROUGHNESS = mix(0.32, 0.5, lines) + scratch * 0.2;
+	SPECULAR = 0.25;
+	CLEARCOAT = 0.35;
+	CLEARCOAT_ROUGHNESS = 0.12 + 0.1 * cloud;
 }

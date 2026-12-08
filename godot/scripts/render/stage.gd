@@ -25,8 +25,11 @@ func build() -> void:
 	env.ambient_light_energy = 0.35
 	# A soft studio sky that only shows up in reflections on chrome and steel.
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.55, 0.55, 0.6)
-	sky_material.sky_horizon_color = Color(0.75, 0.68, 0.6)
+	# Chrome seen from above mirrors the ceiling, so the top of the sky is a
+	# bright, warm room light.
+	sky_material.sky_top_color = Color(1.0, 0.96, 0.9)
+	sky_material.sky_horizon_color = Color(0.6, 0.55, 0.5)
+	sky_material.sky_energy_multiplier = 0.9
 	sky_material.ground_bottom_color = Color(0.12, 0.1, 0.09)
 	sky_material.ground_horizon_color = Color(0.45, 0.4, 0.36)
 	var sky := Sky.new()
@@ -52,7 +55,8 @@ func build() -> void:
 	key_light.light_color = Color(1.0, 0.93, 0.82)
 	key_light.light_energy = 1.4
 	key_light.shadow_enabled = true
-	key_light.shadow_blur = 1.5
+	key_light.shadow_blur = 1.2
+	key_light.shadow_opacity = 0.9
 	key_light.directional_shadow_max_distance = 6.0
 	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key_light.rotation = Vector3(deg_to_rad(-34.0), deg_to_rad(-30.0), 0.0)
@@ -67,7 +71,7 @@ func build() -> void:
 	# machine: warm pools of light along each wall.
 	var w := TableGeometry.HALF_WIDTH
 	var d := TableGeometry.HALF_DEPTH
-	for x in [-0.9, -0.45, 0.0, 0.45, 0.9]:
+	for x in [-0.8, -0.27, 0.27, 0.8]:
 		for z in [-d + 0.02, d - 0.02]:
 			_gi_bulb(Vector3(x, 0.05 + TableGeometry.surface_height(x, z), z))
 	# A reflection probe gives chrome and the balls something to mirror.
@@ -75,7 +79,7 @@ func build() -> void:
 	probe.size = Vector3(2.0 * w + 0.4, 0.8, 2.0 * d + 0.4)
 	probe.position = Vector3(0, 0.25, 0)
 	probe.box_projection = true
-	probe.intensity = 0.8
+	probe.intensity = 1.0
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	add_child(probe)
 
@@ -93,7 +97,7 @@ func _gi_bulb(p: Vector3) -> void:
 	var bulb := OmniLight3D.new()
 	bulb.position = p
 	bulb.light_color = Color(1.0, 0.78, 0.5)
-	bulb.light_energy = 0.3
+	bulb.light_energy = 0.22
 	bulb.omni_range = 0.35
 	bulb.omni_attenuation = 1.6
 	add_child(bulb)

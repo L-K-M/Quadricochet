@@ -49,11 +49,15 @@ func L(seat: int, u: float, s: float) -> Vector2:
 	return TableGeometry.local_to_world(seat, u, s)
 
 
-func _rail(seat: int, pts: Array, material: Material, thickness := WALL_T, height := RAIL_H, bounce := 0.45) -> void:
+func _rail(seat: int, pts: Array, material: Material, thickness := WALL_T, height := RAIL_H, bounce := 0.45,
+		sleeve: Material = null) -> void:
 	var world := PackedVector2Array()
 	for p in pts:
 		world.append(L(seat, p.x, p.y))
 	Walls.polyline(self, world, thickness, height, material, bounce)
+	if sleeve:
+		for i in world.size() - 1:
+			Walls.tube(self, world[i], world[i + 1], thickness * 0.75, height - 0.002, sleeve)
 
 
 func _mesh(mesh: Mesh, at: Transform3D, material: Material) -> MeshInstance3D:
@@ -65,6 +69,18 @@ func _mesh(mesh: Mesh, at: Transform3D, material: Material) -> MeshInstance3D:
 	return view
 
 
+## A cream silkscreen ring around a lamp insert.
+func _halo(p: Vector2, radius: float) -> void:
+	var ring := TorusMesh.new()
+	ring.inner_radius = radius + 0.0015
+	ring.outer_radius = radius + 0.0035
+	ring.rings = 24
+	ring.ring_segments = 4
+	var at := _on_surface(p, 0.0003)
+	at.basis = at.basis.scaled(Vector3(1, 0.05, 1))
+	_mesh(ring, at, palette.ink)
+
+
 func _on_surface(p: Vector2, lift := 0.0) -> Transform3D:
 	return Transform3D(Walls.upright(TableGeometry.surface_normal(p.x, p.y)), TableGeometry.surface_point(p, lift))
 
@@ -74,35 +90,61 @@ func _on_surface(p: Vector2, lift := 0.0) -> Transform3D:
 func _build_cabinet() -> void:
 	var w := TableGeometry.HALF_WIDTH
 	var d := TableGeometry.HALF_DEPTH
-	var corners := [Vector2(-w, -d), Vector2(w, -d), Vector2(w, d), Vector2(-w, d)]
-	for i in 4:
-		var a: Vector2 = corners[i]
-		var b: Vector2 = corners[(i + 1) % 4]
-		var mid := (a + b) * 0.5
-		var length := a.distance_to(b)
-		var horizontal := absf(a.y - b.y) < 0.001
-		# Wooden side rail, flat and tall enough to contain any shot.
+	# Collision: four tall walls just outside the playfield.
+	for spec: Array in [[Vector2(0, -d - 0.03), Vector3(2.0 * w + 0.12, 0.5, 0.06)],
+			[Vector2(0, d + 0.03), Vector3(2.0 * w + 0.12, 0.5, 0.06)],
+			[Vector2(-w - 0.03, 0), Vector3(0.06, 0.5, 2.0 * d + 0.12)],
+			[Vector2(w + 0.03, 0), Vector3(0.06, 0.5, 2.0 * d + 0.12)]]:
 		var body := StaticBody3D.new()
 		body.physics_material_override = PhysicsMaterial.new()
 		body.physics_material_override.bounce = 0.35
-		var outward := mid.normalized() if horizontal else mid.normalized()
-		outward = Vector2(0, signf(mid.y)) if horizontal else Vector2(signf(mid.x), 0)
-		var size := Vector3(length + 0.12, 0.4, 0.06) if horizontal else Vector3(0.06, 0.4, length + 0.12)
-		body.position = Vector3(mid.x + outward.x * 0.03, 0.1, mid.y + outward.y * 0.03)
+		body.position = Vector3(spec[0].x, 0.1, spec[0].y)
 		var box := BoxShape3D.new()
-		box.size = size
+		box.size = spec[1]
 		var collider := CollisionShape3D.new()
 		collider.shape = box
 		body.add_child(collider)
 		add_child(body)
-		# Visible: a wooden side with a narrow chrome rail along its inner edge.
+	# Visible frame, after the concept: a stainless steel surround held by
+	# bolts, with a strip of the wooden cabinet showing inside it.
+	const FRAME := 0.075
+	const WOOD := 0.016
+	var top := TableGeometry.surface_height(0.0, 0.0) + 0.03
+	for side in 4:
+		var horizontal := side < 2
+		var sign := -1.0 if side % 2 == 0 else 1.0
+		var length := 2.0 * w + 2.0 * FRAME if horizontal else 2.0 * d
+		var along := Vector3.RIGHT if horizontal else Vector3.BACK
+		var out := Vector3(0, 0, sign) if horizontal else Vector3(sign, 0, 0)
+		var edge := d if horizontal else w
+		# Steel band, raised a little above the ridge so it frames the glass.
+		var band := BoxMesh.new()
+		band.size = along * length + out.abs() * FRAME + Vector3(0, 0.03, 0)
+		_mesh(band, Transform3D(Basis.IDENTITY, out * (edge + WOOD + FRAME * 0.5) + Vector3(0, top - 0.015, 0)), palette.brushed)
+		# Wooden cabinet side between the steel and the playfield, reaching
+		# down past the lowest point of the playfield.
 		var wood := BoxMesh.new()
-		wood.size = Vector3(size.x, CABINET_H, size.z)
-		_mesh(wood, Transform3D(Basis.IDENTITY, Vector3(body.position.x, CABINET_H * 0.5 - 0.03, body.position.z)), palette.wood)
-		var rail := BoxMesh.new()
-		rail.size = Vector3(size.x, 0.01, 0.014) if horizontal else Vector3(0.014, 0.01, size.z)
-		var inner := Vector3(mid.x + outward.x * 0.004, CABINET_H - 0.028, mid.y + outward.y * 0.004)
-		_mesh(rail, Transform3D(Basis.IDENTITY, inner), palette.chrome)
+		var wood_h := top + 0.05
+		wood.size = along * (length if horizontal else length + 2.0 * WOOD) + out.abs() * WOOD + Vector3(0, wood_h, 0)
+		_mesh(wood, Transform3D(Basis.IDENTITY, out * (edge + WOOD * 0.5) + Vector3(0, top - wood_h * 0.5, 0)), palette.wood)
+		# Bolt heads along the band.
+		var bolts := 9 if horizontal else 5
+		for i in bolts:
+			var t := lerpf(-0.5, 0.5, float(i) / float(bolts - 1)) * (length - FRAME)
+			var bolt := CylinderMesh.new()
+			bolt.top_radius = 0.007
+			bolt.bottom_radius = 0.008
+			bolt.height = 0.004
+			bolt.radial_segments = 12
+			var at := along * t + out * (edge + WOOD + FRAME * 0.5) + Vector3(0, top + 0.002, 0)
+			_mesh(bolt, Transform3D(Basis.IDENTITY, at), palette.chrome)
+	# Corner brackets over the band joints.
+	for cx: float in [-1.0, 1.0]:
+		for cz: float in [-1.0, 1.0]:
+			var bracket := BoxMesh.new()
+			bracket.size = Vector3(FRAME + 0.02, 0.008, FRAME + 0.02)
+			var at := Vector3(cx * (w + WOOD + FRAME * 0.5), top + 0.004, cz * (d + WOOD + FRAME * 0.5))
+			_mesh(bracket, Transform3D(Basis.IDENTITY, at), palette.steel)
 	# Protective glass: a collision ceiling only; it is not drawn.
 	var glass := StaticBody3D.new()
 	var glass_box := BoxShape3D.new()
@@ -152,14 +194,14 @@ func _build_lanes_and_guides(seat: int) -> void:
 		var top := Vector2(0.40, k * (half - 0.046))
 		var bend := Vector2(0.21, k * (half - 0.046))
 		var end := Vector2(0.128, k * 0.130)
-		_rail(seat, [top, bend, end], palette.chrome, 0.006, 0.03)
+		_rail(seat, [top, bend, end], palette.steel, 0.006, 0.03, 0.45, palette.rubber)
 		Walls.post(self, L(seat, top.x, top.y), 0.009, 0.032, palette.chrome, palette.rubber)
 		# Seal the wedge between each flipper base and the apron.
 		_rail(seat, [Vector2(FLIPPER_PIVOT.x - 0.006, k * (FLIPPER_PIVOT.y + 0.011)),
 			Vector2(APRON_U + 0.002, k * 0.165)], palette.chrome, 0.006, 0.03)
 	# Shooter lane inner wall along the row edge on the positive side.
 	_rail(seat, [Vector2(-0.02, half + 0.003), Vector2(LANE_TOP_U - 0.06, half + 0.003)],
-		palette.chrome, 0.006, 0.04)
+		palette.steel, 0.006, 0.04, 0.45, palette.rubber)
 
 
 func _build_slings(seat: int) -> void:
@@ -198,7 +240,7 @@ func _build_shooter(seat: int) -> void:
 	for i in 15:
 		var t := PI * 0.5 - PI * 0.62 * float(i) / 14.0
 		pts.append(centre + Vector2(cos(t), sin(t)) * outer_r)
-	_rail(seat, pts, palette.chrome, 0.008, 0.045, 0.3)
+	_rail(seat, pts, palette.steel, 0.008, 0.045, 0.3, palette.rubber)
 	# One-way gate across the lane mouth, slanted so a ball held against it
 	# from above rolls off toward the field.
 	var gate_inner := Vector2(LANE_TOP_U - 0.06, TableGeometry.ROW_HALF + 0.004)
@@ -244,14 +286,37 @@ func _build_apron(seat: int) -> void:
 	collider.shape = shape
 	lid.add_child(collider)
 	add_child(lid)
-	_add_symbol(seat, frame, local)
+	# A printed cream border inset from the apron's edge.
+	var border := PackedVector2Array()
+	var mid := Vector2.ZERO
+	for p in local:
+		mid += p
+	mid /= float(local.size())
+	for p in local:
+		border.append(mid + (p - mid) * 0.9)
+	_ink_outline(frame, border, 0.0025)
+	# The seat's symbol sits toward the outer wall; the score is printed in
+	# the middle of the apron by the overlay.
+	var symbol_at := frame.affine_inverse() * TableGeometry.surface_point(L(seat, -0.05, -0.2), 0.032)
+	_add_symbol(seat, frame, Vector2(symbol_at.x, symbol_at.z))
+
+
+## Thin cream lines along a closed outline in an apron's frame.
+func _ink_outline(frame: Transform3D, pts: PackedVector2Array, width: float) -> void:
+	for i in pts.size():
+		var a := pts[i]
+		var b := pts[(i + 1) % pts.size()]
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(a.distance_to(b) + width, 0.001, width)
+		var mid := (a + b) * 0.5
+		var at := frame * Transform3D(Basis(Vector3.UP, -(b - a).angle()), Vector3(mid.x, 0.0045, mid.y))
+		_mesh(mesh, at, palette.ink)
 
 
 ## Cream inlaid seat symbol on the apron, so seats differ by shape as well
 ## as colour.
-func _add_symbol(seat: int, frame: Transform3D, local: PackedVector2Array) -> void:
-	var c := (local[0] + local[1] + local[2]) / 3.0
-	var size := 0.045
+func _add_symbol(seat: int, frame: Transform3D, c: Vector2) -> void:
+	var size := 0.04
 	var shape: String = Palette.SEAT_SHAPES[seat]
 	var pts := PackedVector2Array()
 	match shape:
@@ -271,16 +336,7 @@ func _add_symbol(seat: int, frame: Transform3D, local: PackedVector2Array) -> vo
 			for i in 28:
 				var t := TAU * float(i) / 28.0
 				pts.append(c + Vector2(cos(t), sin(t)) * size * 0.85)
-	var ink := MeshKit.material(Palette.CREAM, 0.0, 0.35)
-	for i in pts.size():
-		var a := pts[i]
-		var b := pts[(i + 1) % pts.size()]
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(a.distance_to(b) + 0.004, 0.001, 0.004)
-		var mid := (a + b) * 0.5
-		var basis := Basis(Vector3.UP, -(b - a).angle())
-		var at := frame * Transform3D(basis, Vector3(mid.x, 0.0045, mid.y))
-		_mesh(mesh, at, ink)
+	_ink_outline(frame, pts, 0.004)
 
 
 func _build_corner_features(seat: int) -> void:
@@ -333,6 +389,7 @@ func _build_corner_features(seat: int) -> void:
 		disc.bottom_radius = disc.top_radius
 		disc.height = 0.0012
 		_mesh(disc, _on_surface(L(seat, u, 0.0), 0.0004), m)
+		_halo(L(seat, u, 0.0), disc.top_radius)
 		lamps.append(m)
 	inserts[seat] = lamps
 
@@ -368,6 +425,7 @@ func _build_centre() -> void:
 		disc.bottom_radius = 0.016
 		disc.height = 0.0012
 		_mesh(disc, _on_surface(p, 0.0004), m)
+		_halo(p, disc.top_radius)
 		ring_lamps.append(m)
 	inserts[0] = ring_lamps
 	# A bumper on the ridge at the middle of each row, as on the concept.

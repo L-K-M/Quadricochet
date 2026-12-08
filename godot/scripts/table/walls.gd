@@ -52,6 +52,33 @@ static func polyline(parent: Node3D, points: PackedVector2Array, thickness: floa
 	return bodies
 
 
+## A visual tube from `a` to `b` (world xz) at `lift` above the surface,
+## like the red rubber sleeves on the concept's guide rails.
+static func tube(parent: Node3D, a: Vector2, b: Vector2, radius: float, lift: float, material: Material) -> MeshInstance3D:
+	var a3 := TableGeometry.surface_point(a, lift)
+	var b3 := TableGeometry.surface_point(b, lift)
+	var along := b3 - a3
+	var length := along.length()
+	if length < 0.0005:
+		return null
+	var y := along / length
+	var x := y.cross(Vector3.UP).normalized()
+	if x.length() < 0.5:
+		x = Vector3.RIGHT
+	var z := x.cross(y)
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = length + 2.0 * radius
+	mesh.radial_segments = 12
+	mesh.rings = 2
+	var view := MeshInstance3D.new()
+	view.mesh = mesh
+	view.transform = Transform3D(Basis(x, y, z), (a3 + b3) * 0.5)
+	view.material_override = material
+	parent.add_child(view)
+	return view
+
+
 ## A round post with a rubber ring, standing on the surface.
 static func post(parent: Node3D, p: Vector2, radius: float, height: float,
 		post_material: Material, ring_material: Material, bounce := 0.6) -> StaticBody3D:
