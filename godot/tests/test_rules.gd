@@ -43,3 +43,10 @@ func test_shared_win_on_a_tie() -> void:
 	r.score_feature(&"bank", 4)
 	var w := r.winners()
 	check(w.size() == 2 and w.has(1) and w.has(4), "tie between 1 and 4: %s" % [w])
+
+
+func test_timings_follow_the_plan() -> void:
+	near(Game.RETURN_DELAY, 2.0, 0.0, "drained balls return after two seconds (PLAN.md 2.6)")
+	near(DropTargetBank.RESET_DELAY, 0.75, 0.0, "banks reset after 750 ms (PLAN.md 2.5)")
+	near(PopBumper.COOLDOWN, 0.1, 0.0, "pop bumpers have a 100 ms coil interval (PLAN.md 2.4)")
+	near(Game.STUCK_TIME, 5.0, 0.0, "ball search starts after five seconds (PLAN.md 2.6)")

@@ -54,6 +54,7 @@ func setup(p_game: Game, p_camera: Camera3D) -> void:
 	_card = _make_card()
 	game.state_changed.connect(func(_s: Game.State) -> void: _refresh())
 	game.scored.connect(_on_scored)
+	game.recovered.connect(_on_recovered)
 	_refresh()
 
 
@@ -280,7 +281,7 @@ func _process(delta: float) -> void:
 	match game.state:
 		Game.State.COUNTDOWN, Game.State.RESUMING:
 			_countdown.visible = true
-			_countdown.text = str(int(ceilf(game.countdown_left)))
+			_countdown.text = str(int(ceilf(game.resume_left if game.state == Game.State.RESUMING else game.countdown_left)))
 			_countdown.position = (size - _countdown.size) * 0.5
 		_:
 			_countdown.visible = false
@@ -315,8 +316,17 @@ func _seat_status(seat: int) -> Array:
 func _on_scored(seat: int, points: int, _reason: StringName, at: Vector3) -> void:
 	if seat == 0:
 		return
-	var l := _label(("+" if points > 0 else "") + _fmt(points), _oswald_bold, 20,
-		Palette.SEAT_COLORS[seat].lightened(0.35) if points > 0 else Color(1.0, 0.45, 0.4))
+	_popup(("+" if points > 0 else "") + _fmt(points),
+		Palette.SEAT_COLORS[seat].lightened(0.35) if points > 0 else Color(1.0, 0.45, 0.4), at)
+
+
+## A stuck ball was lifted off; say where it went so it does not just vanish.
+func _on_recovered(seat: int, at: Vector3) -> void:
+	_popup("Ball back to %d" % seat, CREAM, at)
+
+
+func _popup(text: String, color: Color, at: Vector3) -> void:
+	var l := _label(text, _oswald_bold, 20, color)
 	l.add_theme_color_override("font_outline_color", INK)
 	l.add_theme_constant_override("outline_size", 5)
 	l.set_meta("age", 0.0)

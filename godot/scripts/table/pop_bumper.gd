@@ -8,7 +8,7 @@ signal fired(ball: Ball)
 
 const RADIUS := 0.031
 const KICK_SPEED := 1.25
-const COOLDOWN := 0.08
+const COOLDOWN := 0.1
 
 var lamp: OmniLight3D
 var cap_material: ShaderMaterial

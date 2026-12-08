@@ -3,6 +3,14 @@ extends RigidBody3D
 ## A 27 mm steel ball. Continuous collision keeps fast shots from tunnelling
 ## through rails and flippers.
 
+## A flipper pushed the ball hard enough to take attribution.
+signal flipper_struck(flipper: Flipper)
+
+## Smallest contact impulse in N·s that counts as a flipper strike (PLAN.md
+## 2.3): about a 0.1 m/s change of the ball's speed. A ball resting or
+## rolling along a flipper stays far below it (about 0.0002 N·s per tick).
+const STRIKE_IMPULSE := 0.008
+
 ## Seat whose flipper last struck the ball with a scoring contact, or 0.
 var controller := 0
 var attack_eligible := false
@@ -34,3 +42,20 @@ func _init(p_serial := 0, steel: Material = null) -> void:
 	view.mesh = mesh
 	view.material_override = steel if steel else MeshKit.material(Color(0.85, 0.85, 0.88), 1.0, 0.08)
 	add_child(view)
+
+
+## Report the strongest qualifying flipper contact of this tick; an exact
+## tie goes to the lower seat number.
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	var best: Flipper = null
+	var best_impulse := STRIKE_IMPULSE
+	for i in state.get_contact_count():
+		var f := state.get_contact_collider_object(i) as Flipper
+		if f == null:
+			continue
+		var impulse := state.get_contact_impulse(i).length()
+		if impulse > best_impulse or (best != null and impulse == best_impulse and f.seat < best.seat):
+			best = f
+			best_impulse = impulse
+	if best != null:
+		flipper_struck.emit(best)

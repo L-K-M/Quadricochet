@@ -73,7 +73,10 @@ func test_flipper_strike_sends_the_ball_up_the_field() -> void:
 		var beside := f.global_transform * Vector3(f.length * 0.55, TableGeometry.BALL_RADIUS + 0.001,
 			side * (Flipper.BASE_RADIUS * 0.8 + TableGeometry.BALL_RADIUS + 0.002))
 		var ball := spawn_ball(beside)
+		var other: int = seat % 4 + 1
+		ball.controller = other
 		await step(0.25)
+		check(ball.controller == other, "seat %d resting contact keeps the attribution" % seat)
 		var before := _local(seat, ball)
 		f.pressed = true
 		var best := 0.0

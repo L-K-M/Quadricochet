@@ -18,7 +18,7 @@ The game is being ported from the TypeScript web build to Godot, in `godot/`. Th
 - **Camera.** Still fixed, centred and identical for every seat, but a straight-down perspective lens (42° field of view) instead of orthographic, so raised hardware reads as raised.
 - **Physics.** Jolt at 480 Hz with continuous collision on the balls. Flippers and plungers are kinematic bodies moved every tick, so the ball is struck by real contact. Bumper, sling and kicker coils apply their kick at the moment of contact. The bit-exact cross-runtime replay contract (§5, §9) is not ported; the port is deterministic only within one build on one machine, and replays are future work.
 
-**Port status.** The first slice (`godot/`) has the full table shell and corner hardware (two lower flippers and one upper flipper per seat, slingshots, inlanes and outlanes, a drop-target bank, three pop bumpers, a plunger lane), two ridge bumpers and the centre rosette; the rules of §2 for scoring, drains, attack credit, serving, staggered opening launches and the three-second serve timeout; ball search; a lobby where controllers join by pressing A; pause with a frozen resume countdown; controller-disconnect handling; computer players; results; and headless tests for geometry, rules and physics, including a 40-second four-computer soak.
+**Port status.** The first slice (`godot/`) has the full table shell and corner hardware (two lower flippers and one upper flipper per seat, slingshots, inlanes and outlanes, a drop-target bank, three pop bumpers, a plunger lane), two ridge bumpers and the centre rosette; the rules of §2 for scoring, drains, attack credit, serving, staggered opening launches and the three-second serve timeout; attribution only from flipper contacts above an impulse threshold; stuck-ball service recovery (a ball that stops making progress for five seconds is lifted off and its token requeued at a shooter with its attribution, since the visible search coils of §2.6 are not built yet); a lobby where controllers join by pressing A; pause with a frozen resume countdown; controller-disconnect handling; computer players; results; and headless tests for geometry, rules and physics, including a 40-second four-computer soak.
 
 **Remaining, in order.**
 
@@ -26,9 +26,10 @@ The game is being ported from the TypeScript web build to Godot, in `godot/`. Th
 2. One clear-plastic ramp per corner, as on the concept, with spinners.
 3. Locks and two-ball multiball, ported from the web build's rules.
 4. Audio, from the existing draft sounds.
-5. Settings: remapping, volumes, computer difficulty, quality presets.
-6. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.
-7. Retire the web build: remove the TypeScript sources, npm tooling and web CI.
+5. Mechanical ball search with visible coils and gates before service recovery (§2.6).
+6. Settings: remapping, volumes, computer difficulty, quality presets.
+7. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.
+8. Retire the web build: remove the TypeScript sources, npm tooling and web CI.
 
 ## 1. Purpose, provenance, and repository baseline
 

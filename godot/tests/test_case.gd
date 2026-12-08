@@ -44,7 +44,7 @@ func spawn_ball(at: Vector3, velocity := Vector3.ZERO) -> Ball:
 	game.add_child(ball)
 	ball.global_position = at
 	ball.linear_velocity = velocity
-	ball.body_entered.connect(game._on_ball_contact.bind(ball))
+	game._watch_ball(ball)
 	game.balls.append(ball)
 	return ball
 

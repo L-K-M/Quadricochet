@@ -10,7 +10,7 @@ signal bank_complete(ball: Ball)
 const WIDTH := 0.03
 const THICK := 0.008
 const HEIGHT := 0.03
-const RESET_DELAY := 1.5
+const RESET_DELAY := 0.75
 
 var _targets: Array[StaticBody3D] = []
 var _down: Array[bool] = []

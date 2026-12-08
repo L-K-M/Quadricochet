@@ -75,3 +75,62 @@ func test_ball_search_leaves_a_cradled_ball_alone() -> void:
 	if is_instance_valid(ball):
 		check(ball.global_position.distance_to(settled) < 0.02,
 			"the cradled ball was not kicked (moved %.3f m)" % ball.global_position.distance_to(settled))
+
+
+func test_holding_launch_before_a_return_cannot_block_the_serve() -> void:
+	build_world()
+	game.rules = MatchRules.new()
+	game.state = Game.State.PLAYING
+	game._opening_next = game.opening_order.size()
+	var holder := Holder.new(2)
+	holder.hold_launch = true
+	game.computers[2] = holder
+	await step(0.3)
+	# A drained ball comes back while the seat is still holding launch.
+	game._returning.append({"seat": 2, "timer": 0.0})
+	var fired: Dictionary = await _fire_times(Game.SERVE_TIMEOUT + 1.0)
+	check(fired.has(2), "the returned ball was served and fired despite the held button")
+
+
+func test_practice_has_no_automatic_opening_launch() -> void:
+	build_world()
+	game.start_practice(1)
+	await step(Game.COUNTDOWN + 1.0)
+	check(game.state == Game.State.PLAYING, "practice is playing")
+	check(game._ball_waiting(1), "the practice ball waits for the player")
+	near(game.rules.elapsed, 0.0, 0.001, "the practice clock waits for the first launch")
+	await step(Game.SERVE_TIMEOUT)
+	check(not game._ball_waiting(1), "the serve timeout still launches an untouched ball")
+	check(game.rules.elapsed > 0.0, "the practice clock started with the launch")
+
+
+func test_ball_search_recovers_a_trapped_ball() -> void:
+	build_world()
+	game.rules = MatchRules.new()
+	game.state = Game.State.PLAYING
+	game._opening_next = game.opening_order.size()
+	# Trap a ball in a small box on seat 1's open field.
+	var at := TableGeometry.local_point(1, 0.3, 0.0, TableGeometry.BALL_RADIUS + 0.001)
+	var cage := StaticBody3D.new()
+	world.add_child(cage)
+	for offset: Vector3 in [Vector3(0.02, 0, 0), Vector3(-0.02, 0, 0), Vector3(0, 0, 0.02), Vector3(0, 0, -0.02)]:
+		var wall := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.004 if offset.x != 0.0 else 0.044, 0.06, 0.004 if offset.z != 0.0 else 0.044)
+		wall.shape = box
+		wall.position = at + offset
+		cage.add_child(wall)
+	var ball := spawn_ball(at)
+	ball.controller = 3
+	ball.attack_eligible = true
+	await step(Game.STUCK_TIME + 0.5)
+	check(not game.balls.has(ball), "the trapped ball was retired")
+	check(game.rules.ledger.is_empty(), "recovery scores nothing (%s)" % [game.rules.ledger])
+	await step(Game.RETURN_DELAY + 0.5)
+	var served: Ball = null
+	for b in game.balls:
+		if game._in_lane(1, b):
+			served = b
+	check(served != null, "the token was requeued at seat 1's shooter")
+	if served:
+		check(served.controller == 3 and served.attack_eligible, "recovery keeps the attribution")

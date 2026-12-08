@@ -7,6 +7,9 @@ extends Node3D
 
 signal state_changed(state: State)
 signal scored(seat: int, points: int, reason: StringName, at: Vector3)
+## A ball that stopped making progress was taken off the table and queued
+## at `seat`'s shooter.
+signal recovered(seat: int, at: Vector3)
 
 enum State { LOBBY, COUNTDOWN, PLAYING, PAUSED, RESUMING, RESULTS }
 
@@ -15,12 +18,17 @@ const COUNTDOWN := 3.0
 const OPENING_STAGGER := 29.0 / 240.0
 ## A served ball waiting in its lane launches itself after this long.
 const SERVE_TIMEOUT := 3.0
-## Time a drained ball spends travelling back to its shooter.
-const RETURN_DELAY := 0.8
-## A ball that has not moved this far in this time is nudged by a kick from
-## below, the way a machine's ball search fires its coils.
-const STUCK_TIME := 6.0
-const STUCK_DISTANCE := 0.01
+## Time a drained ball spends travelling back to its shooter (PLAN.md 2.6).
+const RETURN_DELAY := 2.0
+## A live ball that travels less than STUCK_PATH metres in STUCK_TIME
+## seconds without ever reaching STUCK_SPEED is stuck (PLAN.md 2.6). The
+## port has no search coils yet, so a stuck ball goes straight to the
+## service recovery: its body is retired and its token requeued at a
+## shooter with its attribution, instead of being pushed by an invisible
+## force.
+const STUCK_TIME := 5.0
+const STUCK_PATH := 0.02
+const STUCK_SPEED := 0.03
 
 var palette: Palette
 var table: Table
@@ -32,6 +40,9 @@ var balls: Array[Ball] = []
 ## Seat whose ball is in practice; 0 in competitive play.
 var practice_seat := 0
 var countdown_left := 0.0
+## The frozen countdown after a pause; separate from `countdown_left`, which
+## a pause during the opening countdown must keep.
+var resume_left := 0.0
 var opening_order: Array[int] = [1, 2, 3, 4]
 var rematches := 0
 
@@ -44,6 +55,9 @@ var _opening_timer := 0.0
 var _opening_next := 0
 var _stuck := {}
 var _paused_from := State.PLAYING
+## Competitive clocks run from the first opening launch; practice waits for
+## the player's first launch (PLAN.md 2.1).
+var _clock_running := false
 
 
 func setup(p_palette: Palette, p_table: Table) -> void:
@@ -66,10 +80,7 @@ func start_match() -> void:
 	practice_seat = 0
 	rules = MatchRules.new(MatchRules.Mode.COMPETITIVE)
 	_fill_computers()
-	# Rotate who launches first between rematches.
-	opening_order = [1, 2, 3, 4]
-	for i in rematches % 4:
-		opening_order.push_back(opening_order.pop_front())
+	opening_order = _rotated_order()
 	_reset_table()
 	for seat in TableGeometry.SEATS:
 		_spawn_in_lane(seat)
@@ -83,32 +94,47 @@ func start_demo() -> void:
 	for seat in TableGeometry.SEATS:
 		seat_input.assign(seat, SeatInput.Kind.COMPUTER)
 	_fill_computers()
+	opening_order = _rotated_order()
 	_reset_table()
 	for seat in TableGeometry.SEATS:
 		_spawn_in_lane(seat)
 	_begin_countdown()
 
 
-## Untimed practice for one seat with one ball.
+## Untimed practice for one seat with one ball. The player launches it;
+## the competitive opening sequence does not apply (PLAN.md 2.1).
 func start_practice(seat: int) -> void:
 	practice_seat = seat
 	rules = MatchRules.new(MatchRules.Mode.PRACTICE)
 	computers.clear()
 	_reset_table()
 	_spawn_in_lane(seat)
-	opening_order = [seat]
+	opening_order = []
 	_begin_countdown()
 
 
 func back_to_lobby() -> void:
 	get_tree().paused = false
 	_reset_table()
+	# Computers only ever fill seats nobody took, so free them for joining.
+	computers.clear()
+	for seat in TableGeometry.SEATS:
+		if seat_input.kind(seat) == SeatInput.Kind.COMPUTER:
+			seat_input.clear(seat)
 	_set_state(State.LOBBY)
 
 
 func rematch() -> void:
 	rematches += 1
 	start_match()
+
+
+## Rotate who launches first between rematches.
+func _rotated_order() -> Array[int]:
+	var order: Array[int] = [1, 2, 3, 4]
+	for i in rematches % 4:
+		order.push_back(order.pop_front())
+	return order
 
 
 func _fill_computers() -> void:
@@ -123,6 +149,7 @@ func _begin_countdown() -> void:
 	countdown_left = COUNTDOWN
 	_opening_next = 0
 	_opening_timer = 0.0
+	_clock_running = false
 	_set_state(State.COUNTDOWN)
 
 
@@ -145,8 +172,8 @@ func _reset_table() -> void:
 func _physics_process(delta: float) -> void:
 	if get_tree().paused:
 		if state == State.RESUMING:
-			countdown_left -= delta
-			if countdown_left <= 0.0:
+			resume_left -= delta
+			if resume_left <= 0.0:
 				get_tree().paused = false
 				_set_state(_paused_from)
 		return
@@ -163,7 +190,9 @@ func _physics_process(delta: float) -> void:
 			_watch_drains()
 			_watch_returns(delta)
 			_watch_stuck(delta)
-			if rules.tick(delta):
+			if not _clock_running:
+				_clock_running = practice_seat == 0 or table.plungers[practice_seat].is_firing()
+			if _clock_running and rules.tick(delta):
 				_finish()
 		State.RESULTS:
 			_watch_drains()
@@ -242,7 +271,7 @@ func _watch_lanes(delta: float) -> void:
 
 
 func _watch_drains() -> void:
-	for ball in balls.duplicate():
+	for ball: Ball in balls.duplicate():
 		var seat := Table.is_drained(ball)
 		if seat == 0:
 			continue
@@ -250,6 +279,7 @@ func _watch_drains() -> void:
 		for e in entries:
 			scored.emit(e["seat"], e["points"], e["reason"], ball.global_position)
 		balls.erase(ball)
+		_stuck.erase(ball)
 		ball.queue_free()
 		if state != State.PLAYING:
 			continue
@@ -264,29 +294,44 @@ func _watch_returns(delta: float) -> void:
 		if r["timer"] > 0.0:
 			continue
 		var seat: int = r["seat"]
-		# One ball in a lane at a time; the rest wait in the trough.
-		if _ball_waiting(seat) or table.plungers[seat].is_busy():
+		# One ball in a lane at a time; the rest wait in the trough. A held
+		# launch button does not block the serve (the ball rolls back onto
+		# the drawn plunger), or holding it could withhold the ball forever.
+		if _ball_waiting(seat) or table.plungers[seat].is_firing():
 			r["timer"] = 0.2
 			continue
 		_returning.erase(r)
-		_spawn_in_lane(seat)
+		_spawn_in_lane(seat, r)
 
 
 func _watch_stuck(delta: float) -> void:
-	for ball in balls:
+	for ball: Ball in balls.duplicate():
 		var p := ball.global_position
-		var info: Dictionary = _stuck.get(ball, {"at": p, "time": 0.0})
-		if p.distance_to(info["at"]) > STUCK_DISTANCE or _in_lane(TableGeometry.seat_at(p.x, p.z), ball) \
-				or _cradled(ball):
-			info = {"at": p, "time": 0.0}
-		else:
-			info["time"] += delta
-			if info["time"] >= STUCK_TIME:
-				# Kick toward the table centre and a little upward.
-				var toward := (-Vector3(p.x, 0, p.z)).normalized()
-				ball.linear_velocity = toward * 0.8 + Vector3.UP * 0.6
-				info = {"at": p, "time": 0.0}
+		var info: Dictionary = _stuck.get(ball, {"at": p, "path": 0.0, "time": 0.0})
+		info["path"] += p.distance_to(info["at"])
+		info["at"] = p
+		info["time"] += delta
+		if info["path"] >= STUCK_PATH or ball.linear_velocity.length() >= STUCK_SPEED \
+				or _in_lane(TableGeometry.seat_at(p.x, p.z), ball) or _cradled(ball):
+			info = {"at": p, "path": 0.0, "time": 0.0}
+		elif info["time"] >= STUCK_TIME:
+			_recover(ball)
+			continue
 		_stuck[ball] = info
+
+
+## Service recovery (PLAN.md 2.6): retire the stuck body and queue the same
+## token at the shooter of the half it stopped in, keeping its attribution
+## and scoring nothing.
+func _recover(ball: Ball) -> void:
+	var p := ball.global_position
+	var seat := practice_seat if practice_seat != 0 else TableGeometry.seat_at(p.x, p.z)
+	balls.erase(ball)
+	_stuck.erase(ball)
+	ball.queue_free()
+	_returning.append({"seat": seat, "timer": RETURN_DELAY,
+		"controller": ball.controller, "attack_eligible": ball.attack_eligible})
+	recovered.emit(seat, p)
 
 
 ## A ball held on a raised flipper is being cradled on purpose, not stuck.
@@ -299,26 +344,35 @@ func _cradled(ball: Ball) -> bool:
 	return false
 
 
-func _spawn_in_lane(seat: int) -> void:
+## `serve` may carry a recovered token's "controller" and "attack_eligible".
+func _spawn_in_lane(seat: int, serve := {}) -> void:
 	_serial += 1
 	var ball := Ball.new(_serial, palette.ball_steel)
 	add_child(ball)
 	ball.process_mode = Node.PROCESS_MODE_PAUSABLE
 	ball.global_position = table.lane_rest[seat]
-	# A served ball belongs to its server and is not yet an attack.
-	ball.controller = seat
-	ball.attack_eligible = false
-	ball.body_entered.connect(_on_ball_contact.bind(ball))
+	# A served ball belongs to its server and is not yet an attack; a
+	# recovered one keeps what it had.
+	ball.controller = serve.get("controller", seat)
+	ball.attack_eligible = serve.get("attack_eligible", false)
+	_watch_ball(ball)
 	balls.append(ball)
 
 
+func _watch_ball(ball: Ball) -> void:
+	ball.body_entered.connect(_on_ball_contact.bind(ball))
+	ball.flipper_struck.connect(_on_flipper_struck.bind(ball))
+
+
 func _on_ball_contact(body: Node, ball: Ball) -> void:
-	if body is Flipper:
-		var f: Flipper = body
-		ball.controller = f.seat
-		ball.attack_eligible = true
 	if body.has_method("ball_hit"):
 		body.call("ball_hit", ball)
+
+
+## A qualifying flipper contact takes attribution (PLAN.md 2.3).
+func _on_flipper_struck(flipper: Flipper, ball: Ball) -> void:
+	ball.controller = flipper.seat
+	ball.attack_eligible = true
 
 
 func _on_feature(kind: StringName, _seat: int, ball: Ball) -> void:
@@ -348,14 +402,16 @@ func pause() -> void:
 func resume() -> void:
 	if state != State.PAUSED or not seat_input.missing_seats().is_empty():
 		return
-	countdown_left = COUNTDOWN
+	resume_left = COUNTDOWN
 	_set_state(State.RESUMING)
 
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
-	if connected:
+	if connected or seat_input.seat_of_pad(device) == 0:
 		return
-	if seat_input.seat_of_pad(device) != 0 and state in [State.PLAYING, State.COUNTDOWN]:
+	if state == State.RESUMING:
+		_set_state(State.PAUSED)
+	elif state in [State.PLAYING, State.COUNTDOWN]:
 		pause()
 
 
