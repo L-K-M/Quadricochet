@@ -17,6 +17,9 @@ var attack_eligible := false
 var serial := 0
 ## A flipper the ball touched this tick, at any impulse; for cradle checks.
 var flipper_contact: Flipper = null
+## Extra balls (served after a lock) retire when they drain; base balls go
+## back to the defending seat's shooter.
+var extra := false
 
 
 func _init(p_serial := 0, steel: Material = null) -> void:

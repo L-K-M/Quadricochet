@@ -11,6 +11,7 @@ signal scored(seat: int, points: int, reason: StringName, at: Vector3)
 ## at `seat`'s shooter.
 signal recovered(seat: int, at: Vector3)
 signal drained(seat: int, at: Vector3)
+signal multiball(seat: int)
 
 enum State { LOBBY, COUNTDOWN, PLAYING, PAUSED, RESUMING, RESULTS }
 
@@ -77,6 +78,8 @@ func setup(p_palette: Palette, p_table: Table) -> void:
 	table = p_table
 	table.balls_provider = func() -> Array: return balls
 	table.feature.connect(_on_feature)
+	for seat in TableGeometry.SEATS:
+		table.saucers[seat].captured.connect(_on_saucer_captured.bind(seat))
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 
 
@@ -174,6 +177,7 @@ func _reset_table() -> void:
 	_cradle.clear()
 	_queued = {1: 0, 2: 0, 3: 0, 4: 0}
 	for seat in TableGeometry.SEATS:
+		table.saucers[seat].reset()
 		for f: Flipper in table.flippers[seat].values():
 			f.pressed = false
 		table.plungers[seat].reset()
@@ -306,7 +310,8 @@ func _watch_drains() -> void:
 		_stuck.erase(ball)
 		_cradle.erase(ball)
 		ball.queue_free()
-		if state != State.PLAYING:
+		# Extra balls from locks retire; base balls are served again.
+		if state != State.PLAYING or ball.extra:
 			continue
 		# Practice returns every ball to the practising seat.
 		var serve_seat := practice_seat if practice_seat != 0 else seat
@@ -331,6 +336,8 @@ func _watch_returns(delta: float) -> void:
 
 func _watch_stuck(delta: float) -> void:
 	for ball: Ball in balls.duplicate():
+		if ball.freeze:
+			continue
 		var p := ball.global_position
 		var info: Dictionary = _stuck.get(ball, {"at": p, "path": 0.0, "time": 0.0})
 		info["path"] += p.distance_to(info["at"])
@@ -357,7 +364,7 @@ func _recover(ball: Ball) -> void:
 	_cradle.erase(ball)
 	ball.queue_free()
 	_returning.append({"seat": seat, "timer": RETURN_DELAY,
-		"controller": ball.controller, "attack_eligible": ball.attack_eligible})
+		"controller": ball.controller, "attack_eligible": ball.attack_eligible, "extra": ball.extra})
 	recovered.emit(seat, p)
 
 
@@ -384,10 +391,12 @@ func _on_bat(f: Flipper, ball: Ball) -> bool:
 	return along > 0.0 and along < f.length
 
 
-## `serve` may carry a recovered token's "controller" and "attack_eligible".
+## `serve` may carry "extra" for a multiball ball, and a recovered token's
+## "controller" and "attack_eligible".
 func _spawn_in_lane(seat: int, serve := {}) -> void:
 	_serial += 1
 	var ball := Ball.new(_serial, palette.ball_steel)
+	ball.extra = serve.get("extra", false)
 	add_child(ball)
 	ball.process_mode = Node.PROCESS_MODE_PAUSABLE
 	ball.global_position = table.lane_rest[seat]
@@ -415,10 +424,39 @@ func _on_flipper_struck(flipper: Flipper, ball: Ball) -> void:
 	ball.attack_eligible = true
 
 
-func _on_feature(kind: StringName, _seat: int, ball: Ball) -> void:
+func _on_feature(kind: StringName, seat: int, ball: Ball) -> void:
 	var points := rules.score_feature(kind, ball.controller)
 	if points != 0:
 		scored.emit(ball.controller, points, kind, ball.global_position)
+	if kind == &"bank" and seat != 0 and not rules.finished:
+		rules.lock_lit[seat] = true
+
+
+## A ball settled in a corner's saucer. If that corner's lock is lit and
+## the corner's own player sent the ball there, lock it and serve them an
+## extra ball; the second lock starts multiball. Otherwise kick it out.
+func _on_saucer_captured(ball: Ball, seat: int) -> void:
+	var saucer: Saucer = table.saucers[seat]
+	var on_table := balls.size() + _returning.size()
+	if rules.lock_lit[seat] and ball.controller == seat and not rules.finished \
+			and state == State.PLAYING and on_table < MatchRules.BALL_CAP:
+		rules.lock_lit[seat] = false
+		saucer.lock(ball)
+		_emit_points(seat, rules.score_feature(&"lock", seat), &"lock", saucer.global_position)
+		if saucer.locked_count() >= 2:
+			_emit_points(seat, rules.score_feature(&"multiball", seat), &"multiball", saucer.global_position)
+			saucer.release_all()
+			multiball.emit(seat)
+		else:
+			_returning.append({"seat": seat, "timer": 0.3, "extra": true})
+		return
+	_emit_points(ball.controller, rules.score_feature(&"saucer", ball.controller), &"saucer", saucer.global_position)
+	saucer.eject(ball)
+
+
+func _emit_points(seat: int, points: int, reason: StringName, at: Vector3) -> void:
+	if points != 0:
+		scored.emit(seat, points, reason, at)
 
 
 func _finish() -> void:

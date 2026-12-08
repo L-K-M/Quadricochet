@@ -6,6 +6,7 @@ extends Node
 ## - The twelve rosette lamps count down the match, one lamp per 15 s.
 ## - Each seat's four arrow inserts show its drop-target bank: one lamp per
 ##   target down, and all four flash when the bank completes.
+## - A seat's saucer glows in its colour while its lock is lit.
 ## - In the lobby the rosette chases slowly as an attract pattern.
 
 const OFF := 0.1
@@ -50,6 +51,10 @@ func _process(delta: float) -> void:
 			if _bank_flash[seat] > 0.0:
 				on = int(_bank_flash[seat] * 8.0) % 2 == 0
 			_light(arrows[i], 1.0 if on else 0.0)
+		# The saucer glows in the seat's colour while its lock is lit.
+		var saucer: Saucer = table.saucers[seat]
+		var lit: bool = game.state != Game.State.LOBBY and game.rules.lock_lit[seat]
+		saucer.lamp.light_energy = 1.4 if lit else 0.0
 
 
 static func _light(m: StandardMaterial3D, level: float) -> void:

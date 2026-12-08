@@ -15,7 +15,12 @@ const POINTS := {
 	&"target": 250,
 	&"bank": 1000,
 	&"ramp": 750,
+	&"saucer": 250,
+	&"lock": 500,
+	&"multiball": 1000,
 }
+## Balls allowed on the table at once, locked balls included.
+const BALL_CAP := 8
 const DRAIN_PENALTY := -1000
 const ATTACK_BONUS := 2000
 
@@ -24,6 +29,8 @@ enum Mode { COMPETITIVE, PRACTICE }
 var mode := Mode.COMPETITIVE
 var scores := {1: 0, 2: 0, 3: 0, 4: 0}
 var drains := {1: 0, 2: 0, 3: 0, 4: 0}
+## A completed drop bank lights that corner's lock for one capture.
+var lock_lit := {1: false, 2: false, 3: false, 4: false}
 var elapsed := 0.0
 var finished := false
 ## Every scoring entry, oldest first: {seat, points, reason}.

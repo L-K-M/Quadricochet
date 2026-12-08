@@ -313,10 +313,11 @@ func _seat_status(seat: int) -> Array:
 	return ["Open", "The computer plays here unless someone joins"]
 
 
-func _on_scored(seat: int, points: int, _reason: StringName, at: Vector3) -> void:
+func _on_scored(seat: int, points: int, reason: StringName, at: Vector3) -> void:
 	if seat == 0:
 		return
-	_popup(("+" if points > 0 else "") + _fmt(points),
+	var prefix: String = {&"lock": "Lock ", &"multiball": "Multiball "}.get(reason, "")
+	_popup(prefix + ("+" if points > 0 else "") + _fmt(points),
 		Palette.SEAT_COLORS[seat].lightened(0.35) if points > 0 else Color(1.0, 0.45, 0.4), at)
 
 

@@ -26,6 +26,8 @@ const RAMP_TURN_U := 0.76
 const RAMP_ENTRY_S := -0.16
 const RAMP_RETURN_S := -0.285
 const RAMP_HEIGHT := 0.062
+const SAUCER_U := 0.93
+const SAUCER_S := -0.02
 const LANE_ARC_RADIUS := 0.09
 
 var palette: Palette
@@ -36,6 +38,7 @@ var lane_rest := {}
 var bumpers: Array[PopBumper] = []
 var banks := {}
 var ramps := {}
+var saucers := {}
 var inserts := {}
 var balls_provider: Callable
 
@@ -366,6 +369,16 @@ func _build_corner_features(seat: int) -> void:
 	_rail(seat, [Vector2(pivot.x + 0.075, -(TableGeometry.ROW_HALF - 0.003)),
 		Vector2(pivot.x + 0.004, pivot.y - 0.006)], palette.chrome, 0.006, 0.03)
 	_build_ramp(seat)
+	# Lock saucer high on the seat's axis, below the ridge: a shot up the
+	# middle that dies there drops in. It kicks back toward the flippers.
+	var saucer := Saucer.new()
+	saucer.name = "Saucer%d" % seat
+	add_child(saucer)
+	var at := L(seat, SAUCER_U, SAUCER_S)
+	saucer.setup(at, L(seat, SAUCER_U - 1.0, SAUCER_S - 0.15) - at, palette.chrome, palette.hole)
+	saucer.balls_provider = func() -> Array: return balls_provider.call() if balls_provider.is_valid() else []
+	saucer.lamp.light_color = Palette.SEAT_COLORS[seat]
+	saucers[seat] = saucer
 	# Pop bumper triangle above the slings, right of the ramp entrance.
 	for p: Vector2 in [Vector2(0.62, 0.02), Vector2(0.62, 0.15), Vector2(0.74, 0.085)]:
 		var b := PopBumper.new()
