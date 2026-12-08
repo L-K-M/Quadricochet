@@ -64,6 +64,15 @@ func _init() -> void:
 	_cap_shader = load("res://shaders/bumper_cap.gdshader")
 
 
+## Materials that never change at run time, so meshes using them can be
+## merged into one draw call per material.
+func static_materials() -> Array:
+	var out := [chrome, steel, brushed, rubber, white_rubber, ink, wood, hole, clear_plastic]
+	for seat in TableGeometry.SEATS:
+		out.append(plate(seat))
+	return out
+
+
 ## Enamelled corner plate for a seat.
 func plate(seat: int) -> StandardMaterial3D:
 	if not _plates.has(seat):

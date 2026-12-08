@@ -50,6 +50,7 @@ func build(p_palette: Palette) -> void:
 	for seat in TableGeometry.SEATS:
 		_build_corner(seat)
 	_build_centre()
+	Batcher.merge_static(self, palette.static_materials())
 
 
 # --- helpers ---------------------------------------------------------------
