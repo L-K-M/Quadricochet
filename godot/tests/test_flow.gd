@@ -36,3 +36,39 @@ func test_disconnect_during_resume_pauses_again() -> void:
 	game.seat_input.assign(2, SeatInput.Kind.PAD, 7)
 	game._on_joy_connection_changed(7, false)
 	check(game.state == Game.State.PAUSED, "a lost controller stops the resume countdown")
+
+
+func test_a_controller_lost_in_the_lobby_frees_its_seat() -> void:
+	build_world()
+	game.seat_input.assign(1, SeatInput.Kind.KEYS, 1)
+	game.seat_input.assign(2, SeatInput.Kind.PAD, 7)
+	game._on_joy_connection_changed(7, false)
+	check(game.seat_input.kind(2) == SeatInput.Kind.NONE, "the lost controller's seat is free")
+	game.start_match()
+	check(game.computers.has(2), "a computer plays the free seat")
+
+
+func test_a_controller_lost_on_the_results_screen_frees_its_seat() -> void:
+	build_world()
+	game.seat_input.assign(1, SeatInput.Kind.KEYS, 1)
+	game.seat_input.assign(2, SeatInput.Kind.PAD, 7)
+	game.start_match()
+	game._finish()
+	check(game.state == Game.State.RESULTS, "results shown")
+	game._on_joy_connection_changed(7, false)
+	game.rematch()
+	check(game.computers.has(2), "a computer takes the seat in the rematch")
+
+
+func test_a_controller_lost_while_paused_refreshes_the_pause_card() -> void:
+	build_world()
+	game.seat_input.assign(1, SeatInput.Kind.KEYS, 1)
+	game.seat_input.assign(2, SeatInput.Kind.PAD, 7)
+	game.start_match()
+	await step(Game.COUNTDOWN + 0.2)
+	game.pause()
+	var changes := [0]
+	game.state_changed.connect(func(_s: Game.State) -> void: changes[0] += 1)
+	game._on_joy_connection_changed(7, false)
+	check(game.state == Game.State.PAUSED, "still paused")
+	check(changes[0] > 0, "the pause card is rebuilt to ask for the controller")

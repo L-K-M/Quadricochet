@@ -126,3 +126,12 @@ func test_four_computer_players_keep_every_ball_on_the_table() -> void:
 		activity += absi(game.rules.scores[seat])
 	check(activity > 0, "the computers scored or drained something")
 	check(game.balls.size() + game._returning.size() == 4, "four balls in play or returning (%d + %d)" % [game.balls.size(), game._returning.size()])
+
+
+func test_a_ball_flying_over_the_apron_is_not_a_drain() -> void:
+	build_world()
+	_play()
+	var under := spawn_ball(TableGeometry.local_point(1, -0.03, 0.0, TableGeometry.BALL_RADIUS + 0.001))
+	var over := spawn_ball(TableGeometry.local_point(1, -0.03, 0.0, 0.14))
+	check(Table.is_drained(under) == 1, "a ball under the apron drains")
+	check(Table.is_drained(over) == 0, "a ball in the air above the apron is still in play")

@@ -29,6 +29,11 @@ const RETURN_DELAY := 2.0
 const STUCK_TIME := 5.0
 const STUCK_PATH := 0.02
 const STUCK_SPEED := 0.03
+## A cradle (PLAN.md 2.3): resting on a raised, held flipper below
+## CRADLE_SPEED with less than CRADLE_TRAVEL of travel for CRADLE_TIME.
+const CRADLE_SPEED := 0.10
+const CRADLE_TRAVEL := 0.005
+const CRADLE_TIME := 0.5
 
 var palette: Palette
 var table: Table
@@ -54,6 +59,8 @@ var _queued := {1: 0, 2: 0, 3: 0, 4: 0}
 var _opening_timer := 0.0
 var _opening_next := 0
 var _stuck := {}
+## ball -> {"at": Vector3, "time": float} while it rests on a held flipper.
+var _cradle := {}
 var _paused_from := State.PLAYING
 ## Competitive clocks run from the first opening launch; practice waits for
 ## the player's first launch (PLAN.md 2.1).
@@ -160,6 +167,7 @@ func _reset_table() -> void:
 	_returning.clear()
 	_lane_wait.clear()
 	_stuck.clear()
+	_cradle.clear()
 	_queued = {1: 0, 2: 0, 3: 0, 4: 0}
 	for seat in TableGeometry.SEATS:
 		for f: Flipper in table.flippers[seat].values():
@@ -246,6 +254,17 @@ func _ball_waiting(seat: int) -> bool:
 	return false
 
 
+## True while any ball is in the shooter channel, up to the top of its rail;
+## only one ball may occupy it at a time (PLAN.md 2.6).
+func _channel_occupied(seat: int) -> bool:
+	for ball in balls:
+		var l := TableGeometry.world_to_local(seat, Vector2(ball.global_position.x, ball.global_position.z))
+		if l.y > TableGeometry.ROW_HALF and l.y < TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH \
+				and l.x > -0.05 and l.x < Table.LANE_TOP_U:
+			return true
+	return false
+
+
 func _in_lane(seat: int, ball: Ball) -> bool:
 	var l := TableGeometry.world_to_local(seat, Vector2(ball.global_position.x, ball.global_position.z))
 	return l.y > TableGeometry.ROW_HALF and l.y < TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH \
@@ -280,6 +299,7 @@ func _watch_drains() -> void:
 			scored.emit(e["seat"], e["points"], e["reason"], ball.global_position)
 		balls.erase(ball)
 		_stuck.erase(ball)
+		_cradle.erase(ball)
 		ball.queue_free()
 		if state != State.PLAYING:
 			continue
@@ -297,7 +317,7 @@ func _watch_returns(delta: float) -> void:
 		# One ball in a lane at a time; the rest wait in the trough. A held
 		# launch button does not block the serve (the ball rolls back onto
 		# the drawn plunger), or holding it could withhold the ball forever.
-		if _ball_waiting(seat) or table.plungers[seat].is_firing():
+		if _channel_occupied(seat) or table.plungers[seat].is_firing():
 			r["timer"] = 0.2
 			continue
 		_returning.erase(r)
@@ -311,8 +331,9 @@ func _watch_stuck(delta: float) -> void:
 		info["path"] += p.distance_to(info["at"])
 		info["at"] = p
 		info["time"] += delta
+		var cradled := _cradled(ball, delta)
 		if info["path"] >= STUCK_PATH or ball.linear_velocity.length() >= STUCK_SPEED \
-				or _in_lane(TableGeometry.seat_at(p.x, p.z), ball) or _cradled(ball):
+				or _in_lane(TableGeometry.seat_at(p.x, p.z), ball) or cradled:
 			info = {"at": p, "path": 0.0, "time": 0.0}
 		elif info["time"] >= STUCK_TIME:
 			_recover(ball)
@@ -328,20 +349,27 @@ func _recover(ball: Ball) -> void:
 	var seat := practice_seat if practice_seat != 0 else TableGeometry.seat_at(p.x, p.z)
 	balls.erase(ball)
 	_stuck.erase(ball)
+	_cradle.erase(ball)
 	ball.queue_free()
 	_returning.append({"seat": seat, "timer": RETURN_DELAY,
 		"controller": ball.controller, "attack_eligible": ball.attack_eligible})
 	recovered.emit(seat, p)
 
 
-## A ball held on a raised flipper is being cradled on purpose, not stuck.
-func _cradled(ball: Ball) -> bool:
-	for seat in TableGeometry.SEATS:
-		for f: Flipper in table.flippers[seat].values():
-			if f.pressed and f.progress > 0.9 \
-					and ball.global_position.distance_to(f.global_position) < f.length + Flipper.BASE_RADIUS + TableGeometry.BALL_RADIUS + 0.01:
-				return true
-	return false
+## A ball resting on a raised, held flipper is being cradled on purpose,
+## not stuck. A ball merely near a held flipper is not (PLAN.md 2.3).
+func _cradled(ball: Ball, delta: float) -> bool:
+	var f := ball.flipper_contact
+	var held := f != null and f.pressed and f.progress > 0.9 \
+		and ball.linear_velocity.length() < CRADLE_SPEED
+	var p := ball.global_position
+	var info: Dictionary = _cradle.get(ball, {"at": p, "time": 0.0})
+	if not held or p.distance_to(info["at"]) >= CRADLE_TRAVEL:
+		info = {"at": p, "time": 0.0}
+	else:
+		info["time"] += delta
+	_cradle[ball] = info
+	return held and info["time"] >= CRADLE_TIME
 
 
 ## `serve` may carry a recovered token's "controller" and "attack_eligible".
@@ -406,13 +434,21 @@ func resume() -> void:
 	_set_state(State.RESUMING)
 
 
+## A lost controller pauses a match until it returns or another pad takes
+## its seat. Outside a match its seat is freed, so the next match fills it
+## with a computer or another player instead of leaving it dead.
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
-	if connected or seat_input.seat_of_pad(device) == 0:
+	var seat := seat_input.seat_of_pad(device)
+	if connected or seat == 0:
 		return
-	if state == State.RESUMING:
-		_set_state(State.PAUSED)
-	elif state in [State.PLAYING, State.COUNTDOWN]:
-		pause()
+	match state:
+		State.LOBBY, State.RESULTS:
+			seat_input.clear(seat)
+		State.PLAYING, State.COUNTDOWN:
+			pause()
+		State.PAUSED, State.RESUMING:
+			# Rebuild the pause card so it asks for the missing controller.
+			_set_state(State.PAUSED)
 
 
 func _set_state(s: State) -> void:

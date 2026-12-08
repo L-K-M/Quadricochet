@@ -13,6 +13,8 @@ const RAIL_H := 0.035
 const CABINET_H := 0.09
 const GLASS_Y := 0.33
 const APRON_U := 0.03
+## Height of the apron above the playfield. A drained ball passes under it.
+const APRON_LIFT := 0.032
 const DRAIN_U := -0.004
 const FLIPPER_PIVOT := Vector2(0.105, 0.105)
 const FLIPPER_LENGTH := 0.085
@@ -214,10 +216,10 @@ func _build_apron(seat: int) -> void:
 	for p in world:
 		centre += p
 	centre /= float(world.size())
-	var frame := _on_surface(centre, 0.032)
+	var frame := _on_surface(centre, APRON_LIFT)
 	var local := PackedVector2Array()
 	for p in world:
-		var l := frame.affine_inverse() * TableGeometry.surface_point(p, 0.032)
+		var l := frame.affine_inverse() * TableGeometry.surface_point(p, APRON_LIFT)
 		local.append(Vector2(l.x, l.z))
 	var plate := _mesh(MeshKit.extrude(local, 0.004, 0.0), frame, palette.plate(seat))
 	plate.name = "Apron%d" % seat
@@ -373,8 +375,12 @@ static func ball_local(ball: Ball) -> Dictionary:
 	return {"seat": seat, "local": TableGeometry.world_to_local(seat, p)}
 
 
-## True once a ball has rolled under its corner's apron.
+## The seat whose apron a ball has rolled under, or 0. A ball in the air
+## above an apron is still in play (PLAN.md 2.6).
 static func is_drained(ball: Ball) -> int:
 	var info := ball_local(ball)
 	var l: Vector2 = info["local"]
-	return info["seat"] if l.x < DRAIN_U else 0
+	var p := ball.global_position
+	if l.x >= DRAIN_U or p.y - TableGeometry.surface_height(p.x, p.z) >= APRON_LIFT:
+		return 0
+	return info["seat"]

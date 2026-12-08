@@ -15,6 +15,8 @@ const STRIKE_IMPULSE := 0.008
 var controller := 0
 var attack_eligible := false
 var serial := 0
+## A flipper the ball touched this tick, at any impulse; for cradle checks.
+var flipper_contact: Flipper = null
 
 
 func _init(p_serial := 0, steel: Material = null) -> void:
@@ -49,10 +51,12 @@ func _init(p_serial := 0, steel: Material = null) -> void:
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var best: Flipper = null
 	var best_impulse := STRIKE_IMPULSE
+	flipper_contact = null
 	for i in state.get_contact_count():
 		var f := state.get_contact_collider_object(i) as Flipper
 		if f == null:
 			continue
+		flipper_contact = f
 		var impulse := state.get_contact_impulse(i).length()
 		if impulse > best_impulse or (best != null and impulse == best_impulse and f.seat < best.seat):
 			best = f

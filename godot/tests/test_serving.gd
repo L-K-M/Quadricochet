@@ -124,7 +124,7 @@ func test_ball_search_recovers_a_trapped_ball() -> void:
 	ball.controller = 3
 	ball.attack_eligible = true
 	await step(Game.STUCK_TIME + 0.5)
-	check(not game.balls.has(ball), "the trapped ball was retired")
+	check(not is_instance_valid(ball), "the trapped ball was retired")
 	check(game.rules.ledger.is_empty(), "recovery scores nothing (%s)" % [game.rules.ledger])
 	await step(Game.RETURN_DELAY + 0.5)
 	var served: Ball = null
@@ -134,3 +134,57 @@ func test_ball_search_recovers_a_trapped_ball() -> void:
 	check(served != null, "the token was requeued at seat 1's shooter")
 	if served:
 		check(served.controller == 3 and served.attack_eligible, "recovery keeps the attribution")
+
+
+
+func _hold_left_flipper(seat: int) -> Flipper:
+	game.rules = MatchRules.new()
+	game.state = Game.State.PLAYING
+	game._opening_next = game.opening_order.size()
+	var holder := Holder.new(seat)
+	holder.hold_side = "left"
+	game.computers[seat] = holder
+	var f: Flipper = table.flippers[seat]["left"]
+	await step(0.2)
+	return f
+
+
+func test_a_trapped_ball_beside_a_held_flipper_is_not_a_cradle() -> void:
+	build_world()
+	var f := await _hold_left_flipper(1)
+	# Cage a ball two centimetres off the raised bat's field side, close to
+	# the pivot but not resting on the flipper.
+	var up := TableGeometry.inward(1)
+	var side := 1.0
+	var probe := f.global_transform.basis * Vector3(0.0, 0.0, 1.0)
+	if probe.x * up.x + probe.z * up.y < 0.0:
+		side = -1.0
+	var at := f.global_transform * Vector3(f.length * 0.4, 0.0, side * (Flipper.BASE_RADIUS + TableGeometry.BALL_RADIUS + 0.02))
+	at.y = TableGeometry.surface_point(Vector2(at.x, at.z), TableGeometry.BALL_RADIUS + 0.001).y
+	var cage := StaticBody3D.new()
+	world.add_child(cage)
+	for offset: Vector3 in [Vector3(0.02, 0, 0), Vector3(-0.02, 0, 0), Vector3(0, 0, 0.02), Vector3(0, 0, -0.02)]:
+		var wall := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.004 if offset.x != 0.0 else 0.044, 0.06, 0.004 if offset.z != 0.0 else 0.044)
+		wall.shape = box
+		wall.position = at + offset
+		cage.add_child(wall)
+	var ball := spawn_ball(at)
+	await step(Game.STUCK_TIME + 0.5)
+	check(not is_instance_valid(ball), "a ball trapped near a held flipper is still recovered")
+
+
+
+func test_a_return_waits_while_the_shooter_channel_is_occupied() -> void:
+	build_world()
+	game.rules = MatchRules.new()
+	game.state = Game.State.PLAYING
+	game._opening_next = game.opening_order.size()
+	# A weakly launched ball still climbing the upper part of seat 1's lane.
+	var lane_s := TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH * 0.5
+	var climbing := spawn_ball(TableGeometry.local_point(1, 0.42, lane_s, TableGeometry.BALL_RADIUS + 0.001))
+	climbing.freeze = true
+	game._returning.append({"seat": 1, "timer": 0.0})
+	await step(0.1)
+	check(game.balls.size() == 1, "no second ball was fed into the channel (%d balls)" % game.balls.size())
