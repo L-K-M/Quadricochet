@@ -22,10 +22,15 @@ watch four computer players.
 
 Press A on any controller in the lobby to take the next free corner (a Deck
 takes its built-in controller and external pads at once), B to leave, Menu to
-start a three-minute match and Y to practise alone. Empty corners are played
-by the computer. In a match, the shoulder buttons or triggers work the
-flippers, hold and release A to plunge, and Menu pauses. The keyboard sets
-below work in both builds.
+start a three-minute match, X for the 90-second solo Score Attack, and Y to
+practise alone. Empty corners are played by the computer in a match. The
+shoulder buttons or triggers work the flippers, hold and release A to plunge,
+and Menu pauses. On keyboard, X starts Score Attack and P starts practice.
+The keyboard sets below work in both builds.
+
+In Score Attack, two balls cycle back through your shooter. Complete any
+three of the four goals shown above the table for a 2,000-point jackpot, then
+go for another. Your best completed run is saved locally.
 
 ## Web build
 

@@ -95,7 +95,14 @@ func _physics_process(delta: float) -> void:
 				if ball.global_position.distance_to(to_global(_rest_positions[_targets.find(body)])) < 0.03:
 					_reset_timer = 0.25
 					return
+	reset()
+
+
+## Raise the bank after a game or once the playfield above it is clear.
+func reset() -> void:
 	for i in _targets.size():
+		if not _down[i]:
+			continue
 		_down[i] = false
 		_targets[i].position = _rest_positions[i]
 		_targets[i].get_child(0).set_deferred("disabled", false)

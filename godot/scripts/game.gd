@@ -22,6 +22,8 @@ const OPENING_STAGGER := 29.0 / 240.0
 const SERVE_TIMEOUT := 3.0
 ## Time a drained ball spends travelling back to its shooter (PLAN.md 2.6).
 const RETURN_DELAY := 2.0
+const SCORE_ATTACK_RETURN_DELAY := 0.75
+const SCORE_ATTACK_SERVE_TIMEOUT := 1.25
 ## A live ball that travels less than STUCK_PATH metres in STUCK_TIME
 ## seconds without ever reaching STUCK_SPEED is stuck (PLAN.md 2.6). The
 ## port has no search coils yet, so a stuck ball goes straight to the
@@ -50,8 +52,10 @@ var rules := MatchRules.new()
 var state := State.LOBBY
 var computers := {}
 var balls: Array[Ball] = []
-## Seat whose ball is in practice; 0 in competitive play.
-var practice_seat := 0
+## Active player in a solo mode; 0 for competitive play.
+var solo_seat := 0
+var score_attack_best := 0
+var new_score_attack_best := false
 var countdown_left := 0.0
 ## The frozen countdown after a pause; separate from `countdown_left`, which
 ## a pause during the opening countdown must keep.
@@ -73,17 +77,24 @@ var _cradle := {}
 ## Each corner's lock (PLAN.md 2.5), by seat.
 var locks := {}
 var _paused_from := State.PLAYING
-## Competitive clocks run from the first opening launch; practice waits for
-## the player's first launch (PLAN.md 2.1).
+## Start timing on the first launch in any mode (PLAN.md 2.1).
 var _clock_running := false
+var _score_attack_path := ""
 
 
-func setup(p_palette: Palette, p_table: Table) -> void:
+func setup(p_palette: Palette, p_table: Table, score_attack_path := "") -> void:
 	# The game keeps running its own clock while the tree is paused, so it
 	# can count a resume down; the table and balls stay pausable.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	palette = p_palette
 	table = p_table
+	_score_attack_path = score_attack_path
+	if not _score_attack_path.is_empty():
+		var record := ConfigFile.new()
+		if record.load(_score_attack_path) == OK:
+			var saved: Variant = record.get_value("score_attack", "best", 0)
+			if saved is int:
+				score_attack_best = maxi(0, saved)
 	table.balls_provider = func() -> Array: return balls
 	table.feature.connect(_on_feature)
 	table.spun.connect(_on_spun)
@@ -99,7 +110,7 @@ func setup(p_palette: Palette, p_table: Table) -> void:
 func start_match() -> void:
 	if seat_input.humans() == 0:
 		return
-	practice_seat = 0
+	solo_seat = 0
 	rules = MatchRules.new(MatchRules.Mode.COMPETITIVE)
 	_fill_computers()
 	opening_order = _rotated_order()
@@ -111,7 +122,7 @@ func start_match() -> void:
 
 ## Four computer players, for attract mode and screenshots.
 func start_demo() -> void:
-	practice_seat = 0
+	solo_seat = 0
 	rules = MatchRules.new(MatchRules.Mode.COMPETITIVE)
 	for seat in TableGeometry.SEATS:
 		seat_input.assign(seat, SeatInput.Kind.COMPUTER)
@@ -126,18 +137,36 @@ func start_demo() -> void:
 ## Untimed practice for one seat with one ball. The player launches it;
 ## the competitive opening sequence does not apply (PLAN.md 2.1).
 func start_practice(seat: int) -> void:
-	practice_seat = seat
-	rules = MatchRules.new(MatchRules.Mode.PRACTICE)
+	_start_solo(seat, MatchRules.Mode.PRACTICE)
+
+
+## Two balls share one physical shooter. The first auto-launches at the
+## buzzer, and the second waits in the trough until the channel clears.
+func start_score_attack(seat: int) -> void:
+	if seat not in TableGeometry.SEATS or seat_input.kind(seat) not in [SeatInput.Kind.KEYS, SeatInput.Kind.PAD]:
+		return
+	_start_solo(seat, MatchRules.Mode.SCORE_ATTACK)
+
+
+func _start_solo(seat: int, mode: MatchRules.Mode) -> void:
+	solo_seat = seat
+	rules = MatchRules.new(mode)
 	computers.clear()
+	new_score_attack_best = false
 	_reset_table()
 	_spawn_in_lane(seat)
 	opening_order = []
+	if mode == MatchRules.Mode.SCORE_ATTACK:
+		opening_order.append(seat)
+		_returning.append({"seat": seat, "timer": SCORE_ATTACK_RETURN_DELAY})
 	_begin_countdown()
 
 
 func back_to_lobby() -> void:
 	get_tree().paused = false
 	_reset_table()
+	solo_seat = 0
+	rules = MatchRules.new()
 	# Computers only ever fill seats nobody took, so free them for joining,
 	# along with seats whose controller was lost during the match.
 	computers.clear()
@@ -149,6 +178,9 @@ func back_to_lobby() -> void:
 
 
 func rematch() -> void:
+	if rules.mode == MatchRules.Mode.SCORE_ATTACK:
+		start_score_attack(solo_seat)
+		return
 	rematches += 1
 	start_match()
 
@@ -188,6 +220,8 @@ func _reset_table() -> void:
 	_queued = {1: 0, 2: 0, 3: 0, 4: 0}
 	for seat in TableGeometry.SEATS:
 		table.saucers[seat].reset()
+		table.banks[seat].reset()
+		table.spinners[seat].reset()
 		locks[seat] = LockCycle.new()
 		for f: Flipper in table.flippers[seat].values():
 			f.pressed = false
@@ -219,7 +253,7 @@ func _physics_process(delta: float) -> void:
 			_watch_stuck(delta)
 			_watch_locks(delta)
 			if not _clock_running:
-				_clock_running = practice_seat == 0 or table.plungers[practice_seat].is_firing()
+				_clock_running = solo_seat == 0 or table.plungers[solo_seat].is_firing()
 			if _clock_running and rules.tick(delta):
 				_finish()
 		State.RESULTS:
@@ -247,7 +281,7 @@ func _drive_seats(delta: float, launch_allowed: bool) -> void:
 			var cpu: ComputerPlayer = computers[seat]
 			acts = cpu.actions(balls, delta)
 			acts["launch"] = cpu.launch(_ball_waiting(seat), delta)
-		elif practice_seat != 0 and seat != practice_seat:
+		elif solo_seat != 0 and seat != solo_seat:
 			acts = {"left": false, "right": false, "launch": false}
 		else:
 			acts = seat_input.actions(seat)
@@ -293,6 +327,7 @@ func _in_lane(seat: int, ball: Ball) -> bool:
 
 ## Serve timeout: a ball left resting in its lane launches itself.
 func _watch_lanes(delta: float) -> void:
+	var timeout := SCORE_ATTACK_SERVE_TIMEOUT if rules.mode == MatchRules.Mode.SCORE_ATTACK else SERVE_TIMEOUT
 	for seat in TableGeometry.SEATS:
 		if _awaiting_opening(seat):
 			continue
@@ -304,7 +339,7 @@ func _watch_lanes(delta: float) -> void:
 			_lane_wait.erase(seat)
 			continue
 		_lane_wait[seat] = _lane_wait.get(seat, 0.0) + delta
-		if _lane_wait[seat] >= SERVE_TIMEOUT:
+		if _lane_wait[seat] >= timeout:
 			table.plungers[seat].auto_launch()
 			_lane_wait.erase(seat)
 
@@ -325,9 +360,13 @@ func _watch_drains() -> void:
 		# Extra balls from locks retire; base balls are served again.
 		if state != State.PLAYING or ball.extra:
 			continue
-		# Practice returns every ball to the practising seat.
-		var serve_seat := practice_seat if practice_seat != 0 else seat
-		_returning.append({"seat": serve_seat, "timer": RETURN_DELAY})
+		# Solo play returns every base ball to the active seat.
+		var serve_seat := solo_seat if solo_seat != 0 else seat
+		_returning.append({"seat": serve_seat, "timer": _return_delay()})
+
+
+func _return_delay() -> float:
+	return SCORE_ATTACK_RETURN_DELAY if rules.mode == MatchRules.Mode.SCORE_ATTACK else RETURN_DELAY
 
 
 func _watch_returns(delta: float) -> void:
@@ -370,12 +409,12 @@ func _watch_stuck(delta: float) -> void:
 ## and scoring nothing.
 func _recover(ball: Ball) -> void:
 	var p := ball.global_position
-	var seat := practice_seat if practice_seat != 0 else TableGeometry.seat_at(p.x, p.z)
+	var seat := solo_seat if solo_seat != 0 else TableGeometry.seat_at(p.x, p.z)
 	balls.erase(ball)
 	_stuck.erase(ball)
 	_cradle.erase(ball)
 	ball.queue_free()
-	_returning.append({"seat": seat, "timer": RETURN_DELAY,
+	_returning.append({"seat": seat, "timer": _return_delay(),
 		"controller": ball.controller, "attack_eligible": ball.attack_eligible, "extra": ball.extra})
 	recovered.emit(seat, p)
 
@@ -437,15 +476,21 @@ func _on_flipper_struck(flipper: Flipper, ball: Ball) -> void:
 
 
 func _on_feature(kind: StringName, seat: int, ball: Ball) -> void:
-	var points := rules.score_feature(kind, ball.controller)
-	if points != 0:
-		scored.emit(ball.controller, points, kind, ball.global_position)
+	_score_feature(kind, ball.controller, ball.global_position)
 	if kind == &"bank" and seat != 0 and not rules.finished:
 		locks[seat].light()
 
 
 func _on_spun(_seat: int, driver: int, at: Vector3) -> void:
-	_emit_points(driver, rules.score_feature(&"spinner", driver), &"spinner", at)
+	_score_feature(&"spinner", driver, at)
+
+
+func _score_feature(kind: StringName, controller: int, at: Vector3) -> void:
+	var jackpot_count := rules.jackpots
+	var points := rules.score_feature(kind, controller)
+	_emit_points(controller, points, kind, at)
+	if rules.jackpots > jackpot_count:
+		scored.emit(controller, MatchRules.JACKPOT_POINTS, &"jackpot", at)
 
 
 ## A ball settled in a corner's saucer. Any player's ball can use a lit
@@ -533,6 +578,16 @@ func _finish() -> void:
 	# drawn instead of firing on release.
 	for seat in TableGeometry.SEATS:
 		table.plungers[seat].hold()
+	if rules.mode == MatchRules.Mode.SCORE_ATTACK:
+		var score: int = rules.scores[solo_seat]
+		if score > score_attack_best:
+			score_attack_best = score
+			new_score_attack_best = true
+			if not _score_attack_path.is_empty():
+				var record := ConfigFile.new()
+				record.set_value("score_attack", "best", score)
+				if record.save(_score_attack_path) != OK:
+					push_warning("Could not save the Score Attack record.")
 	_set_state(State.RESULTS)
 
 
@@ -549,10 +604,17 @@ func pause() -> void:
 ## Resume through a countdown with physics still frozen, so nobody is
 ## surprised by a ball already moving (PLAN.md 5).
 func resume() -> void:
-	if state != State.PAUSED or not seat_input.missing_seats().is_empty():
+	if state != State.PAUSED or not missing_players().is_empty():
 		return
 	resume_left = COUNTDOWN
 	_set_state(State.RESUMING)
+
+
+func missing_players() -> Array[int]:
+	var missing := seat_input.missing_seats()
+	if solo_seat != 0:
+		return missing.filter(func(seat: int) -> bool: return seat == solo_seat)
+	return missing
 
 
 ## A lost controller pauses a match until another controller takes its
@@ -561,6 +623,9 @@ func resume() -> void:
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	var seat := seat_input.seat_of_pad(device)
 	if connected or seat == 0:
+		return
+	if solo_seat != 0 and seat != solo_seat:
+		seat_input.clear(seat)
 		return
 	match state:
 		State.LOBBY, State.RESULTS:

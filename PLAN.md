@@ -34,6 +34,15 @@ The second slice adds the concept's cabinet dressing and lamps that follow the g
 4. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.
 5. Retire the web build: remove the TypeScript sources, npm tooling and web CI.
 
+**Score Attack.** An optional solo mode starts two balls through one shooter
+and runs for 90 seconds from its automatic opening launch. Every drain returns
+to that shooter with no penalty. After a 750 ms return, the next ball
+auto-launches after 1.25 seconds if the player has not plunged it. The normal
+feature awards apply. Complete any three of four goals (three bumper hits,
+three spinner turns, two drop targets, one ramp) to score a 2,000-point
+jackpot and start a fresh set of goals. Only scored feature events advance a
+goal. The best completed Score Attack run is saved on the device.
+
 ## 1. Purpose, provenance, and repository baseline
 
 This document gives a coding agent enough design, technical decisions, task boundaries, and verification criteria to implement the complete first release without needing the original chat. Read the whole document before starting. Requirements marked **must** are release requirements. Numeric values described as starting values are deliberate design defaults, subject to measured tuning rather than arbitrary replacement.

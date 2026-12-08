@@ -3,7 +3,7 @@ extends Node
 ## Drives the lamp inserts from game state, the way a machine's lamp matrix
 ## does: nothing blinks without a reason.
 ##
-## - The twelve rosette lamps count down the match, one lamp per 15 s.
+## - The twelve rosette lamps count down timed games.
 ## - Each seat's four arrow inserts show its drop-target bank: one lamp per
 ##   target down, and all four flash when the bank completes.
 ## - A seat's saucer glows in its colour while its lock is lit.
@@ -38,8 +38,8 @@ func _process(delta: float) -> void:
 				_light(ring[i], 1.0 if d == 0 else (0.35 if d == 1 else 0.0))
 		_:
 			var lit := ring.size()
-			if game.practice_seat == 0:
-				lit = int(ceilf(game.rules.time_left() / (MatchRules.MATCH_SECONDS / float(ring.size()))))
+			if game.rules.mode != MatchRules.Mode.PRACTICE:
+				lit = int(ceilf(game.rules.time_left() / game.rules.duration() * ring.size()))
 			for i in ring.size():
 				_light(ring[i], 1.0 if i < lit else 0.0)
 	for seat in TableGeometry.SEATS:

@@ -34,6 +34,9 @@ var _held := {}
 func setup(p_game: Game, p_table: Table) -> void:
 	game = p_game
 	table = p_table
+	game.scored.connect(func(_seat: int, _points: int, reason: StringName, at: Vector3) -> void:
+		if reason == &"jackpot":
+			play(&"bank", at, 3.0, 0.85))
 	for key in STREAMS:
 		_streams[key] = load(STREAMS[key])
 	_rolling_stream = load("res://audio/rolling-noise.wav")

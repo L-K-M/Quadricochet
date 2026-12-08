@@ -45,7 +45,7 @@ func _ready() -> void:
 	table.build(palette)
 	game = Game.new()
 	add_child(game)
-	game.setup(palette, table)
+	game.setup(palette, table, "user://score-attack.cfg")
 	var sounds := Sounds.new()
 	add_child(sounds)
 	sounds.setup(game, table)
