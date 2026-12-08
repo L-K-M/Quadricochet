@@ -15,6 +15,7 @@ const POINTS := {
 	&"target": 250,
 	&"bank": 1000,
 	&"ramp": 750,
+	&"spinner": 25,
 	&"saucer": 250,
 	&"lock": 500,
 	&"multiball": 1000,

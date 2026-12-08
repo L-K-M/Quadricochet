@@ -449,6 +449,13 @@ func _build_ramp(seat: int) -> void:
 	ramp.build(world, PackedFloat32Array(hs), crest, palette.clear_plastic, palette.chrome)
 	ramp.made.connect(func(ball: Ball) -> void: feature.emit(&"ramp", seat, ball))
 	ramps[seat] = ramp
+	# A spinner across the lane just before the ramp entrance.
+	var spinner := Spinner.new()
+	spinner.name = "Spinner%d" % seat
+	add_child(spinner)
+	var at := L(seat, RAMP_ENTRY_U - 0.045, RAMP_ENTRY_S)
+	spinner.setup(at, L(seat, RAMP_ENTRY_U + 0.1, RAMP_ENTRY_S) - at, palette.chrome, palette.steel)
+	spinner.turned.connect(func(ball: Ball) -> void: feature.emit(&"spinner", seat, ball))
 
 
 # --- centre ----------------------------------------------------------------

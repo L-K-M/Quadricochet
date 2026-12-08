@@ -208,6 +208,9 @@ func test_ramp_shot_is_made_and_returns_to_the_inlane() -> void:
 		# The inlane feeds the ball onto the flipper on the ramp's side.
 		check(l.x < 0.36 and l.y < 0.0, "seat %d ball came back to its outer-side flipper (u %.2f, s %.2f)" % [seat, l.x, l.y])
 		check(game.rules.scores[seat] >= 750, "seat %d scored the ramp (%d)" % [seat, game.rules.scores[seat]])
+		var spins := game.rules.ledger.filter(func(e: Dictionary) -> bool:
+			return e["seat"] == seat and e["reason"] == &"spinner").size()
+		check(spins >= 4, "seat %d spinner turned on the way in (%d half turns)" % [seat, spins])
 
 
 func test_weak_ramp_shot_rolls_back_without_scoring() -> void:
