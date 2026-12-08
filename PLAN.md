@@ -26,6 +26,14 @@ The second slice adds the concept's cabinet dressing and lamps that follow the g
 - Spinners score 100 per full turn for the controller latched when the ball passed; the plate turns one way only.
 - Locks follow the §2.5 cycle (20-second window, 12-second first-ball hold, 15-second cooldown, any player's ball, a second capture starts multiball with two new balls up that corner's shooter, at least two balls left rolling, the cap of eight). Admission is decided when a ball settles in the saucer: there is no metering pocket or pending reservation, and the saucer centres a slow ball in its cup without a modelled cup surface.
 
+**Remaining, in order.**
+
+1. The ramp diverter and crossfire route (§2.5), and a physical saucer cup.
+2. Mechanical ball search with visible coils and gates before service recovery (§2.6).
+3. Settings: remapping, volumes, computer difficulty, quality presets.
+4. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.
+5. Retire the web build: remove the TypeScript sources, npm tooling and web CI.
+
 **Score Attack.** An optional solo mode starts two balls through one shooter
 and runs for 90 seconds from its automatic opening launch. Every drain returns
 to that shooter with no penalty. After a 750 ms return, the next ball
@@ -34,14 +42,6 @@ feature awards apply. Complete any three of four goals (three bumper hits,
 three spinner turns, two drop targets, one ramp) to score a 2,000-point
 jackpot and start a fresh set of goals. Only scored feature events advance a
 goal. The best completed Score Attack run is saved on the device.
-
-**Remaining, in order.**
-
-1. The ramp diverter and crossfire route (§2.5), and a physical saucer cup.
-2. Mechanical ball search with visible coils and gates before service recovery (§2.6).
-3. Settings: remapping, volumes, computer difficulty, quality presets.
-4. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.
-5. Retire the web build: remove the TypeScript sources, npm tooling and web CI.
 
 ## 1. Purpose, provenance, and repository baseline
 
