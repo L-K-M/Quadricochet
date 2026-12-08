@@ -85,6 +85,14 @@ func auto_launch() -> void:
 	release()
 
 
+func is_firing() -> bool:
+	return _firing
+
+
+func is_pulling() -> bool:
+	return _pulling
+
+
 func is_busy() -> bool:
 	return _pulling or _firing
 

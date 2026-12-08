@@ -175,9 +175,9 @@ func _opening_launches(delta: float) -> void:
 	_opening_timer -= delta
 	while _opening_timer <= 0.0 and _opening_next < opening_order.size():
 		var seat := opening_order[_opening_next]
-		# A seat already charging keeps its own launch; others auto-launch.
-		if not table.plungers[seat].is_busy():
-			table.plungers[seat].auto_launch()
+		# Opening launches are automatic at fixed, staggered times; a seat
+		# cannot fire or hold its opening ball (PLAN.md 2.1).
+		table.plungers[seat].auto_launch()
 		_lane_wait.erase(seat)
 		_opening_next += 1
 		_opening_timer += OPENING_STAGGER
@@ -201,8 +201,13 @@ func _drive_seats(delta: float, launch_allowed: bool) -> void:
 			pair["upper_left"].pressed = acts["left"]
 		if pair.has("upper_right"):
 			pair["upper_right"].pressed = acts["right"]
-		if launch_allowed:
+		if launch_allowed and not _awaiting_opening(seat):
 			table.plungers[seat].pull(acts["launch"])
+
+
+## True until this seat's automatic opening launch has happened.
+func _awaiting_opening(seat: int) -> bool:
+	return opening_order.slice(_opening_next).has(seat)
 
 
 func _ball_waiting(seat: int) -> bool:
@@ -221,10 +226,13 @@ func _in_lane(seat: int, ball: Ball) -> bool:
 ## Serve timeout: a ball left resting in its lane launches itself.
 func _watch_lanes(delta: float) -> void:
 	for seat in TableGeometry.SEATS:
-		if _opening_next < opening_order.size() and opening_order.slice(_opening_next).has(seat):
+		if _awaiting_opening(seat):
 			continue
+		# The clock keeps running while the player charges, so holding the
+		# launch button cannot withhold the ball; the timeout then fires the
+		# spring at its current compression.
 		var waiting := _ball_waiting(seat)
-		if not waiting or table.plungers[seat].is_busy():
+		if not waiting or table.plungers[seat].is_firing():
 			_lane_wait.erase(seat)
 			continue
 		_lane_wait[seat] = _lane_wait.get(seat, 0.0) + delta
@@ -268,7 +276,8 @@ func _watch_stuck(delta: float) -> void:
 	for ball in balls:
 		var p := ball.global_position
 		var info: Dictionary = _stuck.get(ball, {"at": p, "time": 0.0})
-		if p.distance_to(info["at"]) > STUCK_DISTANCE or _in_lane(TableGeometry.seat_at(p.x, p.z), ball):
+		if p.distance_to(info["at"]) > STUCK_DISTANCE or _in_lane(TableGeometry.seat_at(p.x, p.z), ball) \
+				or _cradled(ball):
 			info = {"at": p, "time": 0.0}
 		else:
 			info["time"] += delta
@@ -278,6 +287,16 @@ func _watch_stuck(delta: float) -> void:
 				ball.linear_velocity = toward * 0.8 + Vector3.UP * 0.6
 				info = {"at": p, "time": 0.0}
 		_stuck[ball] = info
+
+
+## A ball held on a raised flipper is being cradled on purpose, not stuck.
+func _cradled(ball: Ball) -> bool:
+	for seat in TableGeometry.SEATS:
+		for f: Flipper in table.flippers[seat].values():
+			if f.pressed and f.progress > 0.9 \
+					and ball.global_position.distance_to(f.global_position) < f.length + Flipper.BASE_RADIUS + TableGeometry.BALL_RADIUS + 0.01:
+				return true
+	return false
 
 
 func _spawn_in_lane(seat: int) -> void:

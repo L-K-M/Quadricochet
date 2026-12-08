@@ -94,6 +94,8 @@ func actions(seat: int) -> Dictionary:
 				"launch": Input.is_joy_button_pressed(d, JOY_BUTTON_A),
 			}
 		Kind.KEYS:
+			if not KEY_SETS.has(info["device"]):
+				return {"left": false, "right": false, "launch": false}
 			var keys: Array = KEY_SETS[info["device"]]
 			return {
 				"left": Input.is_physical_key_pressed(keys[0]),
