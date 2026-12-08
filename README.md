@@ -10,6 +10,25 @@ or release candidate. The shared table, flippers, launchers and several scoring
 mechanisms work; ramps, locks, multiball, final presentation and release
 validation remain incomplete. See [PLAN.md](PLAN.md) for the full requirements.
 
+## Godot port (Steam Deck)
+
+The game is being ported to Godot 4.7 in [`godot/`](godot/), with the Steam
+Deck as the primary target; [PLAN.md §0](PLAN.md) records the decision and
+what is left. Run `scripts/godot.sh test` for the headless rules and physics
+tests and `scripts/godot.sh export` for the Linux x86_64 build
+(`godot/build/linux/quadricochet.x86_64`). Open `godot/project.godot` in the
+Godot editor to play on a desktop; add `-- --demo` to the command line to
+watch four computer players.
+
+Press A on any controller in the lobby to take the next free corner (a Deck
+takes its built-in controller and external pads at once), B to leave, Menu to
+start a three-minute match and Y to practise alone. Empty corners are played
+by the computer. In a match, the shoulder buttons or triggers work the
+flippers, hold and release A to plunge, and Menu pauses. The keyboard sets
+below work in both builds.
+
+## Web build
+
 Quadricochet is a browser-delivered four-corner multiplayer pinball game: one
 shared 16:9 machine, real 3D rigid-body physics, four simultaneous local
 players, and a one-person practice mode. The first release runs as a static web

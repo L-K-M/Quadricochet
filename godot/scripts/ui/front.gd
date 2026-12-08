@@ -1,0 +1,446 @@
+class_name Front
+extends CanvasLayer
+## Everything drawn over the table: lobby, scores, timer, pause and results.
+##
+## Design notes: scores sit on each seat's enamel apron, upright for people
+## round the screen, in Oswald like backglass numerals. Menus are a cream
+## instruction card in typed Courier Prime, like the cards on a real
+## apron. Every action is reachable from a controller; keyboard keys are
+## listed alongside for desktop play.
+
+const CREAM := Color(0.95, 0.90, 0.78)
+const INK := Color(0.10, 0.11, 0.16)
+const RUBBER := Color(0.62, 0.07, 0.06)
+const NAVY := Color(0.06, 0.09, 0.17)
+
+var game: Game
+var camera: Camera3D
+var _oswald: FontFile
+var _oswald_bold: FontFile
+var _courier: FontFile
+var _shrikhand: FontFile
+var _seat_labels := {}
+var _seat_cards := {}
+var _timer_label: Label
+var _timer_plate: PanelContainer
+var _card: PanelContainer
+var _card_body: VBoxContainer
+var _countdown: Label
+var _popups: Control
+
+
+func setup(p_game: Game, p_camera: Camera3D) -> void:
+	game = p_game
+	camera = p_camera
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_oswald = load("res://fonts/oswald-latin-500-normal.woff2")
+	_oswald_bold = load("res://fonts/oswald-latin-600-normal.woff2")
+	_courier = load("res://fonts/courier-prime-latin-400-normal.woff2")
+	_shrikhand = load("res://fonts/shrikhand-latin-400-normal.woff2")
+	_popups = Control.new()
+	_popups.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_popups)
+	for seat in TableGeometry.SEATS:
+		_seat_labels[seat] = _make_apron_score(seat)
+		_seat_cards[seat] = _make_seat_card(seat)
+	_timer_plate = _make_timer()
+	_countdown = _label("", _oswald_bold, 120, CREAM)
+	_countdown.add_theme_color_override("font_outline_color", INK)
+	_countdown.add_theme_constant_override("outline_size", 14)
+	_countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_countdown.set_anchors_preset(Control.PRESET_CENTER)
+	add_child(_countdown)
+	_card = _make_card()
+	game.state_changed.connect(func(_s: Game.State) -> void: _refresh())
+	game.scored.connect(_on_scored)
+	game.recovered.connect(_on_recovered)
+	_refresh()
+
+
+# --- construction ----------------------------------------------------------
+
+func _label(text: String, font: Font, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+func _make_apron_score(seat: int) -> Label:
+	var l := _label("0", _oswald_bold, 26, CREAM)
+	l.add_theme_color_override("font_outline_color", INK)
+	l.add_theme_constant_override("outline_size", 6)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size = Vector2(110, 36)
+	l.tooltip_text = "%s score" % Palette.SEAT_NAMES[seat]
+	add_child(l)
+	return l
+
+
+## Lobby card for one corner, shown near that corner.
+func _make_seat_card(seat: int) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(NAVY, 0.92)
+	box.border_color = Palette.SEAT_COLORS[seat]
+	box.set_border_width_all(3)
+	box.set_corner_radius_all(4)
+	box.content_margin_left = 14
+	box.content_margin_right = 14
+	box.content_margin_top = 8
+	box.content_margin_bottom = 10
+	panel.add_theme_stylebox_override("panel", box)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	panel.add_child(v)
+	var name_row := _label("%d  %s" % [seat, Palette.SEAT_NAMES[seat]], _oswald_bold, 22, Palette.SEAT_COLORS[seat].lightened(0.25))
+	v.add_child(name_row)
+	var status := _label("", _oswald, 18, CREAM)
+	status.name = "Status"
+	v.add_child(status)
+	var keys := _label("", _oswald, 15, Color(CREAM, 0.72))
+	keys.name = "Hint"
+	v.add_child(keys)
+	panel.custom_minimum_size = Vector2(200, 0)
+	add_child(panel)
+	return panel
+
+
+func _make_timer() -> PanelContainer:
+	var panel := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = NAVY
+	box.border_color = Color(0.78, 0.79, 0.82)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(3)
+	box.content_margin_left = 14
+	box.content_margin_right = 14
+	box.content_margin_top = 0
+	box.content_margin_bottom = 2
+	panel.add_theme_stylebox_override("panel", box)
+	_timer_label = _label("3:00", _oswald_bold, 26, CREAM)
+	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(_timer_label)
+	add_child(panel)
+	return panel
+
+
+func _make_card() -> PanelContainer:
+	var panel := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = CREAM
+	box.border_color = Color(0.55, 0.5, 0.42)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(2)
+	box.shadow_color = Color(0, 0, 0, 0.45)
+	box.shadow_size = 10
+	box.content_margin_left = 30
+	box.content_margin_right = 30
+	box.content_margin_top = 22
+	box.content_margin_bottom = 24
+	panel.add_theme_stylebox_override("panel", box)
+	_card_body = VBoxContainer.new()
+	_card_body.add_theme_constant_override("separation", 6)
+	panel.add_child(_card_body)
+	panel.custom_minimum_size = Vector2(460, 0)
+	add_child(panel)
+	return panel
+
+
+func _card_title(text: String) -> void:
+	var l := _label(text, _shrikhand, 40, RUBBER)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card_body.add_child(l)
+
+
+func _card_line(text: String, size := 17) -> void:
+	var l := _label(text, _courier, size, INK)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(400, 0)
+	_card_body.add_child(l)
+
+
+## One action row: the button to press, then what it does. Clicking the row
+## does the same thing, for mouse users.
+func _card_action(button: String, keys: String, text: String, action: Callable, enabled := true) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var cap := Button.new()
+	cap.text = button
+	cap.focus_mode = Control.FOCUS_NONE
+	cap.disabled = not enabled
+	cap.add_theme_font_override("font", _oswald_bold)
+	cap.add_theme_font_size_override("font_size", 17)
+	cap.custom_minimum_size = Vector2(84, 34)
+	var style := StyleBoxFlat.new()
+	style.bg_color = INK if enabled else Color(INK, 0.35)
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	cap.add_theme_stylebox_override("normal", style)
+	var hover := style.duplicate()
+	hover.bg_color = RUBBER
+	cap.add_theme_stylebox_override("hover", hover)
+	cap.add_theme_stylebox_override("pressed", hover)
+	cap.add_theme_stylebox_override("disabled", style)
+	cap.add_theme_color_override("font_color", CREAM)
+	cap.add_theme_color_override("font_disabled_color", Color(CREAM, 0.6))
+	cap.pressed.connect(action)
+	row.add_child(cap)
+	var label := _label(text, _courier, 18, INK if enabled else Color(INK, 0.5))
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var key := _label(keys, _oswald, 15, Color(INK, 0.6))
+	row.add_child(key)
+	_card_body.add_child(row)
+
+
+func _clear_card() -> void:
+	for c in _card_body.get_children():
+		c.queue_free()
+
+
+# --- state -----------------------------------------------------------------
+
+func _refresh() -> void:
+	var s := game.state
+	var lobby := s == Game.State.LOBBY
+	for seat in TableGeometry.SEATS:
+		_seat_cards[seat].visible = lobby
+		_seat_labels[seat].visible = not lobby and (game.practice_seat == 0 or game.practice_seat == seat)
+	_timer_plate.visible = not lobby
+	_clear_card()
+	_card.visible = true
+	match s:
+		Game.State.LOBBY:
+			_card_title("Quadricochet")
+			_card_line("Four players, one table, all at once. Keep balls out of your drain and send them into your opponents'.")
+			_card_line("Press A on any controller to take a corner.", 17)
+			var ok := game.seat_input.humans() > 0
+			_card_action("Menu", "Enter", "Start a 3-minute match", _start_match, ok)
+			if not ok:
+				_card_line("Join a corner first. Empty corners are played by the computer.", 15)
+			_card_action("Y", "P", "Practice alone, untimed", _start_practice, ok)
+		Game.State.PAUSED:
+			_card_title("Paused")
+			var missing := game.seat_input.missing_seats()
+			if missing.is_empty():
+				_card_action("Menu", "Esc", "Resume", game.resume)
+			else:
+				for seat in missing:
+					_card_line("%s's controller is disconnected. Press A on the reconnected controller or a spare one to take that corner." % Palette.SEAT_NAMES[seat])
+			_card_action("View", "Backspace", "End the match", game.back_to_lobby)
+		Game.State.RESULTS:
+			_show_results()
+		_:
+			_card.visible = false
+
+
+func _show_results() -> void:
+	if game.practice_seat != 0:
+		_card_title("Practice over")
+	else:
+		var w := game.rules.winners()
+		var names := []
+		for seat in w:
+			names.append(Palette.SEAT_NAMES[seat])
+		_card_title(("%s wins" % names[0]) if w.size() == 1 else ("Tie: " + " and ".join(names)))
+		var order := TableGeometry.SEATS.duplicate()
+		order.sort_custom(func(a: int, b: int) -> bool: return game.rules.scores[a] > game.rules.scores[b])
+		for seat in order:
+			_card_line("%-8s %8s   drains %d" % [Palette.SEAT_NAMES[seat], _fmt(game.rules.scores[seat]), game.rules.drains[seat]])
+	_card_action("A", "Enter", "Play again", game.rematch)
+	_card_action("B", "Esc", "Back to the lobby", game.back_to_lobby)
+
+
+func _process(delta: float) -> void:
+	var size := get_viewport().get_visible_rect().size
+	_card.position = (size - _card.size) * 0.5
+	for seat in TableGeometry.SEATS:
+		var apron := TableGeometry.surface_point(TableGeometry.local_to_world(seat, -0.05, 0.0), 0.04)
+		var p := camera.unproject_position(apron)
+		var l: Label = _seat_labels[seat]
+		l.text = _fmt(game.rules.scores[seat])
+		l.position = p - l.size * 0.5
+		var card: PanelContainer = _seat_cards[seat]
+		var corner := TableGeometry.surface_point(TableGeometry.local_to_world(seat, 0.32, 0.0))
+		var cp := camera.unproject_position(corner)
+		card.position = cp - card.size * 0.5
+		var lines := _seat_status(seat)
+		(card.find_child("Status", true, false) as Label).text = lines[0]
+		(card.find_child("Hint", true, false) as Label).text = lines[1]
+	var top := camera.unproject_position(Vector3(0, 0.1, -TableGeometry.HALF_DEPTH - 0.035))
+	_timer_plate.position = Vector2((size.x - _timer_plate.size.x) * 0.5, maxf(4.0, top.y - _timer_plate.size.y * 0.5))
+	if game.practice_seat != 0:
+		_timer_label.text = "Practice  %s   drains %d" % [_clock(game.rules.elapsed), game.rules.drains[game.practice_seat]]
+	else:
+		_timer_label.text = _clock(ceilf(game.rules.time_left()))
+	match game.state:
+		Game.State.COUNTDOWN, Game.State.RESUMING:
+			_countdown.visible = true
+			_countdown.text = str(int(ceilf(game.resume_left if game.state == Game.State.RESUMING else game.countdown_left)))
+			_countdown.position = (size - _countdown.size) * 0.5
+		_:
+			_countdown.visible = false
+	for c in _popups.get_children():
+		var age: float = c.get_meta("age") + delta
+		c.set_meta("age", age)
+		c.position.y -= delta * 28.0
+		c.modulate.a = clampf(1.3 - age / 0.8, 0.0, 1.0)
+		if age > 1.1:
+			c.queue_free()
+	# The lobby card's start rows depend on who has joined.
+	if game.state == Game.State.LOBBY and _lobby_humans != game.seat_input.humans():
+		_lobby_humans = game.seat_input.humans()
+		_refresh()
+
+
+var _lobby_humans := -1
+
+
+## [status, hint] for a lobby seat card.
+func _seat_status(seat: int) -> Array:
+	var info: Dictionary = game.seat_input.seats[seat]
+	match info["kind"]:
+		SeatInput.Kind.PAD:
+			return ["Controller %d" % (int(info["device"]) + 1), "Press B to leave"]
+		SeatInput.Kind.KEYS:
+			var keys := _key_names(int(info["device"]))
+			return ["Keyboard %s %s, launch %s" % keys, "Press %s again to leave" % keys[2]]
+	return ["Open", "The computer plays here unless someone joins"]
+
+
+func _on_scored(seat: int, points: int, _reason: StringName, at: Vector3) -> void:
+	if seat == 0:
+		return
+	_popup(("+" if points > 0 else "") + _fmt(points),
+		Palette.SEAT_COLORS[seat].lightened(0.35) if points > 0 else Color(1.0, 0.45, 0.4), at)
+
+
+## A stuck ball was lifted off; say where it went so it does not just vanish.
+func _on_recovered(seat: int, at: Vector3) -> void:
+	_popup("Ball back to %d" % seat, CREAM, at)
+
+
+func _popup(text: String, color: Color, at: Vector3) -> void:
+	var l := _label(text, _oswald_bold, 20, color)
+	l.add_theme_color_override("font_outline_color", INK)
+	l.add_theme_constant_override("outline_size", 5)
+	l.set_meta("age", 0.0)
+	l.position = camera.unproject_position(at) - Vector2(20, 30)
+	_popups.add_child(l)
+
+
+# --- input -----------------------------------------------------------------
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		_pad_button(event.device, event.button_index)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		_key(event.physical_keycode)
+
+
+func _pad_button(device: int, button: JoyButton) -> void:
+	var si := game.seat_input
+	var seat := si.seat_of_pad(device)
+	match game.state:
+		Game.State.LOBBY:
+			if button == JOY_BUTTON_A and seat == 0:
+				var free := si.first_free_seat()
+				if free != 0:
+					si.assign(free, SeatInput.Kind.PAD, device)
+			elif button == JOY_BUTTON_B and seat != 0:
+				si.clear(seat)
+			elif button == JOY_BUTTON_START:
+				if seat == 0 and si.first_free_seat() != 0:
+					si.assign(si.first_free_seat(), SeatInput.Kind.PAD, device)
+				_start_match()
+			elif button == JOY_BUTTON_Y and seat != 0:
+				game.start_practice(seat)
+		Game.State.PLAYING, Game.State.COUNTDOWN:
+			if button == JOY_BUTTON_START and seat != 0:
+				game.pause()
+		Game.State.PAUSED:
+			var missing := si.missing_seats()
+			if button == JOY_BUTTON_A and seat == 0 and not missing.is_empty():
+				si.assign(missing[0], SeatInput.Kind.PAD, device)
+				_refresh()
+			elif button == JOY_BUTTON_START and seat != 0:
+				game.resume()
+			elif button == JOY_BUTTON_BACK and seat != 0:
+				game.back_to_lobby()
+		Game.State.RESULTS:
+			if button == JOY_BUTTON_A:
+				game.rematch()
+			elif button == JOY_BUTTON_B:
+				game.back_to_lobby()
+
+
+func _key(code: Key) -> void:
+	var si := game.seat_input
+	match game.state:
+		Game.State.LOBBY:
+			for key_seat in SeatInput.KEY_SETS:
+				if code == SeatInput.KEY_SETS[key_seat][2]:
+					var taken := si.seat_of_keys(key_seat)
+					if taken != 0:
+						si.clear(taken)
+					elif si.kind(key_seat) == SeatInput.Kind.NONE:
+						si.assign(key_seat, SeatInput.Kind.KEYS, key_seat)
+					elif si.first_free_seat() != 0:
+						si.assign(si.first_free_seat(), SeatInput.Kind.KEYS, key_seat)
+			if code == KEY_ENTER or code == KEY_KP_ENTER:
+				_start_match()
+			elif code == KEY_P:
+				_start_practice()
+		Game.State.PLAYING, Game.State.COUNTDOWN:
+			if code == KEY_ESCAPE:
+				game.pause()
+		Game.State.PAUSED:
+			if code == KEY_ESCAPE:
+				game.resume()
+			elif code == KEY_BACKSPACE:
+				game.back_to_lobby()
+		Game.State.RESULTS:
+			if code == KEY_ENTER or code == KEY_KP_ENTER:
+				game.rematch()
+			elif code == KEY_ESCAPE:
+				game.back_to_lobby()
+
+
+func _start_match() -> void:
+	game.start_match()
+
+
+func _start_practice() -> void:
+	for seat in TableGeometry.SEATS:
+		if game.seat_input.kind(seat) in [SeatInput.Kind.PAD, SeatInput.Kind.KEYS]:
+			game.start_practice(seat)
+			return
+
+
+# --- formatting ------------------------------------------------------------
+
+static func _fmt(n: int) -> String:
+	var neg := n < 0
+	var digits := str(absi(n))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.substr(digits.length() - 3) + out
+		digits = digits.substr(0, digits.length() - 3)
+	return ("-" if neg else "") + digits + out
+
+
+static func _clock(seconds: float) -> String:
+	var s := int(seconds)
+	return "%d:%02d" % [s / 60, s % 60]
+
+
+static func _key_names(seat: int) -> Array:
+	var names := []
+	for k in SeatInput.KEY_SETS[seat]:
+		names.append(OS.get_keycode_string(k))
+	return names

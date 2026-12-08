@@ -1,0 +1,124 @@
+class_name Palette
+extends RefCounted
+## Materials and seat identities taken from the v3 concept art: navy
+## lacquer, cream silkscreen, chrome, red rubber and four enamelled corner
+## colours, each paired with a shape so colour is never the only cue.
+
+const SEAT_COLORS := {
+	1: Color(0.86, 0.60, 0.16),  # amber, triangle
+	2: Color(0.16, 0.62, 0.70),  # teal, square
+	3: Color(0.78, 0.14, 0.42),  # magenta, diamond
+	4: Color(0.14, 0.52, 0.28),  # green, circle
+}
+const SEAT_SHAPES := {1: "triangle", 2: "square", 3: "diamond", 4: "circle"}
+const SEAT_NAMES := {1: "Amber", 2: "Teal", 3: "Magenta", 4: "Green"}
+
+const CREAM := Color(0.93, 0.88, 0.76)
+const RUBBER_RED := Color(0.62, 0.07, 0.06)
+
+var chrome: StandardMaterial3D
+var steel: StandardMaterial3D
+var brushed: StandardMaterial3D
+var rubber: StandardMaterial3D
+var white_rubber: StandardMaterial3D
+var cream_plastic: StandardMaterial3D
+var clear_plastic: StandardMaterial3D
+var ball_steel: StandardMaterial3D
+var hole: StandardMaterial3D
+var wood: StandardMaterial3D
+var playfield: ShaderMaterial
+var _cap_shader: Shader
+var _plates := {}
+
+
+func _init() -> void:
+	chrome = _metal(Color(0.92, 0.92, 0.94), 0.12)
+	steel = _metal(Color(0.80, 0.80, 0.82), 0.22)
+	brushed = _metal(Color(0.70, 0.70, 0.72), 0.38)
+	brushed.anisotropy_enabled = true
+	brushed.anisotropy = 0.6
+	ball_steel = _metal(Color(0.95, 0.95, 0.97), 0.05)
+	rubber = _plain(RUBBER_RED, 0.55)
+	rubber.clearcoat_enabled = true
+	rubber.clearcoat = 0.3
+	white_rubber = _plain(Color(0.9, 0.88, 0.82), 0.6)
+	cream_plastic = _plain(CREAM, 0.3)
+	cream_plastic.clearcoat_enabled = true
+	cream_plastic.clearcoat = 0.8
+	clear_plastic = StandardMaterial3D.new()
+	clear_plastic.albedo_color = Color(0.85, 0.92, 1.0, 0.18)
+	clear_plastic.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	clear_plastic.roughness = 0.04
+	clear_plastic.metallic_specular = 0.9
+	clear_plastic.rim_enabled = true
+	clear_plastic.rim = 0.6
+	clear_plastic.cull_mode = BaseMaterial3D.CULL_DISABLED
+	hole = _plain(Color(0.01, 0.01, 0.015), 0.9)
+	wood = _plain(Color(0.36, 0.22, 0.12), 0.55)
+	playfield = ShaderMaterial.new()
+	playfield.shader = load("res://shaders/playfield.gdshader")
+	_cap_shader = load("res://shaders/bumper_cap.gdshader")
+
+
+## Enamelled corner plate for a seat.
+func plate(seat: int) -> StandardMaterial3D:
+	if not _plates.has(seat):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = SEAT_COLORS[seat]
+		m.metallic = 0.45
+		m.roughness = 0.42
+		m.clearcoat_enabled = true
+		m.clearcoat = 0.5
+		m.clearcoat_roughness = 0.25
+		_plates[seat] = m
+	return _plates[seat]
+
+
+## A lamp insert that can be lit. Each call returns its own material.
+func insert(color: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color.darkened(0.55)
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = 0.15
+	m.roughness = 0.1
+	m.clearcoat_enabled = true
+	m.clearcoat = 1.0
+	return m
+
+
+## Sling plastics glow when the kicker fires; each sling needs its own.
+func sling_plastic(seat: int) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	var c: Color = SEAT_COLORS[seat]
+	m.albedo_color = Color(c.r, c.g, c.b, 0.75)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.08
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = 0.4
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+func bumper_cap() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = _cap_shader
+	return m
+
+
+static func _metal(c: Color, roughness: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.metallic = 1.0
+	m.roughness = roughness
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+static func _plain(c: Color, roughness: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = roughness
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m

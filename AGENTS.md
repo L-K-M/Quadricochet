@@ -12,6 +12,10 @@ tick ordering, acceptance gates and anti-goals are contracts, not suggestions.
 
 ## Stack and boundaries
 
+- The game is being ported to Godot 4.7.2 (GDScript, Jolt physics) in
+  `godot/`, with the Steam Deck Linux x86_64 export as the primary build;
+  see PLAN.md §0. Test and export with `scripts/godot.sh`. The web build
+  below remains until the port replaces it.
 - TypeScript, Vite, Three.js and `@dimforge/rapier3d-compat`; ordinary
   HTML/CSS for menus and HUD; Web Audio for sound; Vitest for headless rules
   and physics fixtures; Playwright for browser verification. Do not add a UI
