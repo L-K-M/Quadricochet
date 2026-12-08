@@ -34,13 +34,18 @@ func test_automatic_launch_clears_the_lane_into_play() -> void:
 	await step(0.5)
 	for seat in TableGeometry.SEATS:
 		table.plungers[seat].auto_launch()
-	await step(1.2)
+	# Where the ball is after the lane depends on the bumpers it meets, so
+	# record how far up the field it got rather than where it ends.
+	var highest := {}
+	for i in int(1.2 * Engine.physics_ticks_per_second):
+		await tree.physics_frame
+		for ball in game.balls:
+			highest[ball] = maxf(highest.get(ball, -1.0), _local(ball.controller, ball).x)
 	for ball in game.balls:
 		var p := ball.global_position
 		var seat := ball.controller
-		var l := _local(seat, ball)
 		check(not game._in_lane(seat, ball), "seat %d ball left the lane" % seat)
-		check(l.x > 0.45, "seat %d ball reached the upper field (u = %.2f)" % [seat, l.x])
+		check(highest[ball] > 0.6, "seat %d ball reached the upper field (u = %.2f)" % [seat, highest[ball]])
 		check(absf(p.x) < TableGeometry.HALF_WIDTH and absf(p.z) < TableGeometry.HALF_DEPTH, "seat %d ball on the table" % seat)
 
 
@@ -135,3 +140,44 @@ func test_a_ball_flying_over_the_apron_is_not_a_drain() -> void:
 	var over := spawn_ball(TableGeometry.local_point(1, -0.03, 0.0, 0.14))
 	check(Table.is_drained(under) == 1, "a ball under the apron drains")
 	check(Table.is_drained(over) == 0, "a ball in the air above the apron is still in play")
+
+
+func test_a_ball_rolling_down_the_outer_wall_passes_the_upper_flipper() -> void:
+	build_world()
+	_play()
+	var balls := {}
+	var lowest := {}
+	for seat in TableGeometry.SEATS:
+		var s := -(TableGeometry.ROW_HALF - TableGeometry.BALL_RADIUS - 0.001)
+		balls[seat] = spawn_ball(TableGeometry.local_point(seat, 0.68, s, TableGeometry.BALL_RADIUS + 0.001))
+		lowest[seat] = 1.0
+	for i in int(3.0 * Engine.physics_ticks_per_second):
+		await tree.physics_frame
+		for seat in TableGeometry.SEATS:
+			if is_instance_valid(balls[seat]):
+				lowest[seat] = minf(lowest[seat], _local(seat, balls[seat]).x)
+	for seat in TableGeometry.SEATS:
+		check(lowest[seat] < 0.5, "seat %d ball got past the upper flipper (lowest u %.3f)" % [seat, lowest[seat]])
+
+
+func test_a_ball_from_the_field_cannot_roll_back_into_the_shooter_lane() -> void:
+	build_world()
+	_play()
+	game._spawn_in_lane(1)
+	await step(0.5)
+	# Shots up the field that used to come round the exit arc and down the lane.
+	for v: Vector2 in [Vector2(1.0, 0.0), Vector2(1.0, 1.732), Vector2(1.0, -1.732)]:
+		var at := TableGeometry.local_point(1, 0.74, 0.22, TableGeometry.BALL_RADIUS + 0.001)
+		var d := TableGeometry.local_to_world(1, 0.74 + v.x, 0.22 + v.y) - TableGeometry.local_to_world(1, 0.74, 0.22)
+		var ball := spawn_ball(at, Vector3(d.x, 0, d.y))
+		var entered := false
+		for i in int(3.0 * Engine.physics_ticks_per_second):
+			await tree.physics_frame
+			if not is_instance_valid(ball):
+				break
+			var l := _local(1, ball)
+			entered = entered or (l.y > TableGeometry.ROW_HALF and l.x < 0.5)
+		check(not entered, "a shot with velocity %s stayed out of the lane" % v)
+		if is_instance_valid(ball):
+			game.balls.erase(ball)
+			ball.queue_free()

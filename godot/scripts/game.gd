@@ -175,7 +175,7 @@ func _reset_table() -> void:
 	for seat in TableGeometry.SEATS:
 		for f: Flipper in table.flippers[seat].values():
 			f.pressed = false
-		table.plungers[seat].pull(false)
+		table.plungers[seat].reset()
 
 
 # --- simulation ------------------------------------------------------------
@@ -364,7 +364,7 @@ func _recover(ball: Ball) -> void:
 func _cradled(ball: Ball, delta: float) -> bool:
 	var f := ball.flipper_contact
 	var held := f != null and f.pressed and f.progress > 0.9 \
-		and ball.linear_velocity.length() < CRADLE_SPEED
+		and ball.linear_velocity.length() < CRADLE_SPEED and _on_bat(f, ball)
 	var p := ball.global_position
 	var info: Dictionary = _cradle.get(ball, {"at": p, "path": 0.0, "time": 0.0})
 	info["path"] += p.distance_to(info["at"])
@@ -374,6 +374,12 @@ func _cradled(ball: Ball, delta: float) -> bool:
 		info = {"at": p, "path": 0.0, "time": 0.0}
 	_cradle[ball] = info
 	return held and info["time"] >= CRADLE_TIME
+
+
+## True when the ball sits along the bat, not against the pivot.
+func _on_bat(f: Flipper, ball: Ball) -> bool:
+	var along := (f.global_transform.affine_inverse() * ball.global_position).x
+	return along > 0.0 and along < f.length
 
 
 ## `serve` may carry a recovered token's "controller" and "attack_eligible".
@@ -414,8 +420,10 @@ func _on_feature(kind: StringName, _seat: int, ball: Ball) -> void:
 
 
 func _finish() -> void:
+	# Results allow no new launches (PLAN.md 2.1): a drawn plunger stays
+	# drawn instead of firing on release.
 	for seat in TableGeometry.SEATS:
-		table.plungers[seat].pull(false)
+		table.plungers[seat].hold()
 	_set_state(State.RESULTS)
 
 
@@ -438,25 +446,26 @@ func resume() -> void:
 	_set_state(State.RESUMING)
 
 
-## A lost controller pauses a match until it returns or another pad takes
-## its seat. Outside a match its seat is freed, so the next match fills it
-## with a computer or another player instead of leaving it dead.
+## A lost controller pauses a match until another controller takes its
+## seat. Outside a match its seat is freed, so the next match fills it with
+## a computer or another player instead of leaving it dead.
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	var seat := seat_input.seat_of_pad(device)
-	if seat == 0:
-		return
-	if connected:
-		# The same pad came back: rebuild the pause card so it offers Resume.
-		if state == State.PAUSED:
-			_set_state(State.PAUSED)
+	if connected or seat == 0:
 		return
 	match state:
 		State.LOBBY, State.RESULTS:
 			seat_input.clear(seat)
+			return
+	# Device ids are connection handles that the system may hand to a
+	# different controller, so the seat forgets this one. Whoever comes
+	# back presses A to take it, even on the same controller.
+	seat_input.assign(seat, SeatInput.Kind.PAD, -1)
+	match state:
 		State.PLAYING, State.COUNTDOWN:
 			pause()
 		State.PAUSED, State.RESUMING:
-			# Rebuild the pause card so it asks for the missing controller.
+			# Rebuild the pause card so it asks for a controller.
 			_set_state(State.PAUSED)
 
 

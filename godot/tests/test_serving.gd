@@ -205,3 +205,35 @@ func test_a_ball_rocking_on_a_held_flipper_is_not_a_cradle() -> void:
 		ball.global_position = at + Vector3(0.002 if i % 2 == 0 else -0.002, 0.0, 0.0)
 		cradled = game._cradled(ball, 0.01) or cradled
 	check(not cradled, "a rocking ball is not cradled")
+
+
+func test_a_ball_against_a_held_flipper_pivot_is_not_a_cradle() -> void:
+	build_world()
+	var f: Flipper = table.flippers[1]["left"]
+	f.pressed = true
+	f.progress = 1.0
+	# Behind the pivot, away from the bat.
+	var at := f.global_transform * Vector3(-(Flipper.BASE_RADIUS + TableGeometry.BALL_RADIUS), 0.0, 0.0)
+	var ball := spawn_ball(at)
+	ball.freeze = true
+	var cradled := false
+	for i in int(Game.CRADLE_TIME * 2.0 / 0.01):
+		ball.flipper_contact = f
+		cradled = game._cradled(ball, 0.01) or cradled
+	check(not cradled, "a ball wedged on the pivot is not cradled")
+
+
+func test_the_match_end_does_not_fire_a_charged_plunger() -> void:
+	build_world()
+	game.rules = MatchRules.new()
+	game.state = Game.State.PLAYING
+	game._opening_next = game.opening_order.size()
+	var holder := Holder.new(1)
+	holder.hold_launch = true
+	game.computers[1] = holder
+	var plunger: Plunger = table.plungers[1]
+	await step(0.3)
+	check(plunger.is_pulling(), "the seat is drawing the plunger")
+	game._finish()
+	await step(0.2)
+	check(not plunger.is_firing() and plunger.compression > 0.0, "the plunger stays drawn during Results")

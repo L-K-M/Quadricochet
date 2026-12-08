@@ -199,6 +199,18 @@ func _build_shooter(seat: int) -> void:
 		var t := PI * 0.5 - PI * 0.62 * float(i) / 14.0
 		pts.append(centre + Vector2(cos(t), sin(t)) * outer_r)
 	_rail(seat, pts, palette.chrome, 0.008, 0.045, 0.3)
+	# One-way gate across the lane mouth, slanted so a ball held against it
+	# from above rolls off toward the field.
+	var gate_inner := Vector2(LANE_TOP_U - 0.06, TableGeometry.ROW_HALF + 0.004)
+	var gate_outer := Vector2(LANE_TOP_U - 0.047, TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH)
+	var down_lane := L(seat, 0.0, lane_s) - L(seat, 0.1, lane_s)
+	var gate := LaneGate.new()
+	gate.name = "LaneGate%d" % seat
+	add_child(gate)
+	gate.setup(TableGeometry.surface_point(L(seat, gate_inner.x, gate_inner.y)),
+		TableGeometry.surface_point(L(seat, gate_outer.x, gate_outer.y)),
+		TableGeometry.surface_normal(L(seat, gate_inner.x, gate_inner.y).x, 0.0),
+		Vector3(down_lane.x, 0.0, down_lane.y), palette.steel)
 
 
 func _build_apron(seat: int) -> void:
@@ -286,6 +298,11 @@ func _build_corner_features(seat: int) -> void:
 		Vector3(inward2.x, 0, inward2.y), palette.cream_plastic, palette.rubber)
 	var side := "right" if TableGeometry.is_mirrored(seat) else "left"
 	flippers[seat]["upper_" + side] = upper
+	# The gap between the pivot and the wall is narrower than a ball, so a
+	# guide rail closes it and turns a ball rolling down the wall onto the
+	# bat instead of letting it jam there.
+	_rail(seat, [Vector2(pivot.x + 0.075, -(TableGeometry.ROW_HALF - 0.003)),
+		Vector2(pivot.x + 0.004, pivot.y - 0.006)], palette.chrome, 0.006, 0.03)
 	# Pop bumper triangle above the slings.
 	for p: Vector2 in [Vector2(0.64, -0.11), Vector2(0.64, 0.09), Vector2(0.76, -0.01)]:
 		var b := PopBumper.new()
@@ -365,7 +382,8 @@ func _build_centre() -> void:
 		var a := Vector2(sx * TableGeometry.HALF_WIDTH, 0.0)
 		var b := Vector2(sx * (TableGeometry.HALF_WIDTH - TableGeometry.POCKET_INSET - LANE_TOP_U + 0.02), 0.0)
 		Walls.segment(self, a, b, TableGeometry.DIVIDER_THICKNESS, 0.045, palette.chrome, 0.3)
-		Walls.post(self, b, 0.008, 0.045, palette.chrome, palette.rubber)
+		# A slim end post: a fat one would catch balls leaving the lanes.
+		Walls.post(self, b, 0.003, 0.045, palette.chrome, palette.rubber)
 
 
 ## Local pocket coordinates of a ball in its quadrant, for drain checks.

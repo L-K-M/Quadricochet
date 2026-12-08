@@ -86,14 +86,14 @@ func test_ending_a_match_frees_a_lost_controller_seat() -> void:
 	check(game.seat_input.kind(2) == SeatInput.Kind.NONE, "the lost controller's seat is free in the lobby")
 
 
-func test_reconnecting_while_paused_refreshes_the_pause_card() -> void:
+func test_a_new_pad_with_a_reused_id_must_claim_the_seat() -> void:
 	build_world()
 	game.seat_input.assign(1, SeatInput.Kind.KEYS, 1)
 	game.seat_input.assign(2, SeatInput.Kind.PAD, 7)
 	game.start_match()
 	await step(Game.COUNTDOWN + 0.2)
 	game._on_joy_connection_changed(7, false)
-	var changes := [0]
-	game.state_changed.connect(func(_s: Game.State) -> void: changes[0] += 1)
+	# The OS may hand the same id to a different controller.
 	game._on_joy_connection_changed(7, true)
-	check(changes[0] > 0, "the pause card is rebuilt to offer Resume")
+	check(game.seat_input.seat_of_pad(7) == 0, "a reconnected id does not silently take the seat")
+	check(game.seat_input.kind(2) == SeatInput.Kind.PAD, "the seat waits for a controller")

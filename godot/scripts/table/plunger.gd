@@ -69,6 +69,20 @@ func pull(active: bool) -> void:
 		release()
 
 
+## Stop drawing without firing; the plunger keeps its position.
+func hold() -> void:
+	_pulling = false
+
+
+## Back to rest at once, for a cleared table.
+func reset() -> void:
+	_pulling = false
+	_firing = false
+	compression = 0.0
+	_offset = 0.0
+	global_transform = _rest
+
+
 ## Fire with the current compression.
 func release() -> void:
 	_pulling = false
