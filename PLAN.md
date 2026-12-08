@@ -1,7 +1,34 @@
 # Quadricochet — end-to-end implementation plan
 
-Status: implementation in progress. The current checkout contains a playable greybox and experimental mechanisms, but has not passed the release gates; see §14 for evidence and outstanding work.
+Status: implementation in progress. The game is being ported to Godot with the Steam Deck as the primary target; §0 records that decision and overrides older sections where they conflict. The web build contains a playable greybox and experimental mechanisms, but has not passed the release gates; see §14 for evidence and outstanding work.
 Prepared: 27 November 2026. Working title: **Quadricochet**. Tagline: **Four corners. One machine.**
+
+## 0. Godot port, decided 2026-12-08
+
+The game is being ported from the TypeScript web build to Godot, in `godot/`. This section overrides the rest of the plan where they conflict; the older sections stay as the record of the web build until the port replaces it.
+
+**Why.** On the Steam Deck the web build ran in a sandboxed Flatpak Chrome with no working controller input, and its overhead greybox never looked like the concept art. The user chose to port, to make the Steam Deck the primary target, and to aim for the concept art, a densely populated real-world table, good lighting and deeper gameplay from the start.
+
+**Decisions.**
+
+- **Engine and target.** Godot 4.7.2, Forward+ renderer, GDScript. The primary build is the Linux x86_64 export for the Steam Deck (1280×800); `scripts/godot.sh` tests and exports it, and CI uploads it as an artifact. The web build keeps running until the port covers it, then it is retired.
+- **Players and controllers.** The simultaneous four-seat game stays. A Deck takes several controllers at once (its built-in pad plus Bluetooth or USB pads), so any mix of them fills the seats; pressing A on a controller takes the next free corner, and computer players fill only empty seats. Keyboard sets stay for desktop play.
+- **Art.** Follow `assets/source/concepts/concept-machine-v3.png` as drawn: navy lacquered playfield with cream pinstripes, enamel corner aprons in amber (triangle), teal (square), magenta (diamond) and green (circle), red rubber, chrome, starburst bumper caps, a lamp rosette at the centre. This supersedes the ivory 1960s direction in §7.1 for the table. Current visuals are procedural (shaders and generated meshes); the image-generation pipeline of §7 is not yet applied to the port.
+- **Table layout.** Two head-to-head machines side by side instead of the crowned four-corner basin of §3. A rounded ridge runs along x = 0 and each half falls at 6.5° toward its short end, where two lower playfields (one per seat) sit either side of a pair of shooter lanes. Every seat plays a real lower playfield with walls parallel to the fall line (flippers, slings, inlanes, outlanes, apron), faces the opponent at the far end of its row, and can send balls over the ridge or across the open centre into the other row. The 45° corner pockets tried first left dead triangles against the cabinet and could not fit real flipper geometry on the short sides. Hardware is authored once for seat 1 and reflected, as before.
+- **Camera.** Still fixed, centred and identical for every seat, but a straight-down perspective lens (42° field of view) instead of orthographic, so raised hardware reads as raised.
+- **Physics.** Jolt at 480 Hz with continuous collision on the balls. Flippers and plungers are kinematic bodies moved every tick, so the ball is struck by real contact. Bumper, sling and kicker coils apply their kick at the moment of contact. The bit-exact cross-runtime replay contract (§5, §9) is not ported; the port is deterministic only within one build on one machine, and replays are future work.
+
+**Port status.** The first slice (`godot/`) has the full table shell and corner hardware (two lower flippers and one upper flipper per seat, slingshots, inlanes and outlanes, a drop-target bank, three pop bumpers, a plunger lane), two ridge bumpers and the centre rosette; the rules of §2 for scoring, drains, attack credit, serving, staggered opening launches and the three-second serve timeout; ball search; a lobby where controllers join by pressing A; pause with a frozen resume countdown; controller-disconnect handling; computer players; results; and headless tests for geometry, rules and physics, including a 40-second four-computer soak.
+
+**Remaining, in order.**
+
+1. Visual pass: cabinet wood and side art, rubber rings and posts, sling plastics art, lamp inserts that follow game state, ball readability at Deck size.
+2. One clear-plastic ramp per corner, as on the concept, with spinners.
+3. Locks and two-ball multiball, ported from the web build's rules.
+4. Audio, from the existing draft sounds.
+5. Settings: remapping, volumes, computer difficulty, quality presets.
+6. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.
+7. Retire the web build: remove the TypeScript sources, npm tooling and web CI.
 
 ## 1. Purpose, provenance, and repository baseline
 
