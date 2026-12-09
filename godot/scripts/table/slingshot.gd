@@ -54,7 +54,9 @@ func setup(a: Vector2, b: Vector2, c: Vector2, rubber: Material, plastic: Standa
 	plastic_view.mesh = MeshKit.extrude(inset, HEIGHT + 0.006, HEIGHT + 0.002)
 	plastic_view.material_override = plastic
 	add_child(plastic_view)
-	for p in local:
+	# Clamp the clear cover between the post and a flared screw head.
+	for corner in inset:
+		var p := mid.lerp(corner, 0.77)
 		var post := MeshInstance3D.new()
 		var m := CylinderMesh.new()
 		m.top_radius = 0.004
@@ -64,6 +66,15 @@ func setup(a: Vector2, b: Vector2, c: Vector2, rubber: Material, plastic: Standa
 		post.position = Vector3(p.x, m.height * 0.5, p.y)
 		post.material_override = post_metal
 		add_child(post)
+		var washer := CylinderMesh.new()
+		washer.top_radius = 0.004
+		washer.bottom_radius = 0.0065
+		washer.height = 0.002
+		var head := MeshInstance3D.new()
+		head.mesh = washer
+		head.material_override = post_metal
+		head.position = Vector3(p.x, HEIGHT + 0.007, p.y)
+		add_child(head)
 
 
 func ball_hit(ball: Ball) -> void:

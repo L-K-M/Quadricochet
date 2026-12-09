@@ -135,7 +135,18 @@ func _build_cabinet() -> void:
 		# Steel band, raised a little above the ridge so it frames the glass.
 		var band := BoxMesh.new()
 		band.size = along * length + out.abs() * FRAME + Vector3(0, 0.03, 0)
-		_mesh(band, Transform3D(Basis.IDENTITY, out * (edge + WOOD + FRAME * 0.5) + Vector3(0, top - 0.015, 0)), palette.brushed)
+		var centre := out * (edge + WOOD + FRAME * 0.5)
+		_mesh(band, Transform3D(Basis.IDENTITY, centre + Vector3.UP * (top - 0.019)), palette.brushed)
+		# The pressed metal has a shallow crown across its width. Its
+		# changing normal breaks up the reflection from the overhead tubes.
+		var crown := CylinderMesh.new()
+		crown.height = length
+		crown.top_radius = FRAME * 0.5
+		crown.bottom_radius = FRAME * 0.5
+		crown.radial_segments = 20
+		var basis := Basis(Vector3.BACK, PI * 0.5) if horizontal else Basis(Vector3.RIGHT, PI * 0.5)
+		basis = basis.scaled(Vector3(1, 0.004 / (FRAME * 0.5), 1))
+		_mesh(crown, Transform3D(basis, centre + Vector3.UP * (top - 0.004)), palette.brushed)
 		# A folded inner edge catches a narrow highlight along the glass.
 		var lip := CylinderMesh.new()
 		lip.top_radius = 0.003

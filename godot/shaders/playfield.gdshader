@@ -87,7 +87,7 @@ void fragment() {
 	base += vec3(0.018) * wipe;
 	// Dust and grime settle along the rails where the ball never reaches.
 	float rail_dist = min(half_width - a.x, half_depth - a.y);
-	float grime = smoothstep(0.05, 0.006, rail_dist);
+	float grime = 1.0 - smoothstep(0.006, 0.05, rail_dist);
 	base *= 1.0 - 0.16 * grime * (1.0 - lines);
 	// Ball traffic burnishes the open lanes to a slightly deeper shine.
 	float traffic = smoothstep(0.5, 0.8, noise(p * 2.6 + 4.7));

@@ -95,6 +95,7 @@ func _gi_bulb(p: Vector3) -> void:
 	var bulb := OmniLight3D.new()
 	bulb.position = p
 	bulb.light_color = Color(1.0, 0.78, 0.5)
+	bulb.light_specular = 0.20
 	bulb.light_energy = 0.22
 	bulb.omni_range = 0.35
 	bulb.omni_attenuation = 1.6

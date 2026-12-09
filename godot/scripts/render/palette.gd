@@ -18,7 +18,7 @@ const RUBBER_RED := Color(0.62, 0.07, 0.06)
 
 var chrome: StandardMaterial3D
 var steel: StandardMaterial3D
-var brushed: StandardMaterial3D
+var brushed: ShaderMaterial
 var rubber: StandardMaterial3D
 var white_rubber: StandardMaterial3D
 var cream_plastic: StandardMaterial3D
@@ -36,10 +36,10 @@ var _plates := {}
 func _init() -> void:
 	chrome = _metal(Color(0.92, 0.92, 0.94), 0.12)
 	steel = _metal(Color(0.80, 0.80, 0.82), 0.17)
-	brushed = _metal(Color(0.55, 0.56, 0.58), 0.42)
-	brushed.anisotropy_enabled = true
-	brushed.anisotropy = 0.6
-	ball_steel = _metal(Color(0.95, 0.95, 0.97), 0.05)
+	brushed = ShaderMaterial.new()
+	brushed.shader = preload("res://shaders/brushed_steel.gdshader")
+	brushed.set_shader_parameter("playfield_half", Vector2(TableGeometry.HALF_WIDTH, TableGeometry.HALF_DEPTH))
+	ball_steel = _metal(Color(0.95, 0.95, 0.97), 0.10)
 	rubber = _plain(RUBBER_RED, 0.55)
 	rubber.clearcoat_enabled = true
 	rubber.clearcoat = 0.3

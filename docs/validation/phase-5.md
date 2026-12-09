@@ -296,3 +296,23 @@ U-shaped channel near the centre of each half of the table; its height reads
 only weakly in the overhead camera, which PLAN.md §3 asks to address with
 shading and supports in the production pass. Phone rendering of the ramps was
 not checked.
+
+### Godot cabinet and called shots, 2026-12-09
+
+The 1280×800 capture shows the first Score Attack hurry-up. The lower rail
+names the device and award. Amber inserts point at the bumper groups. The
+two live steel balls are just below the upper-left return ramp. The capture
+uses the Forward+ renderer on a Mac. [View the cabinet](screenshots/godot-hurry-up-1280x800.jpg).
+
+A 90-second simulation on Godot 4.7.2 used the normal computer reaction
+at each corner to drive the solo player's two shared flipper buttons.
+Before the coil and guide adjustments, the run recorded five bumper hits
+and 147 sling hits. One ball kept crossing the same pair of slings. After
+tuning, the same opening recorded 25 bumper hits, eight target hits,
+seven spinner turns, three hurry-ups and one jackpot. The regression
+fixtures cover that crossing and slow feeds at all eight lower pivots.
+
+The headless suite and Linux export ran with `scripts/godot.sh`. A keyboard
+input check entered Score Attack from the lobby, collected a bonus from a
+table switch, paused during its chime, resumed and returned to the lobby.
+Enjoyment, audio balance and four-controller play still need human testing.
