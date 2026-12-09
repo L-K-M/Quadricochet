@@ -193,3 +193,98 @@ func test_rail_keeps_the_bell_callout_while_another_seat_advances() -> void:
 	check(front._notice.begins_with("Teal woke the kraken"), "ordinary beats are called again once the reveal ends")
 	front.free()
 
+
+const DRESSING_LAYER := 1 << 19
+
+
+## The salvage toys are visual only, so they must never appear to pass
+## through a moving bat or a ball rolling on the playfield.
+func test_salvage_dressing_clears_flippers_and_rolling_balls() -> void:
+	build_world()
+	_add_dressing_probe()
+	await step(0.01)
+	var space := world.get_world_3d().direct_space_state
+	var hits := {}
+	for i in int(1.2 * Engine.physics_ticks_per_second):
+		for seat in TableGeometry.SEATS:
+			for f: Flipper in table.flippers[seat].values():
+				f.pressed = (i / 60) % 2 == 0
+		await tree.physics_frame
+		for seat in TableGeometry.SEATS:
+			for key: String in table.flippers[seat]:
+				var f: Flipper = table.flippers[seat][key]
+				for child in f.get_children():
+					if child is CollisionShape3D and _touches(space, child.shape, child.global_transform, DRESSING_LAYER):
+						hits["seat %d %s flipper" % [seat, key]] = true
+	for seat in TableGeometry.SEATS:
+		for f: Flipper in table.flippers[seat].values():
+			f.pressed = false
+	await step(0.2)
+
+	var probe := SphereShape3D.new()
+	probe.radius = TableGeometry.BALL_RADIUS - 0.0005
+	# [name, seat-local start (u, s), speed up the field]
+	var routes := [
+		["down the outer wall", Vector2(0.68, -(TableGeometry.ROW_HALF - TableGeometry.BALL_RADIUS - 0.001)), 0.0],
+		["down beside the ramp climb", Vector2(0.72, -0.205), 0.0],
+		["up the field inside the ramp", Vector2(0.48, -0.12), 1.6],
+		["up the spinner lane", Vector2(Table.RAMP_ENTRY_U - 0.08, Table.RAMP_ENTRY_S + 0.015), 2.3],
+	]
+	for route: Array in routes:
+		var balls := {}
+		for seat in TableGeometry.SEATS:
+			var at := TableGeometry.local_point(seat, route[1].x, route[1].y, TableGeometry.BALL_RADIUS + 0.001)
+			check(not _touches(space, probe, Transform3D(Basis.IDENTITY, at), 1),
+				"the %s start must not overlap table geometry at seat %d" % [route[0], seat])
+			var v: Vector2 = TableGeometry.inward(seat) * float(route[2])
+			balls[seat] = spawn_ball(at, Vector3(v.x, 0.0, v.y))
+		for i in int(2.0 * Engine.physics_ticks_per_second):
+			await tree.physics_frame
+			for seat: int in balls:
+				var ball: Ball = balls[seat]
+				if is_instance_valid(ball) and _touches(space, probe, Transform3D(Basis.IDENTITY, ball.global_position), DRESSING_LAYER):
+					hits["seat %d ball %s" % [seat, route[0]]] = true
+		for ball: Ball in balls.values():
+			if is_instance_valid(ball):
+				game.balls.erase(ball)
+				ball.queue_free()
+		await step(0.01)
+	check(hits.is_empty(), "salvage dressing intersects: %s" % ", ".join(PackedStringArray(hits.keys())))
+
+
+## A body on a layer no ball or sensor collides with, carrying the visual
+## salvage meshes, so shape queries can find overlaps.
+func _add_dressing_probe() -> void:
+	var faces := PackedVector3Array()
+	for seat in TableGeometry.SEATS:
+		var spinner: Spinner = table.spinners[seat]
+		for part in ["SalvageDriveFrame", "BrassPropeller"]:
+			var mi: MeshInstance3D = spinner.get_node(part)
+			_append_faces(faces, mi.mesh, mi.global_transform)
+		var ramp: Ramp = table.ramps[seat]
+		_append_faces(faces, ramp._dock_mesh, ramp.global_transform)
+		var beacon: MeshInstance3D = ramp.get_node("AmberBeacon")
+		_append_faces(faces, beacon.mesh, beacon.global_transform)
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	var body := StaticBody3D.new()
+	body.collision_layer = DRESSING_LAYER
+	body.collision_mask = 0
+	body.add_child(collider)
+	world.add_child(body)
+
+
+func _append_faces(out: PackedVector3Array, mesh: Mesh, xf: Transform3D) -> void:
+	for v in mesh.get_faces():
+		out.append(xf * v)
+
+
+func _touches(space: PhysicsDirectSpaceState3D, shape: Shape3D, xf: Transform3D, mask: int) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = xf
+	query.collision_mask = mask
+	return not space.intersect_shape(query, 1).is_empty()

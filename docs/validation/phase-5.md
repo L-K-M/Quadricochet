@@ -330,7 +330,7 @@ physics regression exercises the same switch order on the assembled table.
 The real-time shader traces from the steel ball into the pitched plywood and
 from the plywood to the current live spheres. The room reflection comes from
 a measured HDR panorama. A separate offline bake traced 15,925,248 diffuse
-visibility rays against 80,464 fixed triangles. To rebuild that map, run
+visibility rays against 78,304 fixed triangles. To rebuild that map, run
 `godot --headless --path godot --script ../scripts/bake-cabinet-occlusion.gd`.
 The generator, image prompt, retained artwork, checksums and panorama credit
 are recorded in the Godot section of the [asset manifest](../../assets/manifests/assets.json).

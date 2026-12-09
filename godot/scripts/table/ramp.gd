@@ -27,6 +27,9 @@ var _beacon: MeshInstance3D
 var _beacon_material: StandardMaterial3D
 var _beacon_origin := Vector3.ZERO
 var _beacon_basis := Basis.IDENTITY
+## The dock is batched into the table's static mesh after build; its own
+## mesh is kept so tests can check its clearance.
+var _dock_mesh: Mesh
 
 
 ## `points` are world xz centreline points, `heights` the floor height above
@@ -123,49 +126,49 @@ func _frame_box(parts: Array, size: Vector3, frame: Transform3D, local: Vector3)
 	parts.append(ToyArt.box_part(size, frame * local, frame.basis))
 
 
-## The salvage dock is visual dressing only. Its opening is 60 mm wide and
-## 46 mm tall, both well clear of the 27 mm ball and the existing trough;
-## collision and shot sensing are unchanged.
+## The salvage dock is visual dressing only. The entrance arch and the
+## beacon clamp to the trough's chrome rails, so nothing reaches down into
+## the trough or onto the playfield beside it where balls roll. Collision
+## and shot sensing are unchanged.
 func _build_salvage_dock(points: PackedVector2Array, heights: PackedFloat32Array, rail: Material) -> void:
 	var parts: Array = []
 	var portal := _path_frame(_path_sample(points, heights, 0.034))
 	_add_portal(parts, portal)
 	var dock := _path_frame(_path_sample(points, heights, 0.064))
 	_add_beacon_mast(parts, dock)
-	add_child(ToyArt.instance("SalvageDock", parts, rail))
+	var view := ToyArt.instance("SalvageDock", parts, rail)
+	_dock_mesh = view.mesh
+	add_child(view)
 	_build_beacon()
 
 
+## An arch over the entrance. Its posts sit on the wall rails, outside the
+## trough, and the lintel clears a ball on the floor by more than 20 mm.
 func _add_portal(parts: Array, frame: Transform3D) -> void:
+	var post_x := width * 0.5 + 0.003
 	for side: float in [-1.0, 1.0]:
-		var x := side * 0.034
-		_frame_box(parts, Vector3(0.018, 0.003, 0.018), frame, Vector3(x, 0.0015, 0.0))
-		_frame_box(parts, Vector3(0.008, 0.046, 0.010), frame, Vector3(x, 0.023, 0.0))
-		for y: float in [0.012, 0.027, 0.042]:
-			_frame_box(parts, Vector3(0.013, 0.004, 0.015), frame, Vector3(x, y, 0.0))
+		var x := side * post_x
+		_frame_box(parts, Vector3(0.006, 0.020, 0.010), frame, Vector3(x, WALL_HEIGHT + 0.010, 0.0))
+		_frame_box(parts, Vector3(0.010, 0.004, 0.013), frame, Vector3(x, WALL_HEIGHT + 0.012, 0.0))
 	# One deep lintel, with broad ribs projecting from it. The opening stays
 	# open; there are no slats or doors across the ball path.
-	_frame_box(parts, Vector3(0.076, 0.007, 0.010), frame, Vector3(0.0, 0.0495, 0.0))
-	for x: float in [-0.028, -0.014, 0.0, 0.014, 0.028]:
-		_frame_box(parts, Vector3(0.005, 0.009, 0.014), frame, Vector3(x, 0.0495, 0.0))
+	_frame_box(parts, Vector3(0.060, 0.007, 0.010), frame, Vector3(0.0, WALL_HEIGHT + 0.0235, 0.0))
+	for x: float in [-0.020, -0.010, 0.0, 0.010, 0.020]:
+		_frame_box(parts, Vector3(0.005, 0.009, 0.014), frame, Vector3(x, WALL_HEIGHT + 0.0235, 0.0))
 
 
 func _add_beacon_mast(parts: Array, frame: Transform3D) -> void:
-	# Negative local x is the inside of the ramp's U-turn, outside every
-	# ground lane and outside the trough wall. The plate and bollards make
-	# the mast read as a small dock fitting rather than a loose lamp.
+	# The beacon stands off the outer wall rail on a short arm, above the
+	# playfield lane that runs beside the climb toward the upper flipper.
 	var side := -1.0 if not TableGeometry.is_mirrored(TableGeometry.seat_at(frame.origin.x, frame.origin.z)) else 1.0
-	var mast_x := side * 0.048
-	_frame_box(parts, Vector3(0.028, 0.003, 0.030), frame, Vector3(mast_x + side * 0.005, 0.0015, 0.0))
-	parts.append(ToyArt.cylinder_part(0.0035, 0.045,
-		frame * Vector3(mast_x, 0.0225, 0.0), Vector3.UP, 10))
+	var clamp_x := side * (width * 0.5 + 0.003)
+	var mast_x := side * 0.034
+	_frame_box(parts, Vector3(0.006, 0.006, 0.016), frame, Vector3(clamp_x, WALL_HEIGHT + 0.001, 0.0))
+	_frame_box(parts, Vector3(0.010, 0.004, 0.008), frame, Vector3((clamp_x + mast_x) * 0.5, WALL_HEIGHT + 0.002, 0.0))
+	parts.append(ToyArt.cylinder_part(0.0035, 0.020,
+		frame * Vector3(mast_x, WALL_HEIGHT + 0.008, 0.0), Vector3.UP, 10))
 	parts.append(ToyArt.cylinder_part(0.0055, 0.003,
 		frame * Vector3(mast_x, 0.046, 0.0), Vector3.UP, 10))
-	for z: float in [-0.009, 0.009]:
-		parts.append(ToyArt.cylinder_part(0.0055, 0.011,
-			frame * Vector3(mast_x + side * 0.011, 0.0055, z), Vector3.UP, 10))
-		parts.append(ToyArt.cylinder_part(0.0065, 0.002,
-			frame * Vector3(mast_x + side * 0.011, 0.011, z), Vector3.UP, 10))
 	_beacon_origin = frame * Vector3(mast_x, 0.050, 0.0)
 	_beacon_basis = frame.basis
 

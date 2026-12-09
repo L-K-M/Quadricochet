@@ -21,7 +21,7 @@ const AXLE_HEIGHT := 0.034
 const SPIN_PER_SPEED := 22.0
 const FRICTION := 5.5
 const PROPELLER_RATIO := 0.42
-const PROPELLER_CENTER := Vector3(-0.049, 0.047, 0.0)
+const PROPELLER_CENTER := Vector3(0.044, 0.053, 0.0)
 
 var _plate: MeshInstance3D
 var _propeller: MeshInstance3D
@@ -63,27 +63,29 @@ func setup(p: Vector2, along: Vector2, metal: Material, plate: Material) -> void
 	_pose()
 
 
-## The original axle posts plus a compact right-angle drive housing for the
-## brass marine propeller. Everything outside the moving blades is one mesh.
+## The wire posts carry the axle. The axle runs on through the inner post
+## into a compact right-angle drive for the brass marine propeller. The
+## drive hangs above ball and flipper height, so nothing stands beside the
+## lane or in the upper flipper's stroke.
 func _build_salvage_frame(metal: Material) -> void:
-	var parts: Array = []
+	var posts: Array = []
 	for side: float in [-1.0, 1.0]:
 		var height := AXLE_HEIGHT + 0.004
-		parts.append(ToyArt.cylinder_part(0.0018, height,
+		posts.append(ToyArt.cylinder_part(0.0018, height,
 			Vector3(side * (PLATE_WIDTH * 0.5 + 0.004), height * 0.5, 0.0), Vector3.UP, 8))
-	# A broad foot and gearbox make the toy readable without entering the lane.
-	parts.append(ToyArt.box_part(Vector3(0.020, 0.003, 0.016), Vector3(-0.049, 0.0015, 0.0)))
-	parts.append(ToyArt.cylinder_part(0.004, 0.037, Vector3(-0.049, 0.0185, 0.0), Vector3.UP, 10))
-	parts.append(ToyArt.box_part(Vector3(0.014, 0.010, 0.014), Vector3(-0.049, 0.040, 0.0)))
-	parts.append(ToyArt.cylinder_part(0.0025, 0.020, Vector3(-0.036, AXLE_HEIGHT, 0.0), Vector3.RIGHT, 8))
+	add_child(ToyArt.instance("AxlePosts", posts, metal))
+	var parts: Array = []
+	parts.append(ToyArt.cylinder_part(0.0025, 0.012, Vector3(0.032, AXLE_HEIGHT, 0.0), Vector3.RIGHT, 8))
+	parts.append(ToyArt.box_part(Vector3(0.012, 0.012, 0.014), Vector3(PROPELLER_CENTER.x, AXLE_HEIGHT + 0.006, 0.0)))
+	parts.append(ToyArt.cylinder_part(0.003, 0.006, Vector3(PROPELLER_CENTER.x, AXLE_HEIGHT + 0.015, 0.0), Vector3.UP, 10))
 	var frame := ToyArt.instance("SalvageDriveFrame", parts, metal)
 	frame.scale.x = _art_side
 	add_child(frame)
 
 
 ## Three broad brass blades in a horizontal plane. Their silhouette is large
-## enough to read from the fixed full-table camera, and the assembly stays
-## outside the sensor and ball lane.
+## enough to read from the fixed full-table camera. They turn clear of the
+## spinning plate and above any rolling ball.
 func _build_propeller() -> void:
 	var parts: Array = []
 	parts.append(ToyArt.cylinder_part(0.0026, 0.010, Vector3.ZERO, Vector3.UP, 10))
