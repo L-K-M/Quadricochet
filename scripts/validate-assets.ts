@@ -280,19 +280,48 @@ function hdrInfo(bytes: Buffer): ImageSize | null {
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
-function rejectSymlinks(dir: string, root: string, errors: string[]): void {
+function rejectSymlinks(
+  dir: string,
+  root: string,
+  errors: string[],
+  label = "public",
+): void {
   if (!existsSync(dir)) return;
   if (lstatSync(dir).isSymbolicLink()) {
-    errors.push(`public: symbolic link is not allowed: ${relative(root, dir)}`);
+    errors.push(
+      `${label}: symbolic link is not allowed: ${relative(root, dir)}`,
+    );
     return;
   }
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = resolve(dir, entry.name),
       name = relative(root, path);
     if (lstatSync(path).isSymbolicLink())
-      errors.push(`public: symbolic link is not allowed: ${name}`);
-    else if (entry.isDirectory()) rejectSymlinks(path, root, errors);
+      errors.push(`${label}: symbolic link is not allowed: ${name}`);
+    else if (entry.isDirectory()) rejectSymlinks(path, root, errors, label);
   }
+}
+
+/** References name their role and a retained file inside the repository. */
+function checkReferences(
+  root: string,
+  a: Entry,
+  error: (message: string) => void,
+): void {
+  if (!Array.isArray(a.references)) {
+    error("references must be an array with explicit roles");
+    return;
+  }
+  for (const ref of a.references)
+    if (
+      !ref ||
+      typeof ref !== "object" ||
+      !["style-reference", "edit-target", "layout-constraint"].includes(
+        String((ref as Entry).role),
+      ) ||
+      !confinedFile(root, ".", (ref as Entry).path)
+    )
+      error("invalid reference path or role");
 }
 
 function listFiles(dir: string): string[] {
@@ -595,6 +624,7 @@ export function validateAssets(
     runtimeInodes.add(inode);
   };
   rejectSymlinks(resolve(root, "public"), root, errors);
+  rejectSymlinks(resolve(root, GODOT_ART), root, errors, "godot");
   for (const item of assets) {
     if (!item || typeof item !== "object" || Array.isArray(item)) {
       errors.push("manifest: asset must be an object");
@@ -669,20 +699,7 @@ export function validateAssets(
       for (const source of a.sourcePaths)
         if (!confinedFile(root, ".", source))
           error(`missing or unsafe source path: ${String(source)}`);
-    if (!Array.isArray(a.references))
-      error("references must be an array with explicit roles");
-    else
-      for (const ref of a.references) {
-        if (
-          !ref ||
-          typeof ref !== "object" ||
-          !["style-reference", "edit-target", "layout-constraint"].includes(
-            String((ref as Entry).role),
-          ) ||
-          !confinedFile(root, ".", (ref as Entry).path)
-        )
-          error("invalid reference path or role");
-      }
+    checkReferences(root, a, error);
     if (
       nonempty(a.generator) &&
       /imagegen/i.test(a.generator) &&
@@ -871,6 +888,7 @@ export function validateAssets(
       !confinedFile(root, ".", a.promptPath)
     )
       error("image generation requires a retained prompt path");
+    checkReferences(root, a, error);
     if (a.sourceUrl !== undefined) {
       if (!httpsUrl(a.sourceUrl)) error("sourceUrl must be an https URL");
       if (!httpsUrl(a.licenseUrl))

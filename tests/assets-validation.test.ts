@@ -145,6 +145,7 @@ function godotFixture() {
     revision: 1,
     byteBudget: 4096,
     sourcePaths: ["assets/source/original.wav"],
+    references: [],
     sourceSha256: sha256(
       readFileSync(join(f.root, "assets/source/original.wav")),
     ),
@@ -836,6 +837,53 @@ describe("Godot asset validation", () => {
       );
     } finally {
       f.close();
+    }
+  });
+
+  it("rejects symlinks under godot/art and invalid Godot references", () => {
+    const f = godotFixture();
+    try {
+      mkdirSync(join(f.root, "elsewhere"));
+      writeFileSync(join(f.root, "elsewhere/hidden.png"), tinyPng());
+      symlinkSync(
+        join(f.root, "elsewhere/hidden.png"),
+        join(f.root, "godot/art/linked.png"),
+      );
+      symlinkSync(join(f.root, "elsewhere"), join(f.root, "godot/art/linked"));
+      const errors = messages(f.root, [f.record]);
+      expect(errors).toContain(
+        "godot: symbolic link is not allowed: godot/art/linked.png",
+      );
+      expect(errors).toContain(
+        "godot: symbolic link is not allowed: godot/art/linked",
+      );
+    } finally {
+      f.close();
+    }
+    const g = godotFixture();
+    try {
+      expect(messages(g.root, [{ ...g.record, references: "nope" }])).toContain(
+        "references must be an array with explicit roles",
+      );
+      for (const reference of [
+        { role: "not-a-role", path: "assets/source/original.wav" },
+        { role: "style-reference", path: "../escape.png" },
+      ])
+        expect(
+          messages(g.root, [{ ...g.record, references: [reference] }]),
+        ).toContain("invalid reference path or role");
+      expect(
+        messages(g.root, [
+          {
+            ...g.record,
+            references: [
+              { role: "style-reference", path: "assets/source/original.wav" },
+            ],
+          },
+        ]),
+      ).toBe("");
+    } finally {
+      g.close();
     }
   });
 
