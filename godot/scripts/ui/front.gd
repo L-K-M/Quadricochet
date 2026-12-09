@@ -22,6 +22,7 @@ var _courier: FontFile
 var _shrikhand: FontFile
 var _seat_labels := {}
 var _seat_cards := {}
+var _salvage_shots := {}
 var _lock_labels := {}
 var _rail: PanelContainer
 var _rail_text: Label
@@ -57,6 +58,14 @@ func setup(p_game: Game, p_camera: Camera3D) -> void:
 	add_child(_popups)
 	for seat in TableGeometry.SEATS:
 		_seat_labels[seat] = _make_apron_score(seat)
+		var shot := _label("", _oswald_bold, 14, CREAM)
+		shot.add_theme_color_override("font_outline_color", INK)
+		shot.add_theme_constant_override("outline_size", 3)
+		shot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		shot.position = Vector2(0, 33)
+		shot.size.x = 110
+		_seat_labels[seat].add_child(shot)
+		_salvage_shots[seat] = shot
 		_seat_cards[seat] = _make_seat_card(seat)
 		var lock_hint := _label("", _oswald_bold, 16, CREAM)
 		lock_hint.add_theme_color_override("font_outline_color", INK)
@@ -78,6 +87,7 @@ func setup(p_game: Game, p_camera: Camera3D) -> void:
 	_card = _make_card()
 	game.state_changed.connect(func(_s: Game.State) -> void: _refresh())
 	game.scored.connect(_on_scored)
+	game.salvage_beat.connect(_on_salvage)
 	game.recovered.connect(_on_recovered)
 	_refresh()
 
@@ -274,7 +284,7 @@ func _refresh() -> void:
 		_seat_labels[seat].visible = not lobby and not score_attack and (game.solo_seat == 0 or game.solo_seat == seat)
 	_timer_plate.visible = not lobby and not (score_attack and s == Game.State.RESULTS)
 	_attack_goals.visible = score_attack
-	_ball_markers.visible = s == Game.State.PLAYING and game.solo_seat == 0
+	_ball_markers.visible = s == Game.State.PLAYING
 	_clear_card()
 	if lobby or s == Game.State.COUNTDOWN:
 		_notice = ""
@@ -289,7 +299,7 @@ func _refresh() -> void:
 			var ok := game.seat_input.humans() > 0
 			_card_action("Menu", "Enter", "Start a 3-minute match", _start_match, ok)
 			_card_action("X", "X", "Score Attack · 90 seconds", _start_score_attack)
-			_card_line("Flip all four corners. Complete three goals for +%s, or shoot the lit arrows for a timed bonus." % _fmt(MatchRules.JACKPOT_POINTS), 16)
+			_card_line("Spin the sonar, drop a target, then shoot a ramp to raise the diving bell for +%s." % _fmt(MatchRules.SALVAGE_JACKPOT_POINTS), 16)
 			_card_action("Y", "P", "Practice alone, untimed", _start_practice, ok)
 		Game.State.PAUSED:
 			_card_title("Paused")
@@ -314,7 +324,7 @@ func _show_results() -> void:
 		var drains := 0
 		for count: int in game.rules.drains.values():
 			drains += count
-		_card_line("%d jackpots     %d/%d hurry-ups     %d drains" % [game.rules.jackpots, game.rules.hurry_collections, MatchRules.HURRY_SHOTS.size(), drains])
+		_card_line("%d salvages · %d jackpots · %d/%d hurry-ups · %d drains" % [game.rules.salvage_jackpot_total, game.rules.jackpots, game.rules.hurry_collections, MatchRules.HURRY_SHOTS.size(), drains])
 	else:
 		var w := game.rules.winners()
 		var names := []
@@ -343,6 +353,8 @@ func _process(delta: float) -> void:
 		var p := camera.unproject_position(apron)
 		var l: Label = _seat_labels[seat]
 		l.text = _fmt(game.rules.scores[seat])
+		var step := game.rules.salvage_next_stage(seat)
+		_salvage_shots[seat].text = GOAL_NAMES[MatchRules.SALVAGE_STAGE_SHOTS[step]].to_upper()
 		l.position = p - l.size * 0.5
 		var lock_hint: Label = _lock_labels[seat]
 		var lock: LockCycle = game.locks[seat]
@@ -360,7 +372,7 @@ func _process(delta: float) -> void:
 		var lines := _seat_status(seat)
 		(card.find_child("Status", true, false) as Label).text = lines[0]
 		(card.find_child("Hint", true, false) as Label).text = lines[1]
-	var top := camera.unproject_position(Vector3(0, 0.1, -TableGeometry.HALF_DEPTH - 0.035))
+	var top := camera.unproject_position(Vector3(0, Table.GLASS_Y, -TableGeometry.HALF_DEPTH - 0.035))
 	_update_rail(size)
 	_update_timer()
 	_timer_plate.size = _timer_plate.get_combined_minimum_size()
@@ -404,6 +416,9 @@ func _update_rail(view: Vector2) -> void:
 		_rail_text.text = _notice
 	elif called != &"":
 		_rail_text.text = "Hurry-up   ·   %s   +%s" % [GOAL_NAMES[called], _fmt(game.rules.hurry_value())]
+	elif game.solo_seat != 0:
+		var next := game.rules.salvage_progress_for_hud(game.solo_seat)
+		_rail_text.text = "%s   ·   Shoot the %s" % [next.stage_name, GOAL_NAMES[next.shot].to_lower()]
 	elif game.rules.mode == MatchRules.Mode.COMPETITIVE and not game.rules.ledger.is_empty():
 		var leaders := game.rules.winners()
 		if leaders.size() == 1:
@@ -419,7 +434,7 @@ func _update_rail(view: Vector2) -> void:
 		_rail.visible = false
 		return
 	_rail.reset_size()
-	var bottom := camera.unproject_position(Vector3(0, 0.1, TableGeometry.HALF_DEPTH + 0.065))
+	var bottom := camera.unproject_position(Vector3(0, Table.GLASS_Y, TableGeometry.HALF_DEPTH + 0.04))
 	_rail.position = Vector2((view.x - _rail.size.x) * 0.5, minf(view.y - _rail.size.y - 2, bottom.y - _rail.size.y * 0.5))
 
 
@@ -448,14 +463,20 @@ func _solo_input_hint() -> String:
 
 func _draw_ball_markers() -> void:
 	for ball in game.balls:
-		if ball.controller == 0 or ball.freeze:
+		if ball.freeze:
+			continue
+		# Mark a ball under the elevated bell even before it has an owner.
+		var below_bell := Vector2(ball.position.x, ball.position.z).length_squared() < 0.19 * 0.19
+		if (game.solo_seat != 0 or ball.controller == 0) and not below_bell:
 			continue
 		var at := camera.unproject_position(ball.global_position)
 		var edge := camera.unproject_position(ball.global_position + Vector3.RIGHT * TableGeometry.BALL_RADIUS)
 		var radius := at.distance_to(edge) + 2.0
-		var color: Color = Palette.SEAT_COLORS[ball.controller].lightened(0.25)
+		var color: Color = Palette.SEAT_COLORS.get(ball.controller, CREAM).lightened(0.25)
 		_ball_markers.draw_arc(at, radius, 0.0, TAU, 24, INK, 3.5, true)
 		_ball_markers.draw_arc(at, radius, 0.0, TAU, 24, color, 1.7, true)
+		if game.solo_seat != 0 or ball.controller == 0:
+			continue
 		_ball_markers.draw_string_outline(_oswald_bold, at + Vector2(radius + 2.0, 4.0), str(ball.controller), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, INK)
 		_ball_markers.draw_string(_oswald_bold, at + Vector2(radius + 2.0, 4.0), str(ball.controller), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
 
@@ -470,6 +491,17 @@ func _seat_status(seat: int) -> Array:
 			var keys := _key_names(int(info["device"]))
 			return ["Keyboard %s %s, launch %s" % keys, "Press %s again to leave" % keys[2]]
 	return ["Open", "The computer plays here unless someone joins"]
+
+
+func _on_salvage(seat: int, stage: StringName, final: bool, expires: float) -> void:
+	var who: String = Palette.SEAT_NAMES[seat]
+	if final:
+		_notice = "%s raised the bell   +%s" % [who, _fmt(MatchRules.SALVAGE_JACKPOT_POINTS)]
+	elif stage == &"find_wreck":
+		_notice = "%s found the wreck   ·   Drop a target" % who
+	else:
+		_notice = "%s woke the kraken   ·   Shoot a ramp" % who
+	_notice_until = expires
 
 
 func _on_scored(seat: int, points: int, reason: StringName, at: Vector3) -> void:
@@ -488,7 +520,7 @@ func _on_scored(seat: int, points: int, reason: StringName, at: Vector3) -> void
 		return
 	var prefix: String = {
 		&"drain": "Drain ", &"ramp": "Ramp ",
-		&"bank": "Bank ", &"spinner": "Spin ", &"jackpot": "Jackpot ",
+		&"bank": "Bank ", &"spinner": "Spin ", &"jackpot": "Jackpot ", &"salvage_jackpot": "Salvage ",
 	}.get(reason, "")
 	# A freely spinning plate can score several turns at the same spot.
 	# Keep one running total there so successive numerals stay readable.
@@ -505,7 +537,7 @@ func _on_scored(seat: int, points: int, reason: StringName, at: Vector3) -> void
 		return
 	_popup(prefix + ("+" if points > 0 else "") + _fmt(points),
 		Palette.SEAT_COLORS[seat].lightened(0.35) if points > 0 else Color(1.0, 0.45, 0.4), at,
-		26.0 if reason in [&"jackpot", &"bank"] else 0.0)
+		26.0 if reason in [&"jackpot", &"bank", &"salvage_jackpot"] else 0.0)
 
 
 ## A stuck ball was lifted off; say where it went so it does not just vanish.

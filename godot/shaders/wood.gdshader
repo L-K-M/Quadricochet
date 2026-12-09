@@ -3,8 +3,8 @@ shader_type spatial;
 // pores drawn from world position, so the pattern survives the static
 // batching merge and stays continuous along each cabinet rail.
 
-uniform vec3 wood_dark : source_color = vec3(0.16, 0.085, 0.04);
-uniform vec3 wood_light : source_color = vec3(0.38, 0.23, 0.12);
+uniform vec3 wood_dark : source_color = vec3(0.064, 0.031, 0.020);
+uniform vec3 wood_light : source_color = vec3(0.27, 0.14, 0.07);
 
 varying vec3 world_pos;
 
@@ -33,7 +33,8 @@ void fragment() {
 	// the corners.
 	float zrail = step(1.19, abs(world_pos.x)) * step(abs(world_pos.z), 0.66);
 	float along = mix(world_pos.x, world_pos.z, zrail);
-	float across = mix(world_pos.z, world_pos.x, zrail);
+	float across = mix(world_pos.z, world_pos.x, zrail) + world_pos.y;
+	across += 0.006 * sin(along * 13.0 + 1.8 * sin(along * 4.0));
 
 	// Long fibrous streaks: slow variation along the grain, fast across it.
 	float streak = noise(vec2(along * 4.0, across * 130.0));
@@ -55,6 +56,6 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = 0.42 + pore * 0.2 + rub * 0.18;
 	SPECULAR = 0.4;
-	CLEARCOAT = 0.35;
+	CLEARCOAT = 0.16;
 	CLEARCOAT_ROUGHNESS = 0.16 + rub * 0.25;
 }

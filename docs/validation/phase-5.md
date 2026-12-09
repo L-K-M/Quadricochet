@@ -316,3 +316,21 @@ The headless suite and Linux export ran with `scripts/godot.sh`. A keyboard
 input check entered Score Attack from the lobby, collected a bonus from a
 table switch, paused during its chime, resumed and returned to the lobby.
 Enjoyment, audio balance and four-controller play still need human testing.
+
+### Midnight Salvage, 2026-12-09
+
+The [full-table capture](screenshots/midnight-salvage-deck-size.jpg) shows the
+3,000-point diving-bell award in Score Attack. The [closer view](screenshots/midnight-salvage-detail.jpg)
+uses an inspection camera to show its brass porthole, moving iris and articulated
+kraken. Both came from the running Godot scene. The capture gives two balls
+repeatable incoming trajectories. One winds the spinner and enters the ramp.
+The other drops a target before the first returns through the ramp exit. The
+physics regression exercises the same switch order on the assembled table.
+
+The real-time shader traces from the steel ball into the pitched plywood and
+from the plywood to the current live spheres. The room reflection comes from
+a measured HDR panorama. A separate offline bake traced 15,925,248 diffuse
+visibility rays against 80,464 fixed triangles. To rebuild that map, run
+`godot --headless --path godot --script ../scripts/bake-cabinet-occlusion.gd`.
+The generator, image prompt, retained artwork, checksums and panorama credit
+are recorded in the Godot section of the [asset manifest](../../assets/manifests/assets.json).

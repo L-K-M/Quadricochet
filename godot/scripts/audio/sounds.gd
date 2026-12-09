@@ -23,6 +23,9 @@ const LEVELS := {
 ## Pitch-shifting the one shipped chime stands in for separate struck chime
 ## bars. Each entry is [seconds into the pattern, gain dB, pitch].
 const CHIME_PATTERNS := {
+	&"sonar": [[0.0, -2.0, 1.40], [0.32, -9.0, 1.40]],
+	&"kraken": [[0.0, 2.0, 0.62], [0.19, 0.0, 0.78]],
+	&"salvage_jackpot": [[0.0, 0.0, 0.70], [0.21, 1.0, 0.88], [0.40, 2.0, 1.05], [0.76, 3.0, 1.40]],
 	&"jackpot": [
 		[0.0, 0.0, 0.82], [0.11, 1.0, 0.92], [0.22, 2.0, 1.04], [0.36, 3.0, 1.20],
 	],
@@ -59,6 +62,9 @@ func setup(p_game: Game, p_table: Table) -> void:
 		var p := _player()
 		_voices.append(p)
 	game.state_changed.connect(_on_game_state)
+	game.salvage_beat.connect(func(_seat: int, stage: StringName, final: bool, _until: float) -> void:
+		if not final:
+			_queue_chime(&"sonar" if stage == &"find_wreck" else &"kraken", TableGeometry.surface_point(Vector2.ZERO)))
 	game.scored.connect(func(_seat: int, _points: int, reason: StringName, at: Vector3) -> void:
 		if CHIME_PATTERNS.has(reason):
 			_queue_chime(reason, at))

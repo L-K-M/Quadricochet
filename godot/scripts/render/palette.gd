@@ -23,7 +23,8 @@ var rubber: StandardMaterial3D
 var white_rubber: StandardMaterial3D
 var cream_plastic: StandardMaterial3D
 var clear_plastic: StandardMaterial3D
-var ball_steel: StandardMaterial3D
+var ball_steel: ShaderMaterial
+var glass: ShaderMaterial
 var hole: StandardMaterial3D
 var wood: ShaderMaterial
 ## Cream silkscreen ink for printed lines on the playfield.
@@ -39,7 +40,12 @@ func _init() -> void:
 	brushed = ShaderMaterial.new()
 	brushed.shader = preload("res://shaders/brushed_steel.gdshader")
 	brushed.set_shader_parameter("playfield_half", Vector2(TableGeometry.HALF_WIDTH, TableGeometry.HALF_DEPTH))
-	ball_steel = _metal(Color(0.95, 0.95, 0.97), 0.10)
+	ball_steel = ShaderMaterial.new()
+	ball_steel.shader = preload("res://shaders/pinball_steel.gdshader")
+	glass = ShaderMaterial.new()
+	glass.shader = preload("res://shaders/cabinet_glass.gdshader")
+	glass.render_priority = 10
+	glass.set_shader_parameter("room_light", preload("res://art/foundry.hdr"))
 	rubber = _plain(RUBBER_RED, 0.55)
 	rubber.clearcoat_enabled = true
 	rubber.clearcoat = 0.3
@@ -62,6 +68,12 @@ func _init() -> void:
 	ink = _plain(CREAM, 0.35)
 	playfield = ShaderMaterial.new()
 	playfield.shader = load("res://shaders/playfield.gdshader")
+	for m: ShaderMaterial in [ball_steel, playfield]:
+		m.set_shader_parameter("room_light", preload("res://art/foundry.hdr"))
+		m.set_shader_parameter("printed_ink", preload("res://art/midnight-salvage.webp"))
+		m.set_shader_parameter("board_half", Vector2(TableGeometry.HALF_WIDTH, TableGeometry.HALF_DEPTH))
+		m.set_shader_parameter("board_pitch", TableGeometry.PITCH)
+		m.set_shader_parameter("ridge_radius", TableGeometry.RIDGE_ROUNDING)
 	_cap_shader = load("res://shaders/bumper_cap.gdshader")
 
 

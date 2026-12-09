@@ -45,17 +45,24 @@ var spinners := {}
 var inserts := {}
 ## Amber shot arrows share one bulb circuit per device type across the table.
 var shot_lamps := {}
+var diving_bell: DivingBell
 var balls_provider: Callable
+var _lamp_glass: StandardMaterial3D
 
 
 func build(p_palette: Palette) -> void:
 	palette = p_palette
+	_lamp_glass = palette.insert(Color(1.0, 0.72, 0.38))
+	_lamp_glass.emission_energy_multiplier = 1.8
 	add_child(Playfield.new(palette.playfield))
 	_build_cabinet()
 	for seat in TableGeometry.SEATS:
 		_build_corner(seat)
 	_build_centre()
-	Batcher.merge_static(self, palette.static_materials() + shot_lamps.values())
+	Batcher.merge_static(self, palette.static_materials() + shot_lamps.values() + [_lamp_glass])
+	diving_bell = DivingBell.new()
+	add_child(diving_bell)
+	diving_bell.build()
 
 
 # --- helpers ---------------------------------------------------------------
@@ -124,7 +131,7 @@ func _build_cabinet() -> void:
 	# bolts, with a strip of the wooden cabinet showing inside it.
 	const FRAME := 0.075
 	const WOOD := 0.016
-	var top := TableGeometry.surface_height(0.0, 0.0) + 0.03
+	var top := GLASS_Y + 0.008
 	for side in 4:
 		var horizontal := side < 2
 		var sign := -1.0 if side % 2 == 0 else 1.0
@@ -165,16 +172,43 @@ func _build_cabinet() -> void:
 		var bolts := 9 if horizontal else 5
 		for i in bolts:
 			var t := lerpf(-0.5, 0.5, float(i) / float(bolts - 1)) * (length - FRAME)
+			if horizontal and absf(t - (-0.64 if sign < 0.0 else 0.65)) < 0.205:
+				continue
 			var at := along * t + out * (edge + WOOD + FRAME * 0.5) + Vector3.UP * top
 			_screw(Transform3D(Basis.IDENTITY, at), i * 1.73 + side)
+	# Bulbs are recessed into each long wall above the playfield.
+	for x: float in [-0.95, 0.0, 0.95]:
+		for side: float in [-1.0, 1.0]:
+			var y := TableGeometry.surface_height(x, side * d) + 0.085
+			var wall := Transform3D(Basis(Vector3.RIGHT, -side * PI * 0.5), Vector3(x, y, side * d))
+			var bezel := CylinderMesh.new()
+			bezel.top_radius = 0.019
+			bezel.bottom_radius = 0.023
+			bezel.height = 0.006
+			bezel.radial_segments = 20
+			_mesh(bezel, wall, palette.brushed)
+			var lens := SphereMesh.new()
+			lens.radius = 0.015
+			lens.height = 0.017
+			lens.is_hemisphere = true
+			lens.radial_segments = 16
+			lens.rings = 5
+			_mesh(lens, wall.translated_local(Vector3.UP * 0.003), _lamp_glass)
+	_cabinet_plate("MIDNIGHT SALVAGE", Vector3(-0.64, top + 0.001, -d - WOOD - FRAME * 0.5), 0.40)
+	_cabinet_plate("SPINNER  •  TARGET  •  RAMP", Vector3(0.65, top + 0.001, d + WOOD + FRAME * 0.5), 0.39)
 	# Corner brackets over the band joints.
 	for cx: float in [-1.0, 1.0]:
 		for cz: float in [-1.0, 1.0]:
 			var bracket := BoxMesh.new()
 			bracket.size = Vector3(FRAME + 0.02, 0.008, FRAME + 0.02)
 			var at := Vector3(cx * (w + WOOD + FRAME * 0.5), top + 0.004, cz * (d + WOOD + FRAME * 0.5))
-			_mesh(bracket, Transform3D(Basis.IDENTITY, at), palette.steel)
-	# Protective glass: a collision ceiling only; it is not drawn.
+			_mesh(bracket, Transform3D(Basis.IDENTITY, at), palette.brushed)
+			_screw(Transform3D(Basis.IDENTITY, at + Vector3(-cx * 0.017, 0.005, -cz * 0.017)), cx + cz)
+	# The cover meets the steel lip at the top of the wooden cabinet.
+	var pane := PlaneMesh.new()
+	pane.size = Vector2(w * 2.0, d * 2.0)
+	var glazing := _mesh(pane, Transform3D(Basis.IDENTITY, Vector3.UP * (GLASS_Y + 0.005)), palette.glass)
+	glazing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var glass := StaticBody3D.new()
 	var glass_box := BoxShape3D.new()
 	glass_box.size = Vector3(2.0 * w + 0.2, 0.02, 2.0 * d + 0.2)
@@ -183,6 +217,24 @@ func _build_cabinet() -> void:
 	glass.add_child(glass_collider)
 	glass.position.y = GLASS_Y
 	add_child(glass)
+
+
+## Enamel legend bolted to the steel surround.
+func _cabinet_plate(legend: String, at: Vector3, width: float) -> void:
+	var back := BoxMesh.new()
+	back.size = Vector3(width, 0.003, 0.048)
+	_mesh(back, Transform3D(Basis.IDENTITY, at), palette.hole)
+	for side: float in [-1.0, 1.0]:
+		_screw(Transform3D(Basis.IDENTITY, at + Vector3(side * (width * 0.5 - 0.015), 0.002, 0)), side)
+	var label := Label3D.new()
+	label.font = preload("res://fonts/oswald-latin-600-normal.woff2")
+	label.text = legend
+	label.font_size = 48
+	label.pixel_size = 0.00058
+	label.modulate = Color(0.89, 0.79, 0.59)
+	label.outline_size = 0
+	label.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), at + Vector3.UP * 0.003)
+	add_child(label)
 
 
 ## Slotted, bevelled head raised from the mounting surface.

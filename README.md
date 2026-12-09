@@ -34,6 +34,8 @@ for a 2,000-point jackpot. Four times a run, amber arrows light beside a
 called shot. Hit it to collect the value on the lower rail before it counts
 down to zero. Your best completed run is saved locally.
 
+**Midnight Salvage** is the adventure on the native table. Spin the sonar to find the wreck, drop a target to wake the kraken, then shoot a ramp to raise the bell for 3,000 points. In a match, the shot below each score shows what that player needs next. Each corner keeps its own progress.
+
 ## Web build
 
 Quadricochet is a browser-delivered four-corner multiplayer pinball game: one

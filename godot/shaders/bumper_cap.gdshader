@@ -25,12 +25,14 @@ void fragment() {
 	float edge_band = smoothstep(0.94, 0.97, r);
 	vec3 col = mix(cream, burst, max(in_burst, edge_band));
 	col = mix(col, vec3(0.8), hub);
-	ALBEDO = col;
+	float bevel = 1.0 - smoothstep(0.61, 1.0, r);
+	ALBEDO = col * (0.58 + bevel * 0.42);
 	// Fine concentric flutes in the clear outer lens catch the room lights.
 	float rim = smoothstep(0.79, 1.0, r);
 	ROUGHNESS = mix(0.25, 0.26 + 0.12 * cos(r * 120.0), rim);
-	CLEARCOAT = 0.6;
+	CLEARCOAT = 0.68;
+	CLEARCOAT_ROUGHNESS = 0.14;
 	// The lamp under the translucent cap shows through the cream.
-	EMISSION = cream * glow * glow * (1.0 - in_burst) * 0.6;
+	EMISSION = cream * glow * glow * (1.0 - in_burst) * 0.44;
 	BACKLIGHT = vec3(0.4) * glow;
 }

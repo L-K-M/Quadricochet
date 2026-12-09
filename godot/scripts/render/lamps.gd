@@ -15,6 +15,7 @@ const ON := 3.2
 var table: Table
 var game: Game
 var _time := 0.0
+var _bell_stage := 0
 var _bank_flash := {1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0}
 
 
@@ -29,6 +30,19 @@ func setup(p_table: Table, p_game: Game) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	var age := game.rules.elapsed
+	var next_stage := 0
+	if game.state == Game.State.PLAYING:
+		var show := game.rules.salvage_hero()
+		if not show.is_empty():
+			next_stage = int(show.step) + 1
+			age = MatchRules.SALVAGE_SHOW_SECONDS - float(show.remaining)
+		else:
+			next_stage = game.rules.salvage_steps.values().max()
+	if game.state not in [Game.State.PAUSED, Game.State.RESUMING]:
+		if next_stage != 0 or _bell_stage != 0:
+			table.diving_bell.set_progress(next_stage, age)
+		_bell_stage = next_stage
 	var called := game.rules.hurry_shot()
 	for kind in table.shot_lamps:
 		_light(table.shot_lamps[kind], 1.0 if called == kind else 0.0)
@@ -44,7 +58,11 @@ func _process(delta: float) -> void:
 			if game.rules.mode != MatchRules.Mode.PRACTICE:
 				lit = int(ceilf(game.rules.time_left() / game.rules.duration() * ring.size()))
 			for i in ring.size():
-				_light(ring[i], 1.0 if i < lit else 0.0)
+				var level := 1.0 if i < lit else 0.0
+				if _bell_stage == 3:
+					var wave := 0.5 + 0.5 * cos(float(i) * TAU / ring.size() - age * 4.0)
+					level = 0.15 + 0.85 * wave * wave
+				_light(ring[i], level)
 	for seat in TableGeometry.SEATS:
 		var arrows: Array = table.inserts[seat]
 		_bank_flash[seat] = maxf(0.0, _bank_flash[seat] - delta)
