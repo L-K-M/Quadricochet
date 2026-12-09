@@ -29,6 +29,9 @@ func setup(p_table: Table, p_game: Game) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	var called := game.rules.hurry_shot()
+	for kind in table.shot_lamps:
+		_light(table.shot_lamps[kind], 1.0 if called == kind else 0.0)
 	var ring: Array = table.inserts[0]
 	match game.state:
 		Game.State.LOBBY:

@@ -43,6 +43,8 @@ var ramps := {}
 var saucers := {}
 var spinners := {}
 var inserts := {}
+## Amber shot arrows share one bulb circuit per device type across the table.
+var shot_lamps := {}
 var balls_provider: Callable
 
 
@@ -53,7 +55,7 @@ func build(p_palette: Palette) -> void:
 	for seat in TableGeometry.SEATS:
 		_build_corner(seat)
 	_build_centre()
-	Batcher.merge_static(self, palette.static_materials())
+	Batcher.merge_static(self, palette.static_materials() + shot_lamps.values())
 
 
 # --- helpers ---------------------------------------------------------------
@@ -134,6 +136,14 @@ func _build_cabinet() -> void:
 		var band := BoxMesh.new()
 		band.size = along * length + out.abs() * FRAME + Vector3(0, 0.03, 0)
 		_mesh(band, Transform3D(Basis.IDENTITY, out * (edge + WOOD + FRAME * 0.5) + Vector3(0, top - 0.015, 0)), palette.brushed)
+		# A folded inner edge catches a narrow highlight along the glass.
+		var lip := CylinderMesh.new()
+		lip.top_radius = 0.003
+		lip.bottom_radius = 0.003
+		lip.height = length
+		lip.radial_segments = 8
+		var axis := Basis(Vector3.BACK, PI * 0.5) if horizontal else Basis(Vector3.RIGHT, PI * 0.5)
+		_mesh(lip, Transform3D(axis, out * (edge + WOOD + 0.004) + Vector3.UP * top), palette.steel)
 		# Wooden cabinet side between the steel and the playfield, reaching
 		# down past the lowest point of the playfield.
 		var wood := BoxMesh.new()
@@ -144,13 +154,8 @@ func _build_cabinet() -> void:
 		var bolts := 9 if horizontal else 5
 		for i in bolts:
 			var t := lerpf(-0.5, 0.5, float(i) / float(bolts - 1)) * (length - FRAME)
-			var bolt := CylinderMesh.new()
-			bolt.top_radius = 0.007
-			bolt.bottom_radius = 0.008
-			bolt.height = 0.004
-			bolt.radial_segments = 12
-			var at := along * t + out * (edge + WOOD + FRAME * 0.5) + Vector3(0, top + 0.002, 0)
-			_mesh(bolt, Transform3D(Basis.IDENTITY, at), palette.chrome)
+			var at := along * t + out * (edge + WOOD + FRAME * 0.5) + Vector3.UP * top
+			_screw(Transform3D(Basis.IDENTITY, at), i * 1.73 + side)
 	# Corner brackets over the band joints.
 	for cx: float in [-1.0, 1.0]:
 		for cz: float in [-1.0, 1.0]:
@@ -167,6 +172,19 @@ func _build_cabinet() -> void:
 	glass.add_child(glass_collider)
 	glass.position.y = GLASS_Y
 	add_child(glass)
+
+
+## Slotted, bevelled head raised from the mounting surface.
+func _screw(at: Transform3D, angle: float) -> void:
+	var head := CylinderMesh.new()
+	head.top_radius = 0.006
+	head.bottom_radius = 0.008
+	head.height = 0.003
+	head.radial_segments = 14
+	_mesh(head, at.translated_local(Vector3.UP * 0.0015), palette.chrome)
+	var slot := BoxMesh.new()
+	slot.size = Vector3(0.008, 0.0003, 0.0018)
+	_mesh(slot, at.rotated_local(Vector3.UP, angle).translated_local(Vector3.UP * head.height), palette.hole)
 
 
 # --- corner assemblies -----------------------------------------------------
@@ -197,6 +215,27 @@ func _build_corner(seat: int) -> void:
 	_build_shooter(seat)
 	_build_apron(seat)
 	_build_corner_features(seat)
+	# Spinner and ramp share an entrance. One arrow points at the spinner
+	# from its approach, the other up the climb just beyond the spinner.
+	_shot_insert(&"pop", L(seat, 0.53, 0.035), L(seat, 0.62, 0.02))
+	_shot_insert(&"target", L(seat, 0.48, 0.21), L(seat, 0.49, TableGeometry.ROW_HALF))
+	_shot_insert(&"spinner", L(seat, RAMP_ENTRY_U - 0.11, RAMP_ENTRY_S), L(seat, RAMP_ENTRY_U, RAMP_ENTRY_S))
+	_shot_insert(&"ramp", L(seat, RAMP_ENTRY_U + 0.01, RAMP_ENTRY_S + 0.058), L(seat, RAMP_ENTRY_U + 0.07, RAMP_ENTRY_S))
+
+
+func _shot_insert(kind: StringName, p: Vector2, toward: Vector2) -> void:
+	if not shot_lamps.has(kind):
+		shot_lamps[kind] = palette.insert(Color(1.0, 0.65, 0.16))
+	var forward := (toward - p).normalized()
+	var side := forward.orthogonal()
+	var outline := PackedVector2Array([forward * 0.023, side * 0.014 - forward * 0.012,
+		-forward * 0.018, -side * 0.014 - forward * 0.012])
+	var at := _on_surface(p, 0.0005)
+	_mesh(MeshKit.extrude(outline, 0.0008), at, palette.brushed)
+	for i in outline.size():
+		outline[i] *= 0.76
+	_mesh(MeshKit.extrude(outline, 0.0011), at, shot_lamps[kind])
+
 
 
 func _build_lanes_and_guides(seat: int) -> void:
@@ -206,7 +245,9 @@ func _build_lanes_and_guides(seat: int) -> void:
 		# down beside the outlane, then angled in to the flipper base.
 		var top := Vector2(0.40, k * (half - 0.046))
 		var bend := Vector2(0.21, k * (half - 0.046))
-		var end := Vector2(0.128, k * 0.130)
+		# Finish tangent to the bat. A gap here catches a ball just above
+		# the pivot where repeated strokes can barely move it.
+		var end := Vector2(FLIPPER_PIVOT.x + 0.012, k * FLIPPER_PIVOT.y)
 		_rail(seat, [top, bend, end], palette.steel, 0.006, 0.03, 0.45, palette.rubber)
 		Walls.post(self, L(seat, top.x, top.y), 0.009, 0.032, palette.chrome, palette.rubber)
 		# Seal the wedge between each flipper base and the apron.
@@ -290,6 +331,22 @@ func _build_apron(seat: int) -> void:
 		local.append(Vector2(l.x, l.z))
 	var plate := _mesh(MeshKit.extrude(local, 0.004, 0.0), frame, palette.plate(seat))
 	plate.name = "Apron%d" % seat
+	for u: float in [-0.103, 0.032]:
+		for side: float in [-1.0, 1.0]:
+			_screw(_on_surface(L(seat, u, side * (half - 0.027)), APRON_LIFT + 0.004), side + u * 16.0)
+	# A maker-style legend identifies this apron when the lower rail calls
+	# out an attack or a lead change by colour name.
+	var legend := Label3D.new()
+	legend.text = Palette.SEAT_NAMES[seat].to_upper()
+	legend.font = preload("res://fonts/oswald-latin-600-normal.woff2")
+	legend.font_size = 48
+	legend.pixel_size = 0.00093
+	legend.modulate = Palette.CREAM
+	legend.outline_size = 0
+	var printed := _on_surface(L(seat, -0.045, 0.15), APRON_LIFT + 0.0048)
+	var turn := PI * 0.5 if TableGeometry.pocket_origin(seat).x < 0.0 else -PI * 0.5
+	legend.transform = printed.rotated_local(Vector3.UP, turn).rotated_local(Vector3.RIGHT, -PI * 0.5)
+	add_child(legend)
 	# Lid collision: the ball rolls under the apron into the drain, never over.
 	var lid := StaticBody3D.new()
 	lid.transform = frame
@@ -498,6 +555,7 @@ func _build_centre() -> void:
 	inserts[0] = ring_lamps
 	# A bumper on the ridge at the middle of each row, as on the concept.
 	for p: Vector2 in [Vector2(0.0, TableGeometry.ROW_CENTRE), Vector2(0.0, -TableGeometry.ROW_CENTRE)]:
+		_shot_insert(&"pop", p + Vector2(0.068, 0.0), p)
 		var b := PopBumper.new()
 		b.setup(p, palette.bumper_cap(), palette.chrome, palette.rubber)
 		add_child(b)

@@ -296,3 +296,36 @@ func test_a_spinner_credits_the_driver_latched_at_contact() -> void:
 	check(not drivers.is_empty(), "the spinner turned")
 	for d: Variant in drivers:
 		check(d is int and d == 2, "every turn credits seat 2, latched at contact (got %s)" % [d])
+
+
+func test_opposing_slings_return_a_travelling_ball_to_open_play() -> void:
+	build_world()
+	# An observed mid-flight state ten seconds into a two-ball opening.
+	# The old slings settled into a stable cycle here for the entire run.
+	var ball := spawn_ball(Vector3(-0.765271, 0.075725, -0.353488), Vector3(0.016125, 0.001815, -0.411060))
+	ball.angular_velocity = Vector3(-29.82413, -7.258311, -1.202011)
+	for i in 32:
+		await step(0.25)
+		var local := TableGeometry.world_to_local(1, Vector2(ball.position.x, ball.position.z))
+		if local.x < 0.16 or local.x > 0.39:
+			return
+	check(false, "a ball crossing the slings must reach the flippers or escape upfield within eight seconds")
+
+
+func test_inlane_returns_roll_past_the_flipper_pivots() -> void:
+	build_world()
+	var incoming: Array[Ball] = []
+	for seat in TableGeometry.SEATS:
+		for side: float in [-1.0, 1.0]:
+			# A slow feed down the inside of the guide, toward the bat.
+			var ball := spawn_ball(TableGeometry.local_point(seat, 0.20, side * 0.14, TableGeometry.BALL_RADIUS + 0.001))
+			ball.controller = seat
+			incoming.append(ball)
+	for i in 12:
+		for seat in TableGeometry.SEATS:
+			for f: Flipper in table.flippers[seat].values():
+				f.pressed = i % 2 == 0
+		await step(0.18)
+	for ball in incoming:
+		var local := _local(ball.controller, ball).abs()
+		check(local.distance_to(Table.FLIPPER_PIVOT) > 0.04, "a slow feed must clear the pivot at seat %d" % ball.controller)

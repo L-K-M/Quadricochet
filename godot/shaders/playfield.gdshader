@@ -81,13 +81,24 @@ void fragment() {
 	vec3 base = mix(lacquer, lacquer_light, cloud * 0.55);
 	float scratch = smoothstep(0.985, 1.0, noise(vec2(p.x * 380.0, p.y * 9.0)));
 	base += vec3(0.04) * scratch;
+	// Cross-direction micro-scratches from decades of wiping the glass
+	// and playfield down, fainter than the wear scratches.
+	float wipe = smoothstep(0.987, 1.0, noise(vec2(p.x * 11.0, p.y * 330.0)));
+	base += vec3(0.018) * wipe;
+	// Dust and grime settle along the rails where the ball never reaches.
+	float rail_dist = min(half_width - a.x, half_depth - a.y);
+	float grime = smoothstep(0.05, 0.006, rail_dist);
+	base *= 1.0 - 0.16 * grime * (1.0 - lines);
+	// Ball traffic burnishes the open lanes to a slightly deeper shine.
+	float traffic = smoothstep(0.5, 0.8, noise(p * 2.6 + 4.7));
 	// Cream ink is slightly worn where the ball runs.
 	float wear = 0.85 + 0.15 * noise(p * 40.0);
 
 	ALBEDO = mix(base, stripe * wear, lines);
 	// Glossy, but the room is mirrored dimly so the lacquer stays navy.
-	ROUGHNESS = mix(0.32, 0.5, lines) + scratch * 0.2;
+	ROUGHNESS = mix(0.32, 0.5, lines) + scratch * 0.2 + wipe * 0.12
+		+ grime * 0.18 - traffic * 0.07 * (1.0 - lines);
 	SPECULAR = 0.25;
-	CLEARCOAT = 0.35;
-	CLEARCOAT_ROUGHNESS = 0.12 + 0.1 * cloud;
+	CLEARCOAT = 0.4;
+	CLEARCOAT_ROUGHNESS = 0.11 + 0.1 * cloud - traffic * 0.04 + grime * 0.1;
 }

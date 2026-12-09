@@ -10,7 +10,7 @@ extends Node3D
 const FOV := 42.0
 ## World extent that must stay visible: cabinet plus rails, with room for
 ## the score panels at the short screen edges.
-const VIEW_HALF := Vector2(1.29, 0.77)
+const VIEW_HALF := Vector2(1.30, 0.78)
 
 var camera: Camera3D
 var key_light: DirectionalLight3D
@@ -23,16 +23,13 @@ func build() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.55, 0.58, 0.7)
 	env.ambient_light_energy = 0.35
-	# A soft studio sky that only shows up in reflections on chrome and steel.
-	var sky_material := ProceduralSkyMaterial.new()
-	# Chrome seen from above mirrors the ceiling, so the top of the sky is a
-	# bright, warm room light.
-	sky_material.sky_top_color = Color(1.0, 0.96, 0.9)
-	sky_material.sky_horizon_color = Color(0.6, 0.55, 0.5)
-	sky_material.sky_energy_multiplier = 0.9
-	sky_material.ground_bottom_color = Color(0.12, 0.1, 0.09)
-	sky_material.ground_horizon_color = Color(0.45, 0.4, 0.36)
+	# The room only shows up in reflections on chrome, steel and the balls.
+	# A dark arcade ceiling with rows of strip lights, so they mirror as
+	# recognisable bright streaks instead of a flat studio wash.
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = load("res://shaders/strip_sky.gdshader")
 	var sky := Sky.new()
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	sky.sky_material = sky_material
 	env.sky = sky
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -112,4 +109,4 @@ func _frame() -> void:
 	var half_h := half_v * aspect
 	var height := maxf(VIEW_HALF.y / half_v, VIEW_HALF.x / half_h)
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
-	camera.transform = Transform3D(Basis.looking_at(Vector3.DOWN, Vector3.FORWARD), Vector3(0, height + 0.05, 0))
+	camera.transform = Transform3D(Basis.looking_at(Vector3.DOWN, Vector3.FORWARD), Vector3(0, height + TableGeometry.surface_height(0, 0) + 0.04, 0))

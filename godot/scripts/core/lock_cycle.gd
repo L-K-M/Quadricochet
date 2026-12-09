@@ -40,6 +40,13 @@ func is_open() -> bool:
 	return state == State.LIT or state == State.ONE_HELD
 
 
+## Remaining time to sink a ball before admission closes.
+func seconds_open() -> float:
+	if state == State.ONE_HELD:
+		return minf(_window, _first)
+	return _window if state == State.LIT else 0.0
+
+
 ## Record an admitted capture. Returns true when it starts multiball.
 func capture() -> bool:
 	assert(is_open(), "capture into a closed lock")

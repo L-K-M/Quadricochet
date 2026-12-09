@@ -275,16 +275,21 @@ func _opening_launches(delta: float) -> void:
 
 
 func _drive_seats(delta: float, launch_allowed: bool) -> void:
+	# Both Score Attack balls can cross the ridge. A single pair of buttons
+	# drives the player's left and right bats at every corner. Only the
+	# home shooter serves or launches. Read the source actions once, so
+	# reaction and plunger timers advance once per physics tick.
+	var solo_actions := {}
+	if rules.mode == MatchRules.Mode.SCORE_ATTACK:
+		solo_actions = _seat_actions(solo_seat, delta)
 	for seat in TableGeometry.SEATS:
 		var acts: Dictionary
-		if computers.has(seat):
-			var cpu: ComputerPlayer = computers[seat]
-			acts = cpu.actions(balls, delta)
-			acts["launch"] = cpu.launch(_ball_waiting(seat), delta)
+		if not solo_actions.is_empty():
+			acts = solo_actions
 		elif solo_seat != 0 and seat != solo_seat:
 			acts = {"left": false, "right": false, "launch": false}
 		else:
-			acts = seat_input.actions(seat)
+			acts = _seat_actions(seat, delta)
 		var pair: Dictionary = table.flippers[seat]
 		pair["left"].pressed = acts["left"]
 		pair["right"].pressed = acts["right"]
@@ -292,8 +297,17 @@ func _drive_seats(delta: float, launch_allowed: bool) -> void:
 			pair["upper_left"].pressed = acts["left"]
 		if pair.has("upper_right"):
 			pair["upper_right"].pressed = acts["right"]
-		if launch_allowed and not _awaiting_opening(seat):
+		if launch_allowed and (solo_seat == 0 or solo_seat == seat) and not _awaiting_opening(seat):
 			table.plungers[seat].pull(acts["launch"])
+
+
+func _seat_actions(seat: int, delta: float) -> Dictionary:
+	if not computers.has(seat):
+		return seat_input.actions(seat)
+	var cpu: ComputerPlayer = computers[seat]
+	var acts := cpu.actions(balls, delta)
+	acts["launch"] = cpu.launch(_ball_waiting(seat), delta)
+	return acts
 
 
 ## True until this seat's automatic opening launch has happened.
@@ -471,7 +485,7 @@ func _on_ball_contact(body: Node, ball: Ball) -> void:
 
 ## A qualifying flipper contact takes attribution (PLAN.md 2.3).
 func _on_flipper_struck(flipper: Flipper, ball: Ball) -> void:
-	ball.controller = flipper.seat
+	ball.controller = solo_seat if rules.mode == MatchRules.Mode.SCORE_ATTACK else flipper.seat
 	ball.attack_eligible = true
 
 
@@ -486,11 +500,11 @@ func _on_spun(_seat: int, driver: int, at: Vector3) -> void:
 
 
 func _score_feature(kind: StringName, controller: int, at: Vector3) -> void:
-	var jackpot_count := rules.jackpots
-	var points := rules.score_feature(kind, controller)
-	_emit_points(controller, points, kind, at)
-	if rules.jackpots > jackpot_count:
-		scored.emit(controller, MatchRules.JACKPOT_POINTS, &"jackpot", at)
+	var first_entry := rules.ledger.size()
+	rules.score_feature(kind, controller)
+	for i in range(first_entry, rules.ledger.size()):
+		var e := rules.ledger[i]
+		scored.emit(e["seat"], e["points"], e["reason"], at)
 
 
 ## A ball settled in a corner's saucer. Any player's ball can use a lit

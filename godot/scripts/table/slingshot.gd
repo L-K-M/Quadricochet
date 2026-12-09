@@ -5,7 +5,7 @@ extends StaticBody3D
 
 signal fired(ball: Ball)
 
-const KICK_SPEED := 1.1
+const KICK_SPEED := 1.7
 const COOLDOWN := 0.12
 const HEIGHT := 0.03
 

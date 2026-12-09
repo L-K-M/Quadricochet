@@ -43,6 +43,13 @@ three spinner turns, two drop targets, one ramp) to score a 2,000-point
 jackpot and start a fresh set of goals. Only scored feature events advance a
 goal. The best completed Score Attack run is saved on the device.
 
+Both flipper controls work at all four corners in Score Attack. A return
+from any corner credits the solo player. At 10, 30, 50 and 70 seconds, the
+cabinet calls a bumper hit, a drop target, a full spinner turn and a ramp
+completion, respectively. Each call starts at 1,500, falls by 100 per
+second and expires after 15 seconds. Either ball can collect the lit shot
+once at any corner, in addition to its ordinary score and jackpot progress.
+
 ## 1. Purpose, provenance, and repository baseline
 
 This document gives a coding agent enough design, technical decisions, task boundaries, and verification criteria to implement the complete first release without needing the original chat. Read the whole document before starting. Requirements marked **must** are release requirements. Numeric values described as starting values are deliberate design defaults, subject to measured tuning rather than arbitrary replacement.

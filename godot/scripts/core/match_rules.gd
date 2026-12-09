@@ -13,6 +13,12 @@ const SCORE_ATTACK_SECONDS := 90.0
 const JACKPOT_GOALS := {&"pop": 3, &"spinner": 3, &"target": 2, &"ramp": 1}
 const GOALS_PER_JACKPOT := 3
 const JACKPOT_POINTS := 2000
+## Score Attack calls one hardware shot at 10, 30, 50 and 70 seconds.
+const HURRY_SHOTS := [&"pop", &"target", &"spinner", &"ramp"]
+const HURRY_FIRST := 10.0
+const HURRY_INTERVAL := 20.0
+const HURRY_WINDOW := 15.0
+const HURRY_POINTS_PER_SECOND := 100
 const POINTS := {
 	&"pop": 100,
 	&"sling": 25,
@@ -36,6 +42,8 @@ var elapsed := 0.0
 var finished := false
 var jackpot_progress := {}
 var jackpots := 0
+var hurry_collections := 0
+var _last_collected_hurry := -1
 ## Every scoring entry, oldest first: {seat, points, reason}.
 var ledger: Array[Dictionary] = []
 
@@ -78,7 +86,35 @@ func score_feature(kind: StringName, controller: int) -> int:
 	_add(controller, points, kind)
 	if mode == Mode.SCORE_ATTACK:
 		_advance_jackpot(kind, controller)
+		if kind == hurry_shot():
+			var award := hurry_value()
+			_last_collected_hurry = _hurry_index()
+			hurry_collections += 1
+			_add(controller, award, &"hurry_up")
 	return points
+
+
+func _hurry_index() -> int:
+	return floori((elapsed - HURRY_FIRST) / HURRY_INTERVAL)
+
+
+func hurry_shot() -> StringName:
+	if mode != Mode.SCORE_ATTACK or finished:
+		return &""
+	var index := _hurry_index()
+	if index < 0 or index >= HURRY_SHOTS.size() or index == _last_collected_hurry:
+		return &""
+	if elapsed >= HURRY_FIRST + index * HURRY_INTERVAL + HURRY_WINDOW:
+		return &""
+	return HURRY_SHOTS[index]
+
+
+## Each whole second costs one step. An unlit shot has no value.
+func hurry_value() -> int:
+	if hurry_shot() == &"":
+		return 0
+	var end := HURRY_FIRST + _hurry_index() * HURRY_INTERVAL + HURRY_WINDOW
+	return ceili(end - elapsed) * HURRY_POINTS_PER_SECOND
 
 
 ## A ball drained at `defender`. Returns the entries it produced.
