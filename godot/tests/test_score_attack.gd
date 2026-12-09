@@ -35,9 +35,16 @@ func test_score_attack_launches_and_recovers_two_balls_for_one_seat() -> void:
 	check(game.balls.size() == 1 and game._returning.size() == 1, "the next ball waits off the channel")
 	await step(Game.COUNTDOWN + 0.25)
 	check(game.rules.elapsed > 0.0, "the automatic opening launch starts the clock")
-	await step(2.25)
-	check(game.balls.size() == 2 and game._returning.is_empty(), "both physical balls have been served")
-	if game.balls.size() != 2:
+	# Wait for the second serve rather than sampling at a fixed time: by
+	# then the first ball is in open play and may already have drained.
+	var served := false
+	for i in int(2.25 * Engine.physics_ticks_per_second):
+		await tree.physics_frame
+		if game.balls.size() == 2 and game._returning.is_empty():
+			served = true
+			break
+	check(served, "both physical balls have been served")
+	if not served:
 		return
 	var ball := game.balls[0]
 	ball.global_position = TableGeometry.local_point(1, -0.02, 0.0, -0.08)
