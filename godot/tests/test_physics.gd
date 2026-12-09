@@ -207,7 +207,7 @@ func test_ramp_shot_is_made_and_returns_to_the_inlane() -> void:
 			made[seat] = true)
 	var balls := {}
 	for seat in TableGeometry.SEATS:
-		var at := TableGeometry.local_point(seat, Table.RAMP_ENTRY_U - 0.08, Table.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
+		var at := TableGeometry.local_point(seat, SalvageDesign.RAMP_ENTRY_U - 0.08, SalvageDesign.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
 		var up := TableGeometry.inward(seat) * 2.3
 		var ball := spawn_ball(at, Vector3(up.x, 0.25, up.y))
 		ball.controller = seat
@@ -235,7 +235,7 @@ func test_weak_ramp_shot_rolls_back_without_scoring() -> void:
 	table.feature.connect(func(kind: StringName, _seat: int, _ball: Ball) -> void:
 		if kind == &"ramp":
 			made = true)
-	var at := TableGeometry.local_point(1, Table.RAMP_ENTRY_U - 0.08, Table.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
+	var at := TableGeometry.local_point(1, SalvageDesign.RAMP_ENTRY_U - 0.08, SalvageDesign.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
 	var ball := spawn_ball(at, Vector3(1.0, 0.1, 0.0))
 	ball.controller = 1
 	await step(2.0)

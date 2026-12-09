@@ -1,6 +1,6 @@
 class_name DropTargetBank
 extends Node3D
-## Three drop targets in a row. A hit drops a target below the playfield;
+## A row of drop targets (three on most tables). A hit drops a target below the playfield;
 ## when all three are down the bank scores and resets once no ball is
 ## standing where a target would rise.
 
@@ -17,6 +17,9 @@ var _down: Array[bool] = []
 var _reset_timer := -1.0
 var _rest_positions: Array[Vector3] = []
 var balls_provider: Callable
+## Seconds a completed bank stays down before it rises. A table can hold a
+## bank down to keep what stands behind it open.
+var reset_delay := RESET_DELAY
 
 
 ## `points` are world xz centres; `facing` is the world xz direction the
@@ -71,11 +74,16 @@ func target_hit(index: int, ball: Ball) -> void:
 	target_down.emit(ball, index)
 	if not _down.has(false):
 		bank_complete.emit(ball)
-		_reset_timer = RESET_DELAY
+		_reset_timer = reset_delay
 
 
 func down_count() -> int:
 	return _down.count(true)
+
+
+## Lamps show a bank's progress through this.
+func lit_count() -> int:
+	return down_count()
 
 
 func all_down() -> bool:

@@ -30,11 +30,14 @@ var wood: ShaderMaterial
 ## Cream silkscreen ink for printed lines on the playfield.
 var ink: StandardMaterial3D
 var playfield: ShaderMaterial
+var design: TableDesign
 var _cap_shader: Shader
 var _plates := {}
 
 
-func _init() -> void:
+## Materials for `p_design`'s finishes; Midnight Salvage by default.
+func _init(p_design: TableDesign = null) -> void:
+	design = p_design if p_design != null else SalvageDesign.new()
 	chrome = _metal(Color(0.92, 0.92, 0.94), 0.12)
 	steel = _metal(Color(0.80, 0.80, 0.82), 0.17)
 	brushed = ShaderMaterial.new()
@@ -46,7 +49,7 @@ func _init() -> void:
 	glass.shader = preload("res://shaders/cabinet_glass.gdshader")
 	glass.render_priority = 10
 	glass.set_shader_parameter("room_light", preload("res://art/foundry.hdr"))
-	rubber = _plain(RUBBER_RED, 0.55)
+	rubber = _plain(design.rubber, 0.55)
 	rubber.clearcoat_enabled = true
 	rubber.clearcoat = 0.3
 	white_rubber = _plain(Color(0.9, 0.88, 0.82), 0.6)
@@ -68,9 +71,18 @@ func _init() -> void:
 	ink = _plain(CREAM, 0.35)
 	playfield = ShaderMaterial.new()
 	playfield.shader = load("res://shaders/playfield.gdshader")
+	playfield.set_shader_parameter("lacquer", design.lacquer)
+	playfield.set_shader_parameter("lacquer_light", design.lacquer_light)
+	playfield.set_shader_parameter("stripe", design.stripe)
+	playfield.set_shader_parameter("ink_tint", design.ink_tint)
+	# A table's baked occlusion is produced from its own hardware by
+	# scripts/bake-cabinet-occlusion.gd; until then the lacquer is unshaded.
+	if ResourceLoader.exists(design.occlusion_path):
+		playfield.set_shader_parameter("fixed_visibility", load(design.occlusion_path))
+	var printed: Texture2D = load(design.print_path)
 	for m: ShaderMaterial in [ball_steel, playfield]:
 		m.set_shader_parameter("room_light", preload("res://art/foundry.hdr"))
-		m.set_shader_parameter("printed_ink", preload("res://art/midnight-salvage.webp"))
+		m.set_shader_parameter("printed_ink", printed)
 		m.set_shader_parameter("board_half", Vector2(TableGeometry.HALF_WIDTH, TableGeometry.HALF_DEPTH))
 		m.set_shader_parameter("board_pitch", TableGeometry.PITCH)
 		m.set_shader_parameter("ridge_radius", TableGeometry.RIDGE_ROUNDING)
@@ -130,6 +142,8 @@ func sling_plastic(seat: int) -> StandardMaterial3D:
 func bumper_cap() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _cap_shader
+	m.set_shader_parameter("cream", design.bumper_cream)
+	m.set_shader_parameter("burst", design.bumper_burst)
 	return m
 
 

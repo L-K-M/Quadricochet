@@ -12,7 +12,6 @@ const CREAM := Color(0.95, 0.90, 0.78)
 const INK := Color(0.10, 0.11, 0.16)
 const RUBBER := Color(0.62, 0.07, 0.06)
 const NAVY := Color(0.06, 0.09, 0.17)
-const GOAL_NAMES := {&"pop": "Bumpers", &"spinner": "Spinner", &"target": "Targets", &"ramp": "Ramp"}
 
 var game: Game
 var camera: Camera3D
@@ -22,7 +21,7 @@ var _courier: FontFile
 var _shrikhand: FontFile
 var _seat_labels := {}
 var _seat_cards := {}
-var _salvage_shots := {}
+var _adventure_shots := {}
 var _lock_labels := {}
 var _rail: PanelContainer
 var _rail_text: Label
@@ -65,7 +64,7 @@ func setup(p_game: Game, p_camera: Camera3D) -> void:
 		shot.position = Vector2(0, 33)
 		shot.size.x = 110
 		_seat_labels[seat].add_child(shot)
-		_salvage_shots[seat] = shot
+		_adventure_shots[seat] = shot
 		_seat_cards[seat] = _make_seat_card(seat)
 		var lock_hint := _label("", _oswald_bold, 16, CREAM)
 		lock_hint.add_theme_color_override("font_outline_color", INK)
@@ -87,7 +86,7 @@ func setup(p_game: Game, p_camera: Camera3D) -> void:
 	_card = _make_card()
 	game.state_changed.connect(func(_s: Game.State) -> void: _refresh())
 	game.scored.connect(_on_scored)
-	game.salvage_beat.connect(_on_salvage)
+	game.adventure_beat.connect(_on_adventure)
 	game.recovered.connect(_on_recovered)
 	_refresh()
 
@@ -162,11 +161,11 @@ func _make_timer() -> PanelContainer:
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_timer_label)
 	_attack_goals = GridContainer.new()
-	_attack_goals.columns = MatchRules.JACKPOT_GOALS.size()
+	_attack_goals.columns = game.rules.table.jackpot_goals.size()
 	_attack_goals.add_theme_constant_override("h_separation", 10)
 	_attack_goals.add_theme_constant_override("v_separation", 0)
 	column.add_child(_attack_goals)
-	for kind in MatchRules.JACKPOT_GOALS:
+	for kind in game.rules.table.jackpot_goals:
 		var goal := _label("", _oswald, 17, CREAM)
 		goal.custom_minimum_size.x = 72
 		goal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -299,7 +298,7 @@ func _refresh() -> void:
 			var ok := game.seat_input.humans() > 0
 			_card_action("Menu", "Enter", "Start a 3-minute match", _start_match, ok)
 			_card_action("X", "X", "Score Attack · 90 seconds", _start_score_attack)
-			_card_line("Spin the sonar, drop a target, then shoot a ramp to raise the diving bell for +%s." % _fmt(MatchRules.SALVAGE_JACKPOT_POINTS), 16)
+			_card_line(game.rules.table.lobby_line % _fmt(game.rules.table.jackpot_points), 16)
 			_card_action("Y", "P", "Practice alone, untimed", _start_practice, ok)
 		Game.State.PAUSED:
 			_card_title("Paused")
@@ -324,7 +323,10 @@ func _show_results() -> void:
 		var drains := 0
 		for count: int in game.rules.drains.values():
 			drains += count
-		_card_line("%d salvages · %d jackpots · %d/%d hurry-ups · %d drains" % [game.rules.salvage_jackpot_total, game.rules.jackpots, game.rules.hurry_collections, MatchRules.HURRY_SHOTS.size(), drains])
+		var table_rules := game.rules.table
+		_card_line("%d %s · %d jackpots · %d/%d hurry-ups · %d drains" % [game.rules.adventure_jackpot_total,
+			table_rules.jackpot_label.to_lower() + ("s" if game.rules.adventure_jackpot_total != 1 else ""),
+			game.rules.jackpots, game.rules.hurry_collections, table_rules.hurry_shots.size(), drains])
 	else:
 		var w := game.rules.winners()
 		var names := []
@@ -353,8 +355,7 @@ func _process(delta: float) -> void:
 		var p := camera.unproject_position(apron)
 		var l: Label = _seat_labels[seat]
 		l.text = _fmt(game.rules.scores[seat])
-		var step := game.rules.salvage_next_stage(seat)
-		_salvage_shots[seat].text = GOAL_NAMES[MatchRules.SALVAGE_STAGE_SHOTS[step]].to_upper()
+		_adventure_shots[seat].text = _shot_hint(game.rules.adventure_progress(seat)).to_upper()
 		l.position = p - l.size * 0.5
 		var lock_hint: Label = _lock_labels[seat]
 		var lock: LockCycle = game.locks[seat]
@@ -415,10 +416,10 @@ func _update_rail(view: Vector2) -> void:
 	if not _notice.is_empty() and game.rules.elapsed < _notice_until:
 		_rail_text.text = _notice
 	elif called != &"":
-		_rail_text.text = "Hurry-up   ·   %s   +%s" % [GOAL_NAMES[called], _fmt(game.rules.hurry_value())]
+		_rail_text.text = "Hurry-up   ·   %s   +%s" % [game.rules.table.shot_name(called), _fmt(game.rules.hurry_value())]
 	elif game.solo_seat != 0:
-		var next := game.rules.salvage_progress_for_hud(game.solo_seat)
-		_rail_text.text = "%s   ·   Shoot the %s" % [next.stage_name, GOAL_NAMES[next.shot].to_lower()]
+		var next := game.rules.adventure_progress(game.solo_seat)
+		_rail_text.text = "%s   ·   %s" % [next.stage_name, _shot_hint(next)]
 	elif game.rules.mode == MatchRules.Mode.COMPETITIVE and not game.rules.ledger.is_empty():
 		var leaders := game.rules.winners()
 		if leaders.size() == 1:
@@ -444,11 +445,12 @@ func _update_timer() -> void:
 			_timer_label.text = "Practice  %s   drains %d" % [_clock(game.rules.elapsed), game.rules.drains[game.solo_seat]]
 		MatchRules.Mode.SCORE_ATTACK:
 			_timer_label.text = "%s    %s    Best %s" % [_clock(ceilf(game.rules.time_left())), _fmt(game.rules.scores[game.solo_seat]), _fmt(game.score_attack_best)]
-			for kind in MatchRules.JACKPOT_GOALS:
+			var goals := game.rules.table.jackpot_goals
+			for kind in goals:
 				var value: int = game.rules.jackpot_progress.get(kind, 0)
-				var goal: int = MatchRules.JACKPOT_GOALS[kind]
+				var goal: int = goals[kind]
 				var label: Label = _attack_goal_labels[kind]
-				label.text = "%s %d/%d" % [GOAL_NAMES[kind], value, goal]
+				label.text = "%s %d/%d" % [game.rules.table.shot_name(kind), value, goal]
 				label.modulate = CREAM if value < goal else Color(1.0, 0.78, 0.38)
 		_:
 			_timer_label.text = _clock(ceilf(game.rules.time_left()))
@@ -493,17 +495,25 @@ func _seat_status(seat: int) -> Array:
 	return ["Open", "The computer plays here unless someone joins"]
 
 
-func _on_salvage(seat: int, stage: StringName, final: bool, expires: float) -> void:
-	# The rules hold a bell reveal while other seats advance; so does the rail.
-	if not final and bool(game.rules.salvage_hero().get("final", false)):
+## The apron and rail name the next shot, with the hits made when a beat
+## needs more than one.
+func _shot_hint(progress: Dictionary) -> String:
+	if int(progress.count) > 1:
+		return "%s %d/%d" % [progress.shot_name, progress.hits, progress.count]
+	return String(progress.shot_name)
+
+
+func _on_adventure(seat: int, stage: StringName, final: bool, expires: float) -> void:
+	# The rules hold a jackpot reveal while other seats advance; so does the rail.
+	if not final and bool(game.rules.hero_show().get("final", false)):
+		return
+	var table_rules := game.rules.table
+	var index := table_rules.stage_index(stage)
+	if index < 0:
 		return
 	var who: String = Palette.SEAT_NAMES[seat]
-	if final:
-		_notice = "%s raised the bell   +%s" % [who, _fmt(MatchRules.SALVAGE_JACKPOT_POINTS)]
-	elif stage == &"find_wreck":
-		_notice = "%s found the wreck   ·   Drop a target" % who
-	else:
-		_notice = "%s woke the kraken   ·   Shoot a ramp" % who
+	var callout: String = table_rules.stages[index]["callout"]
+	_notice = callout % [who, _fmt(table_rules.jackpot_points)] if final else callout % who
 	_notice_until = expires
 
 
@@ -523,8 +533,11 @@ func _on_scored(seat: int, points: int, reason: StringName, at: Vector3) -> void
 		return
 	var prefix: String = {
 		&"drain": "Drain ", &"ramp": "Ramp ",
-		&"bank": "Bank ", &"spinner": "Spin ", &"jackpot": "Jackpot ", &"salvage_jackpot": "Salvage ",
+		&"bank": "Bank ", &"spinner": "Spin ", &"jackpot": "Jackpot ",
 	}.get(reason, "")
+	var jackpot_beat := reason == game.rules.table.jackpot_reason
+	if jackpot_beat:
+		prefix = game.rules.table.jackpot_label + " "
 	# A freely spinning plate can score several turns at the same spot.
 	# Keep one running total there so successive numerals stay readable.
 	if reason == &"spinner":
@@ -540,7 +553,7 @@ func _on_scored(seat: int, points: int, reason: StringName, at: Vector3) -> void
 		return
 	_popup(prefix + ("+" if points > 0 else "") + _fmt(points),
 		Palette.SEAT_COLORS[seat].lightened(0.35) if points > 0 else Color(1.0, 0.45, 0.4), at,
-		26.0 if reason in [&"jackpot", &"bank", &"salvage_jackpot"] else 0.0)
+		26.0 if jackpot_beat or reason in [&"jackpot", &"bank"] else 0.0)
 
 
 ## A stuck ball was lifted off; say where it went so it does not just vanish.

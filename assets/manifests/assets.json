@@ -60,7 +60,7 @@
       "status": "approved",
       "kind": "dataMap",
       "sourcePaths": ["scripts/bake-cabinet-occlusion.gd"],
-      "runtimePath": "godot/art/cabinet-occlusion.png",
+      "runtimePath": "godot/art/midnight-salvage-occlusion.png",
       "actualDimensions": [768, 432],
       "targetDimensions": [768, 432],
       "colorSpace": "linear",

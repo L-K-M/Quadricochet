@@ -12,6 +12,8 @@ uniform sampler2D fixed_visibility : hint_default_white, filter_linear_mipmap, r
 uniform vec3 lacquer : source_color = vec3(0.055, 0.085, 0.165);
 uniform vec3 lacquer_light : source_color = vec3(0.085, 0.12, 0.22);
 uniform vec3 stripe : source_color = vec3(0.90, 0.83, 0.66);
+// How strongly each printed ink channel shows through the tinted varnish.
+uniform vec3 ink_tint = vec3(0.31, 0.36, 0.40);
 uniform float half_width = 1.2;
 uniform float half_depth = 0.675;
 uniform float pocket_inset = 0.16;
@@ -88,7 +90,7 @@ void fragment() {
 	// The print sits beneath a blue-tinted varnish. Keep bright ink out
 	// of the ball's highlight range at full-table scale.
 	vec3 base = mix(lacquer, lacquer_light, cloud * 0.55) * 0.44
-		+ printed * vec3(0.31, 0.36, 0.40);
+		+ printed * ink_tint;
 	float scratch = smoothstep(0.985, 1.0, noise(vec2(p.x * 380.0, p.y * 9.0)));
 	base += vec3(0.04) * scratch;
 	// Cross-direction micro-scratches from decades of wiping the glass

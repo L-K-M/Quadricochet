@@ -1,26 +1,39 @@
 extends SceneTree
 ## Run from the repo root with
-## godot --headless --path godot --script ../scripts/bake-cabinet-occlusion.gd
-## Bake diffuse room visibility on the printed plywood using the real fixed
-## hardware. Moving bodies and clear plastics receive live lighting instead.
+## godot --headless --path godot --script ../scripts/bake-cabinet-occlusion.gd [-- --table=<id>]
+## Bake diffuse room visibility on the printed plywood using each table's
+## real fixed hardware, into that design's occlusion_path. Without --table
+## every table is baked. Moving bodies and clear plastics receive live
+## lighting instead.
 
 const SIZE := Vector2i(768, 432)
 const RAYS := 48
 const REACH := 0.19
-const OUTPUT := "res://art/cabinet-occlusion.png"
 
 func _initialize() -> void:
-	_bake.call_deferred()
+	_bake_all.call_deferred()
 
 
-func _bake() -> void:
+func _bake_all() -> void:
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--table="):
+			only = arg.get_slice("=", 1)
+	var ok := true
+	for design: TableDesign in Designs.all():
+		if only.is_empty() or String(design.id()) == only:
+			ok = _bake(design) and ok
+	quit(0 if ok else 1)
+
+
+func _bake(design: TableDesign) -> bool:
 	var table := Table.new()
 	root.add_child(table)
-	var palette := Palette.new()
-	table.build(palette)
+	var palette := Palette.new(design)
+	table.build(palette, design)
 	var faces := PackedVector3Array()
 	for part: MeshInstance3D in Batcher._static_instances(table):
-		if table.diving_bell.is_ancestor_of(part) or part.gi_mode == GeometryInstance3D.GI_MODE_DYNAMIC:
+		if (table.hero != null and table.hero.is_ancestor_of(part)) or part.gi_mode == GeometryInstance3D.GI_MODE_DYNAMIC:
 			continue
 		var material := part.material_override
 		if part.mesh == null or material == palette.playfield or material == palette.ink or material == palette.glass:
@@ -31,8 +44,8 @@ func _bake() -> void:
 	var bvh := TriangleMesh.new()
 	if not bvh.create_from_faces(faces):
 		push_error("Could not build the cabinet triangle hierarchy")
-		quit(1)
-		return
+		table.free()
+		return false
 	# A cosine-weighted golden-angle hemisphere estimates diffuse visibility.
 	var directions := PackedVector3Array()
 	for i in RAYS:
@@ -54,9 +67,9 @@ func _bake() -> void:
 					occluded += 1.0 - smoothstep(0.0, REACH, base.distance_to(hit.position))
 			var visibility := 1.0 - occluded / RAYS
 			out.set_pixel(col, row, Color(visibility, visibility, visibility))
-	var error := out.save_png(OUTPUT)
+	var error := out.save_png(design.occlusion_path)
 	if error != OK:
-		push_error("Could not save %s (%s)" % [OUTPUT, error_string(error)])
-	print("Traced %d rays against %d triangles" % [SIZE.x * SIZE.y * RAYS, faces.size() / 3])
+		push_error("Could not save %s (%s)" % [design.occlusion_path, error_string(error)])
+	print("%s: traced %d rays against %d triangles" % [design.id(), SIZE.x * SIZE.y * RAYS, faces.size() / 3])
 	table.free()
-	quit(0 if error == OK else 1)
+	return error == OK

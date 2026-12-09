@@ -1,5 +1,5 @@
 class_name DivingBell
-extends Node3D
+extends HeroToy
 ## Midnight Salvage centrepiece: a miniature brass diving helmet and its
 ## mechanical kraken, suspended beneath the protective glass over the centre
 ## rosette. It is deliberately visual only: nothing here has a collider or

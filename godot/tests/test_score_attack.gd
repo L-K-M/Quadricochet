@@ -1,5 +1,7 @@
 extends TestCase
 
+var SALVAGE := TableRules.midnight_salvage()
+
 
 func test_varied_shots_earn_repeatable_jackpots() -> void:
 	var rules := MatchRules.new(MatchRules.Mode.SCORE_ATTACK)
@@ -22,8 +24,8 @@ func test_varied_shots_earn_repeatable_jackpots() -> void:
 
 func test_competitive_play_has_no_jackpots() -> void:
 	var rules := MatchRules.new()
-	for kind in MatchRules.JACKPOT_GOALS:
-		for i in MatchRules.JACKPOT_GOALS[kind]:
+	for kind in SALVAGE.jackpot_goals:
+		for i in SALVAGE.jackpot_goals[kind]:
 			rules.score_feature(kind, 2)
 	check(rules.jackpots == 0 and rules.jackpot_progress.is_empty(), "the competitive score table is unchanged")
 
@@ -102,8 +104,8 @@ func test_a_joined_pad_can_retry_if_the_solo_pad_disconnects_at_results() -> voi
 
 func test_hurry_ups_pay_once_per_window_for_the_called_device() -> void:
 	var rules := MatchRules.new(MatchRules.Mode.SCORE_ATTACK)
-	for i in MatchRules.HURRY_SHOTS.size():
-		var kind: StringName = MatchRules.HURRY_SHOTS[i]
+	for i in SALVAGE.hurry_shots.size():
+		var kind: StringName = SALVAGE.hurry_shots[i]
 		var start := MatchRules.HURRY_FIRST + i * MatchRules.HURRY_INTERVAL
 		rules.elapsed = start - 0.01
 		check(rules.hurry_shot() == &"" and rules.hurry_value() == 0, "dark before the call")

@@ -39,7 +39,6 @@ func _ready() -> void:
 			DisplayServer.window_set_size(Vector2i(int(dims[0]), int(dims[1])))
 	_ball_spheres.resize(MatchRules.BALL_CAP)
 	palette = Palette.new()
-	palette.playfield.set_shader_parameter("fixed_visibility", preload("res://art/cabinet-occlusion.png"))
 	stage = Stage.new()
 	add_child(stage)
 	stage.build()

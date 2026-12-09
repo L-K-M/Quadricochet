@@ -10,6 +10,12 @@ extends StaticBody3D
 
 signal made(ball: Ball)
 
+## How the trough looks. Collision is the same for every style.
+## CLEAR: clear plastic with chrome edge rails. SALVAGE_DOCK: clear, with
+## the Midnight Salvage arch and beacon. WIRE: a steel wireform the ball
+## rides on, open to view.
+enum Style { CLEAR, SALVAGE_DOCK, WIRE }
+
 const ToyArt = preload("res://scripts/table/_salvage_toy_art.gd")
 
 const WALL_HEIGHT := 0.03
@@ -18,6 +24,8 @@ const SIGNAL_TIME := 1.35
 const SIGNAL_TURNS := 3.0
 
 var width := 0.042
+## Set before build().
+var style := Style.CLEAR
 var _crest_seen := {}
 var _crest_index := 0
 ## Simulation time, so the made-shot window follows the physics clock.
@@ -61,11 +69,13 @@ func build(points: PackedVector2Array, heights: PackedFloat32Array, crest_index:
 		# Side walls.
 		_quad(st, faces, left[i], left[i + 1], left[i + 1] + up, left[i] + up)
 		_quad(st, faces, right[i + 1], right[i], right[i] + up, right[i + 1] + up)
-	var view := MeshInstance3D.new()
-	view.mesh = st.commit()
-	view.material_override = plastic
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	add_child(view)
+	var trough := st.commit()
+	if style != Style.WIRE:
+		var view := MeshInstance3D.new()
+		view.mesh = trough
+		view.material_override = plastic
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		add_child(view)
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
 	shape.set_faces(faces)
@@ -76,7 +86,10 @@ func build(points: PackedVector2Array, heights: PackedFloat32Array, crest_index:
 	for edge in [left, right]:
 		for i in n - 1:
 			_rod(edge[i] + up, edge[i + 1] + up, rail)
-	_build_salvage_dock(points, heights, rail)
+	if style == Style.WIRE:
+		_build_wireform(left, right, up, rail)
+	elif style == Style.SALVAGE_DOCK:
+		_build_salvage_dock(points, heights, rail)
 	# Sensors at the crest and the exit.
 	_sensor(TableGeometry.surface_point(points[crest_index], heights[crest_index] + 0.015), true)
 	_sensor(TableGeometry.surface_point(points[n - 2], heights[n - 2] + 0.015), false)
@@ -208,6 +221,23 @@ func _pose_beacon() -> void:
 	else:
 		var pulse := 0.75 + 0.25 * sin(q * TAU * 2.0)
 		_beacon_material.emission_energy_multiplier = 0.12 + 3.2 * (1.0 - q) * pulse
+
+
+## Two running wires under the ball, a side wire halfway up each wall and
+## a hoop every few stations, like a formed steel habitrail.
+func _build_wireform(left: Array[Vector3], right: Array[Vector3], up: Vector3, rail: Material) -> void:
+	var n := left.size()
+	for i in n - 1:
+		for t: float in [0.3, 0.7]:
+			_rod(left[i].lerp(right[i], t), left[i + 1].lerp(right[i + 1], t), rail)
+		_rod(left[i] + up * 0.5, left[i + 1] + up * 0.5, rail)
+		_rod(right[i] + up * 0.5, right[i + 1] + up * 0.5, rail)
+	for i in range(0, n, 3):
+		var a: Vector3 = left[i]
+		var b: Vector3 = right[i]
+		_rod(a, b, rail)
+		_rod(a, a + up, rail)
+		_rod(b, b + up, rail)
 
 
 func _quad(st: SurfaceTool, faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
