@@ -494,6 +494,9 @@ func _seat_status(seat: int) -> Array:
 
 
 func _on_salvage(seat: int, stage: StringName, final: bool, expires: float) -> void:
+	# The rules hold a bell reveal while other seats advance; so does the rail.
+	if not final and bool(game.rules.salvage_hero().get("final", false)):
+		return
 	var who: String = Palette.SEAT_NAMES[seat]
 	if final:
 		_notice = "%s raised the bell   +%s" % [who, _fmt(MatchRules.SALVAGE_JACKPOT_POINTS)]

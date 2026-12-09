@@ -176,3 +176,20 @@ func test_multiball_salvage_uses_actual_switches() -> void:
 	shot.controller = 1
 	await step(1.8)
 	check(game.rules.salvage_jackpots[1] == 1, "two physical balls finish one salvage in switch order")
+
+
+func test_rail_keeps_the_bell_callout_while_another_seat_advances() -> void:
+	build_world()
+	var front := Front.new()
+	front.game = game
+	game.rules.salvage_beat.connect(front._on_salvage)
+	_salvage_sequence(game.rules, 4)
+	check(front._notice.begins_with("Green raised the bell"), "the completing seat's bell is called on the rail")
+	game.rules.score_feature(&"spinner", 2)
+	check(front._notice.begins_with("Green raised the bell"),
+		"another seat's ordinary beat waits for the bell reveal (got '%s')" % front._notice)
+	game.rules.elapsed += MatchRules.SALVAGE_SHOW_SECONDS
+	game.rules.score_feature(&"target", 2)
+	check(front._notice.begins_with("Teal woke the kraken"), "ordinary beats are called again once the reveal ends")
+	front.free()
+
