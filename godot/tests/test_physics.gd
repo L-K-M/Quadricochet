@@ -312,20 +312,38 @@ func test_opposing_slings_return_a_travelling_ball_to_open_play() -> void:
 	check(false, "a ball crossing the slings must reach the flippers or escape upfield within eight seconds")
 
 
-func test_inlane_returns_roll_past_the_flipper_pivots() -> void:
+func test_slow_inlane_feeds_roll_past_the_pivots_onto_the_bats() -> void:
 	build_world()
+	await step(0.01)
+	# The angled part of each inlane guide, from its bend to its end at the
+	# flipper (Table._build_lanes_and_guides).
+	var bend := Vector2(0.21, TableGeometry.ROW_HALF - 0.046)
+	var end := Vector2(Table.FLIPPER_PIVOT.x + 0.012, Table.FLIPPER_PIVOT.y)
+	var down := (end - bend).normalized()
+	var inside := Vector2(-down.y, down.x)
 	var incoming: Array[Ball] = []
 	for seat in TableGeometry.SEATS:
+		# Each seat feeds from a different point along the guide.
+		var p := bend.lerp(end, 0.2 + 0.15 * float(seat)) + inside * (TableGeometry.BALL_RADIUS + 0.004)
 		for side: float in [-1.0, 1.0]:
-			# A slow feed down the inside of the guide, toward the bat.
-			var ball := spawn_ball(TableGeometry.local_point(seat, 0.20, side * 0.14, TableGeometry.BALL_RADIUS + 0.001))
+			var at := TableGeometry.local_point(seat, p.x, side * p.y, TableGeometry.BALL_RADIUS + 0.001)
+			check(not _overlaps_table(at), "the inlane start must be clear of the sling and guide at seat %d" % seat)
+			var w := TableGeometry.local_to_world(seat, p.x + down.x, side * (p.y + down.y)) \
+				- TableGeometry.local_to_world(seat, p.x, side * p.y)
+			var ball := spawn_ball(at, Vector3(w.x, 0.0, w.y) * 0.15)
 			ball.controller = seat
 			incoming.append(ball)
-	for i in 12:
-		for seat in TableGeometry.SEATS:
-			for f: Flipper in table.flippers[seat].values():
-				f.pressed = i % 2 == 0
-		await step(0.18)
+	await step(2.5)
 	for ball in incoming:
 		var local := _local(ball.controller, ball).abs()
-		check(local.distance_to(Table.FLIPPER_PIVOT) > 0.04, "a slow feed must clear the pivot at seat %d" % ball.controller)
+		check(local.distance_to(Table.FLIPPER_PIVOT) > 0.05,
+			"a slow inlane feed must roll past the pivot onto the bat at seat %d (rests at %s)" % [ball.controller, local])
+
+
+func _overlaps_table(at: Vector3) -> bool:
+	var probe := SphereShape3D.new()
+	probe.radius = TableGeometry.BALL_RADIUS
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = probe
+	query.transform = Transform3D(Basis.IDENTITY, at)
+	return not world.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()

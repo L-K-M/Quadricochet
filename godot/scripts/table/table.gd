@@ -308,8 +308,8 @@ func _build_lanes_and_guides(seat: int) -> void:
 		# down beside the outlane, then angled in to the flipper base.
 		var top := Vector2(0.40, k * (half - 0.046))
 		var bend := Vector2(0.21, k * (half - 0.046))
-		# Finish tangent to the bat. A gap here catches a ball just above
-		# the pivot where repeated strokes can barely move it.
+		# Finish flush with the bat's face at the pivot, so a ball leaving
+		# the inlane rolls straight onto the flipper without a notch.
 		var end := Vector2(FLIPPER_PIVOT.x + 0.012, k * FLIPPER_PIVOT.y)
 		_rail(seat, [top, bend, end], palette.steel, 0.006, 0.03, 0.45, palette.rubber)
 		Walls.post(self, L(seat, top.x, top.y), 0.009, 0.032, palette.chrome, palette.rubber)
