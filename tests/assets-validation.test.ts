@@ -82,6 +82,89 @@ function tinyPng(alpha = 0, raw = Buffer.from([0, 20, 40, 60, alpha])): Buffer {
   ]);
 }
 
+const sha256 = (bytes: Buffer) =>
+  createHash("sha256").update(bytes).digest("hex");
+
+function tinyWebp(
+  width: number,
+  height: number,
+  kind: "VP8 " | "VP8L" | "VP8X" = "VP8X",
+): Buffer {
+  const chunk = (fourcc: string, payload: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.write(fourcc, 0, "latin1");
+    head.writeUInt32LE(payload.length, 4);
+    return Buffer.concat([head, payload]);
+  };
+  const canvas = Buffer.alloc(10),
+    lossless = Buffer.alloc(5),
+    lossy = Buffer.alloc(10);
+  canvas.writeUIntLE(width - 1, 4, 3);
+  canvas.writeUIntLE(height - 1, 7, 3);
+  lossless[0] = 0x2f;
+  lossless.writeUInt32LE(width - 1 + ((height - 1) << 14), 1);
+  lossy.set([0x9d, 0x01, 0x2a], 3);
+  lossy.writeUInt16LE(width, 6);
+  lossy.writeUInt16LE(height, 8);
+  const body = Buffer.concat([
+    Buffer.from("WEBP", "latin1"),
+    chunk(kind, { VP8X: canvas, VP8L: lossless, "VP8 ": lossy }[kind]),
+  ]);
+  const size = Buffer.alloc(4);
+  size.writeUInt32LE(body.length, 0);
+  return Buffer.concat([Buffer.from("RIFF", "latin1"), size, body]);
+}
+
+function tinyHdr(width: number, height: number): Buffer {
+  return Buffer.from(
+    `#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y ${height} +X ${width}\n`,
+    "latin1",
+  );
+}
+
+function godotFixture() {
+  const f = fixture();
+  mkdirSync(join(f.root, "godot/art"), { recursive: true });
+  const webp = tinyWebp(1672, 941),
+    hdr = tinyHdr(1024, 512);
+  writeFileSync(join(f.root, "godot/art/playfield.webp"), webp);
+  writeFileSync(join(f.root, "godot/art/foundry.hdr"), hdr);
+  const record = {
+    id: "tex.playfield.godot-v1",
+    status: "approved",
+    kind: "baseColor",
+    consumer: "Godot playfield surface",
+    generator: "authored",
+    creationDate: "2026-12-09",
+    rightsNotes: "self-authored",
+    review: {
+      result: "approved",
+      reviewer: "asset reviewer",
+      date: "2026-12-09",
+    },
+    revision: 1,
+    byteBudget: 4096,
+    sourcePaths: ["assets/source/original.wav"],
+    sourceSha256: sha256(
+      readFileSync(join(f.root, "assets/source/original.wav")),
+    ),
+    runtimePath: "godot/art/playfield.webp",
+    targetDimensions: [1672, 941],
+    actualDimensions: [1672, 941],
+    sha256: sha256(webp),
+  };
+  const hdrRecord = {
+    ...record,
+    id: "tex.cabinet.foundry-v1",
+    kind: "environment",
+    runtimePath: "godot/art/foundry.hdr",
+    targetDimensions: [1024, 512],
+    actualDimensions: [1024, 512],
+    sha256: sha256(hdr),
+  };
+  return { ...f, webp, hdr, record, hdrRecord };
+}
+
 function recalculateOggPage(bytes: Buffer, offset: number): void {
   const segments = bytes[offset + 26];
   const end =
@@ -642,4 +725,377 @@ it("validates retained draft sources without weakening release checks", () => {
   } finally {
     f.close();
   }
+});
+
+describe("Godot asset validation", () => {
+  const messages = (
+    root: string,
+    godotAssets: unknown,
+    required: string[] = [],
+  ) => validateAssets(root, { assets: [], godotAssets }, required).join("\n");
+
+  it("accepts a valid Godot asset record with no errors", () => {
+    const f = godotFixture();
+    try {
+      expect(
+        validateAssets(
+          f.root,
+          { assets: [f.asset], godotAssets: [f.record, f.hdrRecord] },
+          ["audio."],
+        ),
+      ).toEqual([]);
+      expect(validateAssets(f.root, { assets: [f.asset] }, ["audio."])).toEqual(
+        [],
+      );
+      expect(messages(f.root, [])).toBe("");
+      const png = tinyPng();
+      writeFileSync(join(f.root, "godot/art/occlusion.png"), png);
+      expect(
+        messages(f.root, [
+          {
+            ...f.record,
+            runtimePath: "godot/art/occlusion.png",
+            targetDimensions: [1, 1],
+            actualDimensions: [1, 1],
+            sha256: sha256(png),
+          },
+        ]),
+      ).toBe("");
+    } finally {
+      f.close();
+    }
+  });
+
+  it("rejects a wrong runtime sha256 and an exceeded byte budget", () => {
+    const f = godotFixture();
+    try {
+      expect(
+        messages(f.root, [{ ...f.record, sha256: "0".repeat(64) }]),
+      ).toMatch(/sha256 does not match file contents/);
+      expect(
+        messages(f.root, [{ ...f.record, byteBudget: f.webp.length - 1 }]),
+      ).toMatch(/byte budget exceeded/);
+      expect(
+        messages(f.root, [{ ...f.record, byteBudget: f.webp.length }]),
+      ).toBe("");
+    } finally {
+      f.close();
+    }
+  });
+
+  it("rejects dimension mismatches in WebP and Radiance HDR files", () => {
+    const f = godotFixture();
+    try {
+      for (const kind of ["VP8 ", "VP8L", "VP8X"] as const) {
+        const webp = tinyWebp(1672, 941, kind);
+        writeFileSync(join(f.root, "godot/art/playfield.webp"), webp);
+        const record = { ...f.record, sha256: sha256(webp) };
+        expect(messages(f.root, [record])).toBe("");
+        for (const actualDimensions of [
+          [941, 1672],
+          [1673, 941],
+          [1672, 940],
+        ])
+          expect(messages(f.root, [{ ...record, actualDimensions }])).toMatch(
+            /actual dimensions do not match file/,
+          );
+      }
+      expect(messages(f.root, [f.hdrRecord])).toBe("");
+      for (const actualDimensions of [
+        [512, 1024],
+        [1024, 511],
+        [1025, 512],
+      ])
+        expect(
+          messages(f.root, [{ ...f.hdrRecord, actualDimensions }]),
+        ).toMatch(/actual dimensions do not match file/);
+      for (const actualDimensions of [[0, 941], [1672], "1672x941"])
+        expect(messages(f.root, [{ ...f.record, actualDimensions }])).toMatch(
+          /image dimensions are required/,
+        );
+      expect(
+        messages(f.root, [{ ...f.record, targetDimensions: undefined }]),
+      ).toMatch(/image dimensions are required/);
+    } finally {
+      f.close();
+    }
+  });
+
+  it("rejects a wrong sourceSha256", () => {
+    const f = godotFixture();
+    try {
+      expect(
+        messages(f.root, [{ ...f.record, sourceSha256: "0".repeat(64) }]),
+      ).toMatch(/sourceSha256 does not match the first source path/);
+      writeFileSync(join(f.root, "assets/source/original.wav"), "replaced");
+      expect(messages(f.root, [f.record])).toMatch(
+        /sourceSha256 does not match/,
+      );
+      expect(messages(f.root, [{ ...f.record, sourceSha256: undefined }])).toBe(
+        "",
+      );
+    } finally {
+      f.close();
+    }
+  });
+
+  it("rejects Godot runtime paths outside godot/art", () => {
+    const f = godotFixture();
+    try {
+      const outside = join(f.root, "outside.webp");
+      writeFileSync(outside, f.webp);
+      symlinkSync(outside, join(f.root, "godot/art/escape.webp"));
+      for (const runtimePath of [
+        "public/assets/mechanical.wav",
+        "godot/artx/playfield.webp",
+        "godot/art",
+        null,
+      ]) {
+        const errors = messages(f.root, [{ ...f.record, runtimePath }]);
+        expect(errors).toContain("runtime path must lie under godot/art/");
+        expect(errors).not.toContain("sha256 does not match");
+      }
+      for (const runtimePath of [
+        "godot/art/../playfield.webp",
+        "godot/art/escape.webp",
+        "godot/art/missing.webp",
+        "godot/art/",
+      ]) {
+        const errors = messages(f.root, [{ ...f.record, runtimePath }]);
+        expect(errors).toContain("missing or unsafe runtime path");
+        expect(errors).not.toContain("runtime path must lie under");
+      }
+    } finally {
+      f.close();
+    }
+  });
+
+  it("reports unregistered Godot runtime files in strict mode", () => {
+    const f = godotFixture();
+    try {
+      const manifest = {
+        assets: [f.asset],
+        godotAssets: [f.record, f.hdrRecord],
+      };
+      const clean = validateAssets(f.root, manifest);
+      expect(clean).toContain(
+        "manifest: missing production coverage audio.rolling",
+      );
+      expect(clean.filter((error) => error.includes("unregistered"))).toEqual(
+        [],
+      );
+      writeFileSync(
+        join(f.root, "godot/art/playfield.webp.import"),
+        "[remap]\n",
+      );
+      expect(
+        validateAssets(f.root, manifest).filter((error) =>
+          error.includes("Godot runtime"),
+        ),
+      ).toEqual([]);
+      mkdirSync(join(f.root, "godot/art/nested"));
+      writeFileSync(join(f.root, "godot/art/nested/stray.png"), "stray");
+      const errors = validateAssets(f.root, manifest);
+      expect(errors).toContain(
+        "manifest: unregistered Godot runtime file godot/art/nested/stray.png",
+      );
+      expect(errors).not.toContain(
+        "manifest: unregistered Godot runtime file godot/art/playfield.webp.import",
+      );
+      expect(validateAssets(f.root, manifest, ["audio."])).toEqual([]);
+    } finally {
+      f.close();
+    }
+  });
+
+  it("enforces the record rules shared with release assets", () => {
+    const f = godotFixture();
+    try {
+      const run = (godotAssets: unknown, allowDraft = false) =>
+        validateAssets(
+          f.root,
+          { assets: [f.asset], godotAssets },
+          ["audio."],
+          allowDraft,
+        ).join("\n");
+      expect(run("tex.playfield.godot-v1")).toContain(
+        "manifest: godotAssets must be an array",
+      );
+      expect(run([f.record, "text"])).toContain(
+        "manifest: Godot asset must be an object",
+      );
+      expect(run([{ ...f.record, id: "Invalid ID" }])).toMatch(
+        /invalid stable id/,
+      );
+      expect(run([{ ...f.record, id: f.asset.id }])).toMatch(
+        /audio\.mechanical\.v1: duplicate id/,
+      );
+      expect(run([f.record, { ...f.hdrRecord, id: f.record.id }])).toMatch(
+        /duplicate id/,
+      );
+      const alias = {
+        ...f.hdrRecord,
+        sha256: f.record.sha256,
+        actualDimensions: f.record.actualDimensions,
+        targetDimensions: f.record.targetDimensions,
+      };
+      expect(
+        run([f.record, { ...alias, runtimePath: f.record.runtimePath }]),
+      ).toMatch(/registered more than once/);
+      linkSync(
+        join(f.root, "godot/art/playfield.webp"),
+        join(f.root, "godot/art/copy.webp"),
+      );
+      expect(
+        run([f.record, { ...alias, runtimePath: "godot/art/copy.webp" }]),
+      ).toMatch(/registered more than once/);
+      const draft = {
+        ...f.record,
+        status: "draft",
+        review: {
+          result: "draft",
+          reviewer: "work in progress",
+          date: "2026-12-09",
+        },
+      };
+      expect(run([draft], true)).toBe("");
+      expect(run([draft])).toMatch(/status must be approved for release/);
+      expect(run([{ ...f.record, review: draft.review }])).toMatch(
+        /review must record an approval/,
+      );
+      expect(
+        run([
+          {
+            ...f.record,
+            review: { ...f.record.review, date: "2026-12-9" },
+          },
+        ]),
+      ).toMatch(/review must record an approval/);
+      for (const [patch, message] of [
+        [{ kind: "" }, /kind is required/],
+        [{ consumer: " " }, /consumer is required/],
+        [{ generator: undefined }, /generator is required/],
+        [{ creationDate: "2026-12-9" }, /creationDate must be YYYY-MM-DD/],
+        [{ rightsNotes: 1 }, /rightsNotes is required/],
+        [{ revision: 0 }, /revision must be positive/],
+        [{ byteBudget: 1.5 }, /byteBudget must be positive/],
+        [{ sourcePaths: [] }, /sourcePaths must identify retained sources/],
+        [{ sourcePaths: ["../outside.wav"] }, /missing or unsafe source path/],
+        [
+          { sourceUrl: "http://polyhaven.com/a/foundry" },
+          /sourceUrl must be an https URL/,
+        ],
+        [
+          { sourceUrl: "https://polyhaven.com/a/foundry" },
+          /licenseUrl must be an https URL/,
+        ],
+        [
+          {
+            sourceUrl: "https://polyhaven.com/a/foundry",
+            licenseUrl: "ftp://polyhaven.com/license",
+          },
+          /licenseUrl must be an https URL/,
+        ],
+        [
+          { generator: "Codex imagegen skill" },
+          /image generation requires a retained prompt path/,
+        ],
+      ] as const)
+        expect(run([{ ...f.record, ...patch }])).toMatch(message);
+      expect(
+        run([
+          {
+            ...f.record,
+            sourceUrl: "https://polyhaven.com/a/foundry",
+            licenseUrl: "https://polyhaven.com/license",
+          },
+        ]),
+      ).toBe("");
+      expect(
+        run([
+          {
+            ...f.record,
+            generator: "Codex imagegen skill",
+            promptPath: "assets/source/original.wav",
+          },
+        ]),
+      ).toBe("");
+    } finally {
+      f.close();
+    }
+  });
+
+  it("does not silently accept a Godot image it cannot inspect", () => {
+    const f = godotFixture();
+    try {
+      const register = (
+        name: string,
+        bytes: Buffer,
+        actualDimensions = [1672, 941],
+      ) => {
+        writeFileSync(join(f.root, "godot/art", name), bytes);
+        return messages(f.root, [
+          {
+            ...f.record,
+            runtimePath: `godot/art/${name}`,
+            sha256: sha256(bytes),
+            actualDimensions,
+            targetDimensions: actualDimensions,
+          },
+        ]);
+      };
+      expect(register("photo.jpg", f.webp)).toMatch(
+        /unsupported or invalid image: \.jpg/,
+      );
+      const damaged = Buffer.from(tinyPng());
+      damaged[45] ^= 1;
+      expect(register("occlusion.png", damaged, [1, 1])).toMatch(
+        /unsupported or invalid image: \.png/,
+      );
+      for (const kind of ["VP8 ", "VP8L", "VP8X"] as const) {
+        for (const mutate of [
+          (bytes: Buffer) => bytes.write("RIFX", 0, "latin1"),
+          (bytes: Buffer) => bytes.write("VP8Z", 12, "latin1"),
+          (bytes: Buffer) => bytes.writeUInt32LE(1 << 20, 16),
+        ]) {
+          const broken = tinyWebp(1672, 941, kind);
+          mutate(broken);
+          expect(register("playfield.webp", broken)).toMatch(
+            /unsupported or invalid image: \.webp/,
+          );
+        }
+      }
+      const noStartCode = tinyWebp(1672, 941, "VP8 ");
+      noStartCode[24] = 0;
+      const zeroHeight = tinyWebp(1672, 941, "VP8 ");
+      zeroHeight.writeUInt16LE(0, 28);
+      const noSignature = tinyWebp(1672, 941, "VP8L");
+      noSignature[20] = 0x2e;
+      for (const broken of [noStartCode, zeroHeight, noSignature])
+        expect(register("playfield.webp", broken)).toMatch(
+          /unsupported or invalid image: \.webp/,
+        );
+      const header = (text: string) =>
+        register("foundry.hdr", Buffer.from(text, "latin1"), [1024, 512]);
+      for (const text of [
+        "not an image",
+        "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n-Y 512 +X 1024\n",
+        "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n",
+        "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 512\n",
+        "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 0 +X 1024\n",
+        "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 512 -Y 1024\n",
+        "#?RADIANCE\nFORMAT=32-bit_rle_xyze\n\n-Y 512 +X 1024\n",
+        "#?JPEG\nFORMAT=32-bit_rle_rgbe\n\n-Y 512 +X 1024\n",
+      ])
+        expect(header(text)).toMatch(/unsupported or invalid image: \.hdr/);
+      expect(
+        header(
+          "#?RADIANCE\r\nFORMAT=32-bit_rle_rgbe\r\n\r\n+X 1024 -Y 512\r\n",
+        ),
+      ).toBe("");
+      expect(header("#?RGBE\n\n-Y 512 +X 1024\n")).toBe("");
+    } finally {
+      f.close();
+    }
+  });
 });
