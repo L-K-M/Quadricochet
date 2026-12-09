@@ -51,6 +51,10 @@ a plan-only checkout as a successful game build. CI follows the same rule.
 When implementation exists, keep `npm run check:foundation` covering at least
 typecheck, lint, unit smoke tests, physics fixture tests and production build.
 
+## Build installation
+
+Before wrapping up, agents must try to install the latest build on every available platform, verify each install where possible, and report what succeeded, queued, or was blocked.
+
 <!-- shared-rules:start -->
 
 ## Working practices
