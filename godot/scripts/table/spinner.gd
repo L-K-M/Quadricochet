@@ -65,8 +65,8 @@ func setup(p: Vector2, along: Vector2, metal: Material, plate: Material) -> void
 
 ## The wire posts carry the axle. The axle runs on through the inner post
 ## into a compact right-angle drive for the brass marine propeller. The
-## drive hangs above ball and flipper height, so nothing stands beside the
-## lane or in the upper flipper's stroke.
+## drive hangs above ball and flipper height, clear of the lane and the
+## upper flipper's stroke.
 func _build_salvage_frame(metal: Material) -> void:
 	var posts: Array = []
 	for side: float in [-1.0, 1.0]:

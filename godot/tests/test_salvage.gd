@@ -253,7 +253,9 @@ func test_salvage_dressing_clears_flippers_and_rolling_balls() -> void:
 
 
 ## A body on a layer no ball or sensor collides with, carrying the visual
-## salvage meshes, so shape queries can find overlaps.
+## salvage meshes, so shape queries can find overlaps. The spinner's wire
+## axle posts predate the salvage toys and stand at the lane edges, so
+## they are not part of this check.
 func _add_dressing_probe() -> void:
 	var faces := PackedVector3Array()
 	for seat in TableGeometry.SEATS:
