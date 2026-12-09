@@ -1,4 +1,10 @@
 shader_type spatial;
+#include "res://shaders/cabinet_rays.gdshaderinc"
+
+// World-space centres and radii for one-bounce mirror rays and contact shading.
+uniform vec4 live_balls[8];
+uniform int ball_count = 0;
+uniform sampler2D fixed_visibility : hint_default_white, filter_linear_mipmap, repeat_disable;
 // Navy lacquered playfield with cream silkscreen pinstripes, after
 // assets/source/concepts/concept-machine-v3.png. Drawn from world xz so the
 // art stays sharp at any resolution and lines up with the table geometry.
@@ -78,16 +84,63 @@ void fragment() {
 
 	// Lacquer: subtle cloudy depth and fine wear scratches.
 	float cloud = noise(p * 6.0) * 0.6 + noise(p * 23.0) * 0.4;
-	vec3 base = mix(lacquer, lacquer_light, cloud * 0.55);
+	vec3 printed = ink_at(p);
+	// The print sits beneath a blue-tinted varnish. Keep bright ink out
+	// of the ball's highlight range at full-table scale.
+	vec3 base = mix(lacquer, lacquer_light, cloud * 0.55) * 0.44
+		+ printed * vec3(0.31, 0.36, 0.40);
 	float scratch = smoothstep(0.985, 1.0, noise(vec2(p.x * 380.0, p.y * 9.0)));
 	base += vec3(0.04) * scratch;
+	// Cross-direction micro-scratches from decades of wiping the glass
+	// and playfield down, fainter than the wear scratches.
+	float wipe = smoothstep(0.987, 1.0, noise(vec2(p.x * 11.0, p.y * 330.0)));
+	base += vec3(0.018) * wipe;
+	// Dust and grime settle along the rails where the ball never reaches.
+	float rail_dist = min(half_width - a.x, half_depth - a.y);
+	float grime = 1.0 - smoothstep(0.006, 0.05, rail_dist);
+	base *= 1.0 - 0.16 * grime * (1.0 - lines);
+	// Ball traffic burnishes the open lanes to a slightly deeper shine.
+	float traffic = smoothstep(0.5, 0.8, noise(p * 2.6 + 4.7));
 	// Cream ink is slightly worn where the ball runs.
 	float wear = 0.85 + 0.15 * noise(p * 40.0);
 
-	ALBEDO = mix(base, stripe * wear, lines);
+	ALBEDO = mix(base, stripe * wear, lines * 0.77);
+	vec3 normal_world = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 ray = reflect(normalize(world_pos - CAMERA_POSITION_WORLD), normal_world);
+	float nearest = 1e6;
+	float contact = 1.0;
+	vec3 mirror = vec3(0.0);
+	for (int i = 0; i < ball_count; i++) {
+		vec3 to_ball = live_balls[i].xyz - world_pos;
+		float radius = live_balls[i].w;
+		if (dot(to_ball, to_ball) > 0.16) { continue; }
+		float along = dot(to_ball, ray);
+		float perpendicular2 = dot(to_ball - ray * along, to_ball - ray * along);
+		float discriminant = radius * radius - perpendicular2;
+		float height = dot(to_ball, normal_world);
+		if (height <= 0.0) { continue; }
+		float spread = max(radius, height * 0.70);
+		float radial2 = max(0.0, dot(to_ball, to_ball) - height * height);
+		contact = min(contact, 1.0 - 0.52 * exp(-radial2 / (spread * spread))
+			* clamp(radius / max(height, radius), 0.0, 1.0));
+		if (discriminant <= 0.0) { continue; }
+		float t = along - sqrt(discriminant);
+		if (t <= 0.0 || t >= nearest) { continue; }
+		nearest = t;
+		vec3 hit = world_pos + ray * t;
+		vec3 n = normalize(hit - live_balls[i].xyz);
+		float edge = smoothstep(0.0, 0.22 * radius * radius, discriminant);
+		mirror = reflected_cabinet(hit, reflect(ray, n)) * edge;
+	}
+	float visibility = texture(fixed_visibility, UV).r;
+	AO = visibility;
+	AO_LIGHT_AFFECT = 0.30;
+	ALBEDO *= contact * mix(0.49, 1.0, visibility);
+	EMISSION = mirror * 0.10;
 	// Glossy, but the room is mirrored dimly so the lacquer stays navy.
-	ROUGHNESS = mix(0.32, 0.5, lines) + scratch * 0.2;
+	ROUGHNESS = mix(0.32, 0.5, lines) + scratch * 0.2 + wipe * 0.12
+		+ grime * 0.18 - traffic * 0.07 * (1.0 - lines);
 	SPECULAR = 0.25;
-	CLEARCOAT = 0.35;
-	CLEARCOAT_ROUGHNESS = 0.12 + 0.1 * cloud;
+	CLEARCOAT = 0.4;
+	CLEARCOAT_ROUGHNESS = 0.11 + 0.1 * cloud - traffic * 0.04 + grime * 0.1;
 }

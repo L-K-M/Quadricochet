@@ -43,17 +43,26 @@ var ramps := {}
 var saucers := {}
 var spinners := {}
 var inserts := {}
+## Amber shot arrows share one bulb circuit per device type across the table.
+var shot_lamps := {}
+var diving_bell: DivingBell
 var balls_provider: Callable
+var _lamp_glass: StandardMaterial3D
 
 
 func build(p_palette: Palette) -> void:
 	palette = p_palette
+	_lamp_glass = palette.insert(Color(1.0, 0.72, 0.38))
+	_lamp_glass.emission_energy_multiplier = 1.8
 	add_child(Playfield.new(palette.playfield))
 	_build_cabinet()
 	for seat in TableGeometry.SEATS:
 		_build_corner(seat)
 	_build_centre()
-	Batcher.merge_static(self, palette.static_materials())
+	Batcher.merge_static(self, palette.static_materials() + shot_lamps.values() + [_lamp_glass])
+	diving_bell = DivingBell.new()
+	add_child(diving_bell)
+	diving_bell.build()
 
 
 # --- helpers ---------------------------------------------------------------
@@ -122,7 +131,7 @@ func _build_cabinet() -> void:
 	# bolts, with a strip of the wooden cabinet showing inside it.
 	const FRAME := 0.075
 	const WOOD := 0.016
-	var top := TableGeometry.surface_height(0.0, 0.0) + 0.03
+	var top := GLASS_Y + 0.008
 	for side in 4:
 		var horizontal := side < 2
 		var sign := -1.0 if side % 2 == 0 else 1.0
@@ -133,7 +142,26 @@ func _build_cabinet() -> void:
 		# Steel band, raised a little above the ridge so it frames the glass.
 		var band := BoxMesh.new()
 		band.size = along * length + out.abs() * FRAME + Vector3(0, 0.03, 0)
-		_mesh(band, Transform3D(Basis.IDENTITY, out * (edge + WOOD + FRAME * 0.5) + Vector3(0, top - 0.015, 0)), palette.brushed)
+		var centre := out * (edge + WOOD + FRAME * 0.5)
+		_mesh(band, Transform3D(Basis.IDENTITY, centre + Vector3.UP * (top - 0.019)), palette.brushed)
+		# The pressed metal has a shallow crown across its width. Its
+		# changing normal breaks up the reflection from the overhead tubes.
+		var crown := CylinderMesh.new()
+		crown.height = length
+		crown.top_radius = FRAME * 0.5
+		crown.bottom_radius = FRAME * 0.5
+		crown.radial_segments = 20
+		var basis := Basis(Vector3.BACK, PI * 0.5) if horizontal else Basis(Vector3.RIGHT, PI * 0.5)
+		basis = basis.scaled(Vector3(1, 0.004 / (FRAME * 0.5), 1))
+		_mesh(crown, Transform3D(basis, centre + Vector3.UP * (top - 0.004)), palette.brushed)
+		# A folded inner edge catches a narrow highlight along the glass.
+		var lip := CylinderMesh.new()
+		lip.top_radius = 0.003
+		lip.bottom_radius = 0.003
+		lip.height = length
+		lip.radial_segments = 8
+		var axis := Basis(Vector3.BACK, PI * 0.5) if horizontal else Basis(Vector3.RIGHT, PI * 0.5)
+		_mesh(lip, Transform3D(axis, out * (edge + WOOD + 0.004) + Vector3.UP * top), palette.steel)
 		# Wooden cabinet side between the steel and the playfield, reaching
 		# down past the lowest point of the playfield.
 		var wood := BoxMesh.new()
@@ -144,21 +172,43 @@ func _build_cabinet() -> void:
 		var bolts := 9 if horizontal else 5
 		for i in bolts:
 			var t := lerpf(-0.5, 0.5, float(i) / float(bolts - 1)) * (length - FRAME)
-			var bolt := CylinderMesh.new()
-			bolt.top_radius = 0.007
-			bolt.bottom_radius = 0.008
-			bolt.height = 0.004
-			bolt.radial_segments = 12
-			var at := along * t + out * (edge + WOOD + FRAME * 0.5) + Vector3(0, top + 0.002, 0)
-			_mesh(bolt, Transform3D(Basis.IDENTITY, at), palette.chrome)
+			if horizontal and absf(t - (-0.64 if sign < 0.0 else 0.65)) < 0.205:
+				continue
+			var at := along * t + out * (edge + WOOD + FRAME * 0.5) + Vector3.UP * top
+			_screw(Transform3D(Basis.IDENTITY, at), i * 1.73 + side)
+	# Bulbs are recessed into each long wall above the playfield.
+	for x: float in [-0.95, 0.0, 0.95]:
+		for side: float in [-1.0, 1.0]:
+			var y := TableGeometry.surface_height(x, side * d) + 0.085
+			var wall := Transform3D(Basis(Vector3.RIGHT, -side * PI * 0.5), Vector3(x, y, side * d))
+			var bezel := CylinderMesh.new()
+			bezel.top_radius = 0.019
+			bezel.bottom_radius = 0.023
+			bezel.height = 0.006
+			bezel.radial_segments = 20
+			_mesh(bezel, wall, palette.brushed)
+			var lens := SphereMesh.new()
+			lens.radius = 0.015
+			lens.height = 0.017
+			lens.is_hemisphere = true
+			lens.radial_segments = 16
+			lens.rings = 5
+			_mesh(lens, wall.translated_local(Vector3.UP * 0.003), _lamp_glass)
+	_cabinet_plate("MIDNIGHT SALVAGE", Vector3(-0.64, top + 0.001, -d - WOOD - FRAME * 0.5), 0.40)
+	_cabinet_plate("SPINNER  •  TARGET  •  RAMP", Vector3(0.65, top + 0.001, d + WOOD + FRAME * 0.5), 0.39)
 	# Corner brackets over the band joints.
 	for cx: float in [-1.0, 1.0]:
 		for cz: float in [-1.0, 1.0]:
 			var bracket := BoxMesh.new()
 			bracket.size = Vector3(FRAME + 0.02, 0.008, FRAME + 0.02)
 			var at := Vector3(cx * (w + WOOD + FRAME * 0.5), top + 0.004, cz * (d + WOOD + FRAME * 0.5))
-			_mesh(bracket, Transform3D(Basis.IDENTITY, at), palette.steel)
-	# Protective glass: a collision ceiling only; it is not drawn.
+			_mesh(bracket, Transform3D(Basis.IDENTITY, at), palette.brushed)
+			_screw(Transform3D(Basis.IDENTITY, at + Vector3(-cx * 0.017, 0.005, -cz * 0.017)), cx + cz)
+	# The cover meets the steel lip at the top of the wooden cabinet.
+	var pane := PlaneMesh.new()
+	pane.size = Vector2(w * 2.0, d * 2.0)
+	var glazing := _mesh(pane, Transform3D(Basis.IDENTITY, Vector3.UP * (GLASS_Y + 0.005)), palette.glass)
+	glazing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var glass := StaticBody3D.new()
 	var glass_box := BoxShape3D.new()
 	glass_box.size = Vector3(2.0 * w + 0.2, 0.02, 2.0 * d + 0.2)
@@ -167,6 +217,37 @@ func _build_cabinet() -> void:
 	glass.add_child(glass_collider)
 	glass.position.y = GLASS_Y
 	add_child(glass)
+
+
+## Enamel legend bolted to the steel surround.
+func _cabinet_plate(legend: String, at: Vector3, width: float) -> void:
+	var back := BoxMesh.new()
+	back.size = Vector3(width, 0.003, 0.048)
+	_mesh(back, Transform3D(Basis.IDENTITY, at), palette.hole)
+	for side: float in [-1.0, 1.0]:
+		_screw(Transform3D(Basis.IDENTITY, at + Vector3(side * (width * 0.5 - 0.015), 0.002, 0)), side)
+	var label := Label3D.new()
+	label.font = preload("res://fonts/oswald-latin-600-normal.woff2")
+	label.text = legend
+	label.font_size = 48
+	label.pixel_size = 0.00058
+	label.modulate = Color(0.89, 0.79, 0.59)
+	label.outline_size = 0
+	label.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), at + Vector3.UP * 0.003)
+	add_child(label)
+
+
+## Slotted, bevelled head raised from the mounting surface.
+func _screw(at: Transform3D, angle: float) -> void:
+	var head := CylinderMesh.new()
+	head.top_radius = 0.006
+	head.bottom_radius = 0.008
+	head.height = 0.003
+	head.radial_segments = 14
+	_mesh(head, at.translated_local(Vector3.UP * 0.0015), palette.chrome)
+	var slot := BoxMesh.new()
+	slot.size = Vector3(0.008, 0.0003, 0.0018)
+	_mesh(slot, at.rotated_local(Vector3.UP, angle).translated_local(Vector3.UP * head.height), palette.hole)
 
 
 # --- corner assemblies -----------------------------------------------------
@@ -197,6 +278,27 @@ func _build_corner(seat: int) -> void:
 	_build_shooter(seat)
 	_build_apron(seat)
 	_build_corner_features(seat)
+	# Spinner and ramp share an entrance. One arrow points at the spinner
+	# from its approach, the other up the climb just beyond the spinner.
+	_shot_insert(&"pop", L(seat, 0.53, 0.035), L(seat, 0.62, 0.02))
+	_shot_insert(&"target", L(seat, 0.48, 0.21), L(seat, 0.49, TableGeometry.ROW_HALF))
+	_shot_insert(&"spinner", L(seat, RAMP_ENTRY_U - 0.11, RAMP_ENTRY_S), L(seat, RAMP_ENTRY_U, RAMP_ENTRY_S))
+	_shot_insert(&"ramp", L(seat, RAMP_ENTRY_U + 0.01, RAMP_ENTRY_S + 0.058), L(seat, RAMP_ENTRY_U + 0.07, RAMP_ENTRY_S))
+
+
+func _shot_insert(kind: StringName, p: Vector2, toward: Vector2) -> void:
+	if not shot_lamps.has(kind):
+		shot_lamps[kind] = palette.insert(Color(1.0, 0.65, 0.16))
+	var forward := (toward - p).normalized()
+	var side := forward.orthogonal()
+	var outline := PackedVector2Array([forward * 0.023, side * 0.014 - forward * 0.012,
+		-forward * 0.018, -side * 0.014 - forward * 0.012])
+	var at := _on_surface(p, 0.0005)
+	_mesh(MeshKit.extrude(outline, 0.0008), at, palette.brushed)
+	for i in outline.size():
+		outline[i] *= 0.76
+	_mesh(MeshKit.extrude(outline, 0.0011), at, shot_lamps[kind])
+
 
 
 func _build_lanes_and_guides(seat: int) -> void:
@@ -206,7 +308,9 @@ func _build_lanes_and_guides(seat: int) -> void:
 		# down beside the outlane, then angled in to the flipper base.
 		var top := Vector2(0.40, k * (half - 0.046))
 		var bend := Vector2(0.21, k * (half - 0.046))
-		var end := Vector2(0.128, k * 0.130)
+		# Finish flush with the bat's face at the pivot, so a ball leaving
+		# the inlane rolls straight onto the flipper without a notch.
+		var end := Vector2(FLIPPER_PIVOT.x + 0.012, k * FLIPPER_PIVOT.y)
 		_rail(seat, [top, bend, end], palette.steel, 0.006, 0.03, 0.45, palette.rubber)
 		Walls.post(self, L(seat, top.x, top.y), 0.009, 0.032, palette.chrome, palette.rubber)
 		# Seal the wedge between each flipper base and the apron.
@@ -290,6 +394,22 @@ func _build_apron(seat: int) -> void:
 		local.append(Vector2(l.x, l.z))
 	var plate := _mesh(MeshKit.extrude(local, 0.004, 0.0), frame, palette.plate(seat))
 	plate.name = "Apron%d" % seat
+	for u: float in [-0.103, 0.032]:
+		for side: float in [-1.0, 1.0]:
+			_screw(_on_surface(L(seat, u, side * (half - 0.027)), APRON_LIFT + 0.004), side + u * 16.0)
+	# A maker-style legend identifies this apron when the lower rail calls
+	# out an attack or a lead change by colour name.
+	var legend := Label3D.new()
+	legend.text = Palette.SEAT_NAMES[seat].to_upper()
+	legend.font = preload("res://fonts/oswald-latin-600-normal.woff2")
+	legend.font_size = 48
+	legend.pixel_size = 0.00093
+	legend.modulate = Palette.CREAM
+	legend.outline_size = 0
+	var printed := _on_surface(L(seat, -0.045, 0.15), APRON_LIFT + 0.0048)
+	var turn := PI * 0.5 if TableGeometry.pocket_origin(seat).x < 0.0 else -PI * 0.5
+	legend.transform = printed.rotated_local(Vector3.UP, turn).rotated_local(Vector3.RIGHT, -PI * 0.5)
+	add_child(legend)
 	# Lid collision: the ball rolls under the apron into the drain, never over.
 	var lid := StaticBody3D.new()
 	lid.transform = frame
@@ -498,6 +618,7 @@ func _build_centre() -> void:
 	inserts[0] = ring_lamps
 	# A bumper on the ridge at the middle of each row, as on the concept.
 	for p: Vector2 in [Vector2(0.0, TableGeometry.ROW_CENTRE), Vector2(0.0, -TableGeometry.ROW_CENTRE)]:
+		_shot_insert(&"pop", p + Vector2(0.068, 0.0), p)
 		var b := PopBumper.new()
 		b.setup(p, palette.bumper_cap(), palette.chrome, palette.rubber)
 		add_child(b)

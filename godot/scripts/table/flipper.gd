@@ -56,17 +56,17 @@ func setup(p_seat: int, pivot: Vector3, rest_tip: Vector3, axis: Vector3, inward
 	add_child(collider)
 	# Cream plastic bat with a red rubber band around it, as in the concept.
 	var bat := MeshInstance3D.new()
-	bat.mesh = MeshKit.extrude(MeshKit.tapered_stadium(length, BASE_RADIUS - 0.002, TIP_RADIUS - 0.002), HEIGHT + 0.001, 0.0)
+	bat.mesh = MeshKit.extrude(MeshKit.tapered_stadium(length, BASE_RADIUS - 0.003, TIP_RADIUS - 0.0025), HEIGHT + 0.001, 0.0)
 	bat.material_override = body_material
 	add_child(bat)
 	var rubber := MeshInstance3D.new()
-	rubber.mesh = MeshKit.extrude(outline, HEIGHT * 0.55, HEIGHT * 0.15)
+	rubber.mesh = MeshKit.extrude(outline, HEIGHT * 0.86, HEIGHT * 0.18)
 	rubber.material_override = rubber_material
 	add_child(rubber)
 	var cap := MeshInstance3D.new()
 	var cap_mesh := CylinderMesh.new()
-	cap_mesh.top_radius = 0.006
-	cap_mesh.bottom_radius = 0.006
+	cap_mesh.top_radius = 0.0045
+	cap_mesh.bottom_radius = 0.0075
 	cap_mesh.height = 0.004
 	cap.mesh = cap_mesh
 	cap.position = Vector3(0, HEIGHT + 0.003, 0)

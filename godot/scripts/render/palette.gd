@@ -18,14 +18,15 @@ const RUBBER_RED := Color(0.62, 0.07, 0.06)
 
 var chrome: StandardMaterial3D
 var steel: StandardMaterial3D
-var brushed: StandardMaterial3D
+var brushed: ShaderMaterial
 var rubber: StandardMaterial3D
 var white_rubber: StandardMaterial3D
 var cream_plastic: StandardMaterial3D
 var clear_plastic: StandardMaterial3D
-var ball_steel: StandardMaterial3D
+var ball_steel: ShaderMaterial
+var glass: ShaderMaterial
 var hole: StandardMaterial3D
-var wood: StandardMaterial3D
+var wood: ShaderMaterial
 ## Cream silkscreen ink for printed lines on the playfield.
 var ink: StandardMaterial3D
 var playfield: ShaderMaterial
@@ -35,11 +36,16 @@ var _plates := {}
 
 func _init() -> void:
 	chrome = _metal(Color(0.92, 0.92, 0.94), 0.12)
-	steel = _metal(Color(0.80, 0.80, 0.82), 0.22)
-	brushed = _metal(Color(0.55, 0.56, 0.58), 0.42)
-	brushed.anisotropy_enabled = true
-	brushed.anisotropy = 0.6
-	ball_steel = _metal(Color(0.95, 0.95, 0.97), 0.05)
+	steel = _metal(Color(0.80, 0.80, 0.82), 0.17)
+	brushed = ShaderMaterial.new()
+	brushed.shader = preload("res://shaders/brushed_steel.gdshader")
+	brushed.set_shader_parameter("playfield_half", Vector2(TableGeometry.HALF_WIDTH, TableGeometry.HALF_DEPTH))
+	ball_steel = ShaderMaterial.new()
+	ball_steel.shader = preload("res://shaders/pinball_steel.gdshader")
+	glass = ShaderMaterial.new()
+	glass.shader = preload("res://shaders/cabinet_glass.gdshader")
+	glass.render_priority = 10
+	glass.set_shader_parameter("room_light", preload("res://art/foundry.hdr"))
 	rubber = _plain(RUBBER_RED, 0.55)
 	rubber.clearcoat_enabled = true
 	rubber.clearcoat = 0.3
@@ -57,10 +63,17 @@ func _init() -> void:
 	clear_plastic.rim_tint = 0.8
 	clear_plastic.cull_mode = BaseMaterial3D.CULL_DISABLED
 	hole = _plain(Color(0.01, 0.01, 0.015), 0.9)
-	wood = _plain(Color(0.36, 0.22, 0.12), 0.55)
+	wood = ShaderMaterial.new()
+	wood.shader = load("res://shaders/wood.gdshader")
 	ink = _plain(CREAM, 0.35)
 	playfield = ShaderMaterial.new()
 	playfield.shader = load("res://shaders/playfield.gdshader")
+	for m: ShaderMaterial in [ball_steel, playfield]:
+		m.set_shader_parameter("room_light", preload("res://art/foundry.hdr"))
+		m.set_shader_parameter("printed_ink", preload("res://art/midnight-salvage.webp"))
+		m.set_shader_parameter("board_half", Vector2(TableGeometry.HALF_WIDTH, TableGeometry.HALF_DEPTH))
+		m.set_shader_parameter("board_pitch", TableGeometry.PITCH)
+		m.set_shader_parameter("ridge_radius", TableGeometry.RIDGE_ROUNDING)
 	_cap_shader = load("res://shaders/bumper_cap.gdshader")
 
 

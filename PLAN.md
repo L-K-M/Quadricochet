@@ -13,7 +13,7 @@ The game is being ported from the TypeScript web build to Godot, in `godot/`. Th
 
 - **Engine and target.** Godot 4.7.2, Forward+ renderer, GDScript. The primary build is the Linux x86_64 export for the Steam Deck (1280×800); `scripts/godot.sh` tests and exports it, and CI uploads it as an artifact. The web build keeps running until the port covers it, then it is retired.
 - **Players and controllers.** The simultaneous four-seat game stays. A Deck takes several controllers at once (its built-in pad plus Bluetooth or USB pads), so any mix of them fills the seats; pressing A on a controller takes the next free corner, and computer players fill only empty seats. Keyboard sets stay for desktop play.
-- **Art.** Follow `assets/source/concepts/concept-machine-v3.png` as drawn: navy lacquered playfield with cream pinstripes, enamel corner aprons in amber (triangle), teal (square), magenta (diamond) and green (circle), red rubber, chrome, starburst bumper caps, a lamp rosette at the centre. This supersedes the ivory 1960s direction in §7.1 for the table. Current visuals are procedural (shaders and generated meshes); the image-generation pipeline of §7 is not yet applied to the port.
+- **Art.** Follow `assets/source/concepts/concept-machine-v3.png` as drawn: navy lacquered playfield with cream pinstripes, enamel corner aprons in amber (triangle), teal (square), magenta (diamond) and green (circle), red rubber, chrome, starburst bumper caps, a lamp rosette at the centre. This supersedes the ivory 1960s direction in §7.1 for the table. The Midnight Salvage playfield carries an original deep-sea screenprint beneath the lacquer. Its mechanical diving bell and rigging are modeled in three dimensions.
 - **Table layout.** Two head-to-head machines side by side instead of the crowned four-corner basin of §3. A rounded ridge runs along x = 0 and each half falls at 6.5° toward its short end, where two lower playfields (one per seat) sit either side of a pair of shooter lanes. Every seat plays a real lower playfield with walls parallel to the fall line (flippers, slings, inlanes, outlanes, apron), faces the opponent at the far end of its row, and can send balls over the ridge or across the open centre into the other row. The 45° corner pockets tried first left dead triangles against the cabinet and could not fit real flipper geometry on the short sides. Hardware is authored once for seat 1 and reflected, as before.
 - **Camera.** Still fixed, centred and identical for every seat, but a straight-down perspective lens (42° field of view) instead of orthographic, so raised hardware reads as raised.
 - **Physics.** Jolt at 480 Hz with continuous collision on the balls. Flippers and plungers are kinematic bodies moved every tick, so the ball is struck by real contact. Bumper, sling and kicker coils apply their kick at the moment of contact. Jolt's default angular speed limit (15π rad/s) is kept for now. It stops a ball spinning freely above about 0.64 m/s, so fast balls slide rather than roll; raising it changes the mirrored paths and the calibration, so it is a separate tuning step. The bit-exact cross-runtime replay contract (§5, §9) is not ported; the port is deterministic only within one build on one machine, and replays are future work.
@@ -25,6 +25,8 @@ The second slice adds the concept's cabinet dressing and lamps that follow the g
 - Each ramp returns to its own inlane; the RETURN/CROSSFIRE diverter and the crossfire route are not built yet.
 - Spinners score 100 per full turn for the controller latched when the ball passed; the plate turns one way only.
 - Locks follow the §2.5 cycle (20-second window, 12-second first-ball hold, 15-second cooldown, any player's ball, a second capture starts multiball with two new balls up that corner's shooter, at least two balls left rolling, the cap of eight). Admission is decided when a ball settles in the saucer: there is no metering pocket or pending reservation, and the saucer centres a slow ball in its cup without a modelled cup surface.
+
+**Midnight Salvage.** Each player can turn the sonar spinner, drop a target, then return a shot through a ramp to raise the diving bell for 3,000 points. The bell's portholes, kraken arms and rosette respond to the physical switch sequence. Each player keeps separate progress, and a completed expedition can be repeated. The moving pinballs trace reflections into the crowned board and lacquer reflects the live balls. Fixed hardware casts baked ray-traced ambient shadows, and the glazing and metal share a photographed workshop environment.
 
 **Remaining, in order.**
 
@@ -42,6 +44,13 @@ feature awards apply. Complete any three of four goals (three bumper hits,
 three spinner turns, two drop targets, one ramp) to score a 2,000-point
 jackpot and start a fresh set of goals. Only scored feature events advance a
 goal. The best completed Score Attack run is saved on the device.
+
+Both flipper controls work at all four corners in Score Attack. A return
+from any corner credits the solo player. At 10, 30, 50 and 70 seconds, the
+cabinet calls a bumper hit, a drop target, a full spinner turn and a ramp
+completion, respectively. Each call starts at 1,500, falls by 100 per
+second and expires after 15 seconds. Either ball can collect the lit shot
+once at any corner, in addition to its ordinary score and jackpot progress.
 
 ## 1. Purpose, provenance, and repository baseline
 

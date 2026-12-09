@@ -35,9 +35,16 @@ func test_score_attack_launches_and_recovers_two_balls_for_one_seat() -> void:
 	check(game.balls.size() == 1 and game._returning.size() == 1, "the next ball waits off the channel")
 	await step(Game.COUNTDOWN + 0.25)
 	check(game.rules.elapsed > 0.0, "the automatic opening launch starts the clock")
-	await step(2.25)
-	check(game.balls.size() == 2 and game._returning.is_empty(), "both physical balls have been served")
-	if game.balls.size() != 2:
+	# Wait for the second serve rather than sampling at a fixed time: by
+	# then the first ball is in open play and may already have drained.
+	var served := false
+	for i in int(2.25 * Engine.physics_ticks_per_second):
+		await tree.physics_frame
+		if game.balls.size() == 2 and game._returning.is_empty():
+			served = true
+			break
+	check(served, "both physical balls have been served")
+	if not served:
 		return
 	var ball := game.balls[0]
 	ball.global_position = TableGeometry.local_point(1, -0.02, 0.0, -0.08)
@@ -91,3 +98,79 @@ func test_a_joined_pad_can_retry_if_the_solo_pad_disconnects_at_results() -> voi
 	front.free()
 	check(game.state == Game.State.COUNTDOWN and game.solo_seat == 2, "Play again starts at the remaining pad's corner")
 	check(game.seat_input.seat_of_pad(8) == 2, "the remaining pad keeps its seat")
+
+
+func test_hurry_ups_pay_once_per_window_for_the_called_device() -> void:
+	var rules := MatchRules.new(MatchRules.Mode.SCORE_ATTACK)
+	for i in MatchRules.HURRY_SHOTS.size():
+		var kind: StringName = MatchRules.HURRY_SHOTS[i]
+		var start := MatchRules.HURRY_FIRST + i * MatchRules.HURRY_INTERVAL
+		rules.elapsed = start - 0.01
+		check(rules.hurry_shot() == &"" and rules.hurry_value() == 0, "dark before the call")
+		rules.tick(0.01)
+		check(rules.hurry_shot() == kind and rules.hurry_value() == 1500, "new shot starts at full value")
+		rules.score_feature(kind, 0)
+		rules.score_feature(&"sling", 3)
+		check(rules.hurry_collections == i, "neutral and uncalled features cannot collect")
+		rules.tick(4.2)
+		rules.score_feature(kind, 3)
+		var reward: Dictionary = rules.ledger.back()
+		check(reward == {"seat": 3, "points": 1100, "reason": &"hurry_up"}, "called shot pays its current value")
+		rules.score_feature(kind, 3)
+		check(rules.hurry_shot() == &"" and rules.hurry_collections == i + 1, "a second hit only earns base points")
+	rules.tick(90.0)
+	check(rules.finished and rules.hurry_value() == 0, "results offer no bonus")
+
+
+func test_hurry_ups_expire_and_leave_other_modes_alone() -> void:
+	for mode in [MatchRules.Mode.PRACTICE, MatchRules.Mode.COMPETITIVE, MatchRules.Mode.SCORE_ATTACK]:
+		var rules := MatchRules.new(mode)
+		rules.tick(MatchRules.HURRY_FIRST + MatchRules.HURRY_WINDOW - 0.25)
+		check(rules.hurry_value() == (100 if mode == MatchRules.Mode.SCORE_ATTACK else 0), "only solo attack has a last chance")
+		rules.tick(0.25)
+		rules.score_feature(&"pop", 1)
+		check(rules.scores[1] == 100 and rules.hurry_collections == 0, "the closing boundary pays ordinary points")
+
+
+func test_called_shot_reaches_the_score_signal_and_survives_pause() -> void:
+	build_world()
+	game.seat_input.assign(1, SeatInput.Kind.KEYS, 1)
+	game.start_score_attack(1)
+	await step(Game.COUNTDOWN + 0.1)
+	game.rules.elapsed = MatchRules.HURRY_FIRST + 21.0
+	var value := game.rules.hurry_value()
+	game.pause()
+	await step(0.25)
+	check(game.rules.hurry_value() == value, "pause freezes the called shot")
+	game.resume()
+	await step(Game.COUNTDOWN + 0.1)
+	var reasons: Array[StringName] = []
+	game.scored.connect(func(_seat: int, _points: int, reason: StringName, _at: Vector3) -> void:
+		reasons.append(reason))
+	table.banks[1].target_hit(0, game.balls[0])
+	check(reasons == [&"target", &"hurry_up"], "the physical target switch delivers both awards to the cabinet")
+	game.rematch()
+	check(game.rules.hurry_collections == 0 and game.rules.hurry_shot() == &"", "a retry relights all four opportunities")
+
+
+class SoloInput extends SeatInput:
+	func actions(seat: int) -> Dictionary:
+		return {"left": seat == 3, "right": false, "launch": true}
+
+
+func test_one_player_can_return_a_shot_from_any_corner() -> void:
+	build_world()
+	game.seat_input = SoloInput.new()
+	game.seat_input.assign(3, SeatInput.Kind.KEYS, 3)
+	game.start_score_attack(3)
+	game._drive_seats(0.01, false)
+	for seat in TableGeometry.SEATS:
+		var pair: Dictionary = table.flippers[seat]
+		check(pair["left"].pressed and not pair["right"].pressed, "left flips the player's left bat at corner %d" % seat)
+	var ball := game.balls[0]
+	game._on_flipper_struck(table.flippers[2]["left"], ball)
+	table.banks[2].target_hit(0, ball)
+	check(game.rules.scores[3] == 250 and game.rules.scores[2] == 0, "an away-corner return still belongs to the solo player")
+	game.start_practice(3)
+	game._drive_seats(0.01, false)
+	check(not table.flippers[2]["left"].pressed and table.flippers[3]["left"].pressed, "practice drives only the chosen corner")

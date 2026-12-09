@@ -32,6 +32,8 @@ export const REQUIRED_ASSET_PREFIXES = [
 ] as const;
 
 type Entry = Record<string, unknown>;
+const STABLE_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/;
+const GODOT_ART = "godot/art/";
 const nonempty = (v: unknown): v is string =>
   typeof v === "string" && v.trim().length > 0;
 const dimensions = (v: unknown): v is [number, number] =>
@@ -46,6 +48,14 @@ const inside = (base: string, path: string): boolean => {
     !suffix.startsWith(`..${sep}`) &&
     !isAbsolute(suffix)
   );
+};
+const httpsUrl = (v: unknown): boolean => {
+  if (!nonempty(v)) return false;
+  try {
+    return new URL(v).protocol === "https:";
+  } catch {
+    return false;
+  }
 };
 
 /** Resolve existing files without allowing traversal or symlinks outside the permitted root. */
@@ -206,19 +216,112 @@ function pngInfo(bytes: Buffer): ImageInfo | null {
   }
 }
 
-function rejectSymlinks(dir: string, root: string, errors: string[]): void {
+interface ImageSize {
+  width: number;
+  height: number;
+}
+
+/** Read WebP dimensions from the first chunk; lossy, lossless and extended headers differ in layout. */
+function webpInfo(bytes: Buffer): ImageSize | null {
+  if (
+    bytes.length < 25 ||
+    bytes.toString("latin1", 0, 4) !== "RIFF" ||
+    bytes.toString("latin1", 8, 12) !== "WEBP" ||
+    bytes.readUInt32LE(16) + 20 > bytes.length
+  )
+    return null;
+  const kind = bytes.toString("latin1", 12, 16);
+  if (kind === "VP8 ") {
+    if (
+      bytes.length < 30 ||
+      !bytes.subarray(23, 26).equals(Buffer.from([0x9d, 0x01, 0x2a]))
+    )
+      return null;
+    const width = bytes.readUInt16LE(26) & 0x3fff,
+      height = bytes.readUInt16LE(28) & 0x3fff;
+    return width && height ? { width, height } : null;
+  }
+  if (kind === "VP8L") {
+    if (bytes[20] !== 0x2f) return null;
+    const bits = bytes.readUInt32LE(21);
+    return {
+      width: (bits & 0x3fff) + 1,
+      height: ((bits >>> 14) & 0x3fff) + 1,
+    };
+  }
+  if (kind === "VP8X") {
+    if (bytes.length < 30) return null;
+    return {
+      width: bytes.readUIntLE(24, 3) + 1,
+      height: bytes.readUIntLE(27, 3) + 1,
+    };
+  }
+  return null;
+}
+
+/** Read Radiance RGBE dimensions from the header's resolution line, which may put either axis first. */
+function hdrInfo(bytes: Buffer): ImageSize | null {
+  const lines = bytes.toString("latin1").split("\n"),
+    line = (index: number) => (lines[index] ?? "").replace(/\r$/, "");
+  if (!/^#\?(?:RADIANCE|RGBE)$/.test(line(0))) return null;
+  const blank = lines.findIndex((_, index) => index > 0 && line(index) === "");
+  if (blank < 0) return null;
+  for (let i = 1; i < blank; i++)
+    if (line(i).startsWith("FORMAT=") && line(i) !== "FORMAT=32-bit_rle_rgbe")
+      return null;
+  const resolution = /^([+-][XY]) (\d+) ([+-][XY]) (\d+)$/.exec(
+    line(blank + 1),
+  );
+  if (!resolution || resolution[1][1] === resolution[3][1]) return null;
+  const first = Number(resolution[2]),
+    second = Number(resolution[4]);
+  const [width, height] =
+    resolution[1][1] === "X" ? [first, second] : [second, first];
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
+function rejectSymlinks(
+  dir: string,
+  root: string,
+  errors: string[],
+  label = "public",
+): void {
   if (!existsSync(dir)) return;
   if (lstatSync(dir).isSymbolicLink()) {
-    errors.push(`public: symbolic link is not allowed: ${relative(root, dir)}`);
+    errors.push(
+      `${label}: symbolic link is not allowed: ${relative(root, dir)}`,
+    );
     return;
   }
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = resolve(dir, entry.name),
       name = relative(root, path);
     if (lstatSync(path).isSymbolicLink())
-      errors.push(`public: symbolic link is not allowed: ${name}`);
-    else if (entry.isDirectory()) rejectSymlinks(path, root, errors);
+      errors.push(`${label}: symbolic link is not allowed: ${name}`);
+    else if (entry.isDirectory()) rejectSymlinks(path, root, errors, label);
   }
+}
+
+/** References name their role and a retained file inside the repository. */
+function checkReferences(
+  root: string,
+  a: Entry,
+  error: (message: string) => void,
+): void {
+  if (!Array.isArray(a.references)) {
+    error("references must be an array with explicit roles");
+    return;
+  }
+  for (const ref of a.references)
+    if (
+      !ref ||
+      typeof ref !== "object" ||
+      !["style-reference", "edit-target", "layout-constraint"].includes(
+        String((ref as Entry).role),
+      ) ||
+      !confinedFile(root, ".", (ref as Entry).path)
+    )
+      error("invalid reference path or role");
 }
 
 function listFiles(dir: string): string[] {
@@ -511,7 +614,17 @@ export function validateAssets(
   const strict = required === REQUIRED_ASSET_PREFIXES && !allowDraft;
   const runtimeFiles = new Set<string>();
   const runtimeInodes = new Set<string>();
+  const registerRuntime = (path: string, error: (message: string) => void) => {
+    const real = realpathSync(path),
+      stat = statSync(path, { bigint: true });
+    const inode = `${stat.dev}:${stat.ino}`;
+    if (runtimeFiles.has(real) || runtimeInodes.has(inode))
+      error("runtime file is registered more than once");
+    runtimeFiles.add(real);
+    runtimeInodes.add(inode);
+  };
   rejectSymlinks(resolve(root, "public"), root, errors);
+  rejectSymlinks(resolve(root, GODOT_ART), root, errors, "godot");
   for (const item of assets) {
     if (!item || typeof item !== "object" || Array.isArray(item)) {
       errors.push("manifest: asset must be an object");
@@ -520,16 +633,7 @@ export function validateAssets(
     const a = item as Entry;
     const id = nonempty(a.id) ? a.id : "<missing id>";
     const error = (message: string) => errors.push(`${id}: ${message}`);
-    const registerRuntime = (path: string) => {
-      const real = realpathSync(path),
-        stat = statSync(path, { bigint: true });
-      const inode = `${stat.dev}:${stat.ino}`;
-      if (runtimeFiles.has(real) || runtimeInodes.has(inode))
-        error("runtime file is registered more than once");
-      runtimeFiles.add(real);
-      runtimeInodes.add(inode);
-    };
-    if (!/^[a-z0-9]+(?:[.-][a-z0-9]+)+$/.test(id)) error("invalid stable id");
+    if (!STABLE_ID.test(id)) error("invalid stable id");
     if (ids.has(id)) error("duplicate id");
     ids.add(id);
     if (a.status !== "approved" && !(allowDraft && a.status === "draft"))
@@ -595,20 +699,7 @@ export function validateAssets(
       for (const source of a.sourcePaths)
         if (!confinedFile(root, ".", source))
           error(`missing or unsafe source path: ${String(source)}`);
-    if (!Array.isArray(a.references))
-      error("references must be an array with explicit roles");
-    else
-      for (const ref of a.references) {
-        if (
-          !ref ||
-          typeof ref !== "object" ||
-          !["style-reference", "edit-target", "layout-constraint"].includes(
-            String((ref as Entry).role),
-          ) ||
-          !confinedFile(root, ".", (ref as Entry).path)
-        )
-          error("invalid reference path or role");
-      }
+    checkReferences(root, a, error);
     if (
       nonempty(a.generator) &&
       /imagegen/i.test(a.generator) &&
@@ -634,7 +725,7 @@ export function validateAssets(
       continue;
     }
     if (!(sourceOnly && a.runtimePath === null)) {
-      registerRuntime(file);
+      registerRuntime(file, error);
     }
     const bytes = readFileSync(file);
     if (typeof a.byteBudget === "number" && bytes.length > a.byteBudget)
@@ -657,7 +748,7 @@ export function validateAssets(
         if (!fallback || extname(fallback).toLowerCase() !== ".wav") {
           error("missing or unsafe WAV fallback");
         } else {
-          registerRuntime(fallback);
+          registerRuntime(fallback, error);
           const fallbackBytes = readFileSync(fallback);
           if (!validWav(fallbackBytes)) error("invalid WAV fallback");
           if (
@@ -725,6 +816,119 @@ export function validateAssets(
         error("UV layout path is missing or unsafe");
     }
   }
+  const godotAssets = (value as Entry).godotAssets;
+  if (godotAssets !== undefined && !Array.isArray(godotAssets))
+    errors.push("manifest: godotAssets must be an array");
+  const godotIds = new Set<string>();
+  for (const item of Array.isArray(godotAssets) ? godotAssets : []) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      errors.push("manifest: Godot asset must be an object");
+      continue;
+    }
+    const a = item as Entry;
+    const id = nonempty(a.id) ? a.id : "<missing id>";
+    const error = (message: string) => errors.push(`${id}: ${message}`);
+    const draft = allowDraft && a.status === "draft";
+    if (!STABLE_ID.test(id)) error("invalid stable id");
+    if (ids.has(id) || godotIds.has(id)) error("duplicate id");
+    godotIds.add(id);
+    if (a.status !== "approved" && !draft)
+      error(
+        allowDraft
+          ? "status must be approved or draft"
+          : "status must be approved for release",
+      );
+    if (
+      !a.review ||
+      typeof a.review !== "object" ||
+      Array.isArray(a.review) ||
+      (a.review as Entry).result !== (draft ? "draft" : "approved") ||
+      !nonempty((a.review as Entry).reviewer) ||
+      !nonempty((a.review as Entry).date) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test((a.review as Entry).date as string)
+    )
+      error(
+        draft
+          ? "review must record draft status, reviewer and date"
+          : "review must record an approval, reviewer and date",
+      );
+    for (const key of [
+      "kind",
+      "consumer",
+      "generator",
+      "creationDate",
+      "rightsNotes",
+    ])
+      if (!nonempty(a[key])) error(`${key} is required`);
+    if (nonempty(a.creationDate) && !/^\d{4}-\d{2}-\d{2}$/.test(a.creationDate))
+      error("creationDate must be YYYY-MM-DD");
+    if (!Number.isSafeInteger(a.revision) || (a.revision as number) < 1)
+      error("revision must be positive");
+    if (!Number.isSafeInteger(a.byteBudget) || (a.byteBudget as number) <= 0)
+      error("byteBudget must be positive");
+    if (!Array.isArray(a.sourcePaths) || !a.sourcePaths.length)
+      error("sourcePaths must identify retained sources");
+    else
+      for (const source of a.sourcePaths)
+        if (!confinedFile(root, ".", source))
+          error(`missing or unsafe source path: ${String(source)}`);
+    const source = Array.isArray(a.sourcePaths)
+      ? confinedFile(root, ".", a.sourcePaths[0])
+      : null;
+    if (
+      source &&
+      a.sourceSha256 !== undefined &&
+      a.sourceSha256 !==
+        createHash("sha256").update(readFileSync(source)).digest("hex")
+    )
+      error("sourceSha256 does not match the first source path");
+    if (
+      nonempty(a.generator) &&
+      /imagegen/i.test(a.generator) &&
+      !confinedFile(root, ".", a.promptPath)
+    )
+      error("image generation requires a retained prompt path");
+    checkReferences(root, a, error);
+    if (a.sourceUrl !== undefined) {
+      if (!httpsUrl(a.sourceUrl)) error("sourceUrl must be an https URL");
+      if (!httpsUrl(a.licenseUrl))
+        error("licenseUrl must be an https URL when sourceUrl is present");
+    }
+    const name =
+      nonempty(a.runtimePath) && a.runtimePath.startsWith(GODOT_ART)
+        ? a.runtimePath.slice(GODOT_ART.length)
+        : null;
+    if (name === null) error(`runtime path must lie under ${GODOT_ART}`);
+    const file = name === null ? null : confinedFile(root, GODOT_ART, name);
+    if (name !== null && !file) error("missing or unsafe runtime path");
+    if (!file) continue;
+    registerRuntime(file, error);
+    const bytes = readFileSync(file);
+    if (typeof a.byteBudget === "number" && bytes.length > a.byteBudget)
+      error("byte budget exceeded");
+    if (a.sha256 !== createHash("sha256").update(bytes).digest("hex"))
+      error("sha256 does not match file contents");
+    const extension = extname(file).toLowerCase();
+    const size =
+      extension === ".png"
+        ? pngInfo(bytes)
+        : extension === ".webp"
+          ? webpInfo(bytes)
+          : extension === ".hdr"
+            ? hdrInfo(bytes)
+            : null;
+    if (!size) {
+      error(`unsupported or invalid image: ${extension}`);
+      continue;
+    }
+    if (!dimensions(a.targetDimensions) || !dimensions(a.actualDimensions))
+      error("image dimensions are required");
+    else if (
+      a.actualDimensions[0] !== size.width ||
+      a.actualDimensions[1] !== size.height
+    )
+      error("actual dimensions do not match file");
+  }
   for (const prefix of required)
     if (
       ![...ids].some((id) =>
@@ -740,6 +944,16 @@ export function validateAssets(
         errors.push(
           `manifest: unregistered runtime file ${relative(root, file)}`,
         );
+    const unregistered = listFiles(resolve(root, GODOT_ART)).filter(
+      (file) => !file.endsWith(".import") && !runtimeFiles.has(file),
+    );
+    if (unregistered.length) {
+      const realRoot = realpathSync(root);
+      for (const file of unregistered)
+        errors.push(
+          `manifest: unregistered Godot runtime file ${relative(realRoot, file)}`,
+        );
+    }
     for (const item of [
       ...[1, 2, 3, 4].map((n) => `corner.${n}`),
       ...[

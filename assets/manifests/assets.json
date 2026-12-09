@@ -1,5 +1,86 @@
 {
   "version": 1,
+  "godotAssets": [
+    {
+      "id": "tex.playfield.midnight-salvage",
+      "status": "approved",
+      "kind": "baseColor",
+      "sourcePaths": ["assets/source/playfield/midnight-salvage-v1.png"],
+      "runtimePath": "godot/art/midnight-salvage.webp",
+      "actualDimensions": [1672, 941],
+      "targetDimensions": [1672, 941],
+      "colorSpace": "sRGB",
+      "alphaRequired": false,
+      "uvLayout": "World x and z across both playfield slopes",
+      "consumer": "Godot printed plywood and its reflection in pinballs",
+      "byteBudget": 789504,
+      "generator": "Codex imagegen skill, built-in image tool. Converted with cwebp -q 91 -m 6.",
+      "references": [],
+      "creationDate": "2026-12-09",
+      "revision": 1,
+      "sha256": "8d38e5609af4f9b8f84f9de82978f8bf8be73d83b49fdf860438e05e96469df9",
+      "rightsNotes": "Original generated artwork without external image references.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-09"
+      },
+      "promptPath": "assets/prompts/midnight-salvage-v1.txt",
+      "sourceSha256": "6824a1dcbca88f806dca288ee8f292cf8773a734e30164e00caa5bc45906eda3"
+    },
+    {
+      "id": "tex.cabinet.foundry-radiance",
+      "status": "approved",
+      "kind": "environment",
+      "sourcePaths": ["godot/art/foundry.hdr"],
+      "runtimePath": "godot/art/foundry.hdr",
+      "actualDimensions": [1024, 512],
+      "targetDimensions": [1024, 512],
+      "colorSpace": "linear",
+      "alphaRequired": false,
+      "uvLayout": "Equirectangular full-sphere radiance",
+      "consumer": "Godot room lighting, chrome and protective glazing",
+      "byteBudget": 1701301,
+      "generator": "Industrial Workshop Foundry. Photography by Dimitrios Savva, processing by Jarod Guest.",
+      "references": [],
+      "creationDate": "2026-12-09",
+      "revision": 1,
+      "sha256": "3ee689931f2b1a661e1c8d101539cdd82a8546655813c1fdcd26ab6f248aa54f",
+      "rightsNotes": "Poly Haven CC0 1.0.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-09"
+      },
+      "sourceUrl": "https://polyhaven.com/a/industrial_workshop_foundry",
+      "licenseUrl": "https://polyhaven.com/license"
+    },
+    {
+      "id": "tex.playfield.cabinet-visibility",
+      "status": "approved",
+      "kind": "dataMap",
+      "sourcePaths": ["scripts/bake-cabinet-occlusion.gd"],
+      "runtimePath": "godot/art/cabinet-occlusion.png",
+      "actualDimensions": [768, 432],
+      "targetDimensions": [768, 432],
+      "colorSpace": "linear",
+      "alphaRequired": false,
+      "uvLayout": "World x and z across both playfield slopes",
+      "consumer": "Godot lacquer diffuse occlusion",
+      "byteBudget": 164752,
+      "generator": "Godot TriangleMesh, deterministic 48-ray cosine hemisphere at each texel.",
+      "references": [],
+      "creationDate": "2026-12-09",
+      "revision": 1,
+      "sha256": "9599766a4af2f8d515c2f8da09a5eff3d231ce7f4bf5df5f92b0a8ee801c8a1f",
+      "rightsNotes": "Generated from the project's own geometry.",
+      "review": {
+        "result": "approved",
+        "reviewer": "implementation",
+        "date": "2026-12-09"
+      }
+    }
+  ],
   "assets": [
     {
       "id": "concept.machine.style-v3",

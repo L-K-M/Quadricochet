@@ -19,6 +19,7 @@ var _shot_path := ""
 var _shot_frames := 90
 var _stats := false
 var _stats_timer := 0.0
+var _ball_spheres := PackedVector4Array()
 
 
 func _ready() -> void:
@@ -36,7 +37,9 @@ func _ready() -> void:
 			var dims := arg.get_slice("=", 1).split("x")
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_size(Vector2i(int(dims[0]), int(dims[1])))
+	_ball_spheres.resize(MatchRules.BALL_CAP)
 	palette = Palette.new()
+	palette.playfield.set_shader_parameter("fixed_visibility", preload("res://art/cabinet-occlusion.png"))
 	stage = Stage.new()
 	add_child(stage)
 	stage.build()
@@ -61,6 +64,15 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var count := 0
+	for ball: Ball in game.balls:
+		if ball.is_visible_in_tree() and not ball.is_queued_for_deletion() and count < _ball_spheres.size():
+			var p := ball.global_position
+			_ball_spheres[count] = Vector4(p.x, p.y, p.z, TableGeometry.BALL_RADIUS)
+			count += 1
+	palette.playfield.set_shader_parameter("ball_count", count)
+	if count > 0:
+		palette.playfield.set_shader_parameter("live_balls", _ball_spheres)
 	if _stats:
 		_stats_timer += delta
 		if _stats_timer >= 2.0:

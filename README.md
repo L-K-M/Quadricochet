@@ -28,9 +28,13 @@ shoulder buttons or triggers work the flippers, hold and release A to plunge,
 and Menu pauses. On keyboard, X starts Score Attack and P starts practice.
 The keyboard sets below work in both builds.
 
-In Score Attack, two balls cycle back through your shooter. Complete any
-three of the four goals shown above the table for a 2,000-point jackpot, then
-go for another. Your best completed run is saved locally.
+In Score Attack, your two flipper buttons work all four corners. Two balls
+cycle back through your home shooter. Complete three of the four shot goals
+for a 2,000-point jackpot. Four times a run, amber arrows light beside a
+called shot. Hit it to collect the value on the lower rail before it counts
+down to zero. Your best completed run is saved locally.
+
+**Midnight Salvage** is the adventure on the native table. Spin the sonar to find the wreck, drop a target to wake the kraken, then shoot a ramp to raise the bell for 3,000 points. In a match, the shot below each score shows what that player needs next. Each corner keeps its own progress.
 
 ## Web build
 

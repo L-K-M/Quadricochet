@@ -33,16 +33,19 @@ func setup(p: Vector2, cap: ShaderMaterial, metal: Material, skirt: Material) ->
 	_add_cylinder(RADIUS + 0.002, RADIUS + 0.004, 0.006, 0.008, skirt)
 	_add_cylinder(0.022, 0.024, 0.03, 0.026, metal)
 	cap_material = cap
-	var cap_mesh := CylinderMesh.new()
-	cap_mesh.top_radius = 0.034
-	cap_mesh.bottom_radius = 0.036
-	cap_mesh.height = 0.012
+	var cap_mesh := SphereMesh.new()
+	cap_mesh.radius = 0.036
+	cap_mesh.height = 0.018
+	cap_mesh.is_hemisphere = true
+	cap_mesh.radial_segments = 32
+	cap_mesh.rings = 8
 	var cap_view := MeshInstance3D.new()
 	cap_view.mesh = cap_mesh
-	cap_view.position.y = 0.047
+	cap_view.position.y = 0.037
 	cap_view.material_override = cap
 	add_child(cap_view)
-	_add_cylinder(0.006, 0.007, 0.008, 0.056, metal)
+	_add_cylinder(0.035, 0.036, 0.003, 0.037, metal)
+	_add_cylinder(0.005, 0.008, 0.004, 0.056, metal)
 	lamp = OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.82, 0.55)
 	lamp.light_energy = 0.0

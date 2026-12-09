@@ -296,3 +296,41 @@ U-shaped channel near the centre of each half of the table; its height reads
 only weakly in the overhead camera, which PLAN.md §3 asks to address with
 shading and supports in the production pass. Phone rendering of the ramps was
 not checked.
+
+### Godot cabinet and called shots, 2026-12-09
+
+The 1280×800 capture shows the first Score Attack hurry-up. The lower rail
+names the device and award. Amber inserts point at the bumper groups. The
+two live steel balls are just below the upper-left return ramp. The capture
+uses the Forward+ renderer on a Mac. [View the cabinet](screenshots/godot-hurry-up-1280x800.jpg).
+
+A 90-second simulation on Godot 4.7.2 used the normal computer reaction
+at each corner to drive the solo player's two shared flipper buttons.
+Before the coil and guide adjustments, the run recorded five bumper hits
+and 147 sling hits. One ball kept crossing the same pair of slings. After
+tuning, the same opening recorded 25 bumper hits, eight target hits,
+seven spinner turns, three hurry-ups and one jackpot. The regression
+fixtures cover that crossing and slow feeds at all eight lower pivots.
+
+The headless suite and Linux export ran with `scripts/godot.sh`. A keyboard
+input check entered Score Attack from the lobby, collected a bonus from a
+table switch, paused during its chime, resumed and returned to the lobby.
+Enjoyment, audio balance and four-controller play still need human testing.
+
+### Midnight Salvage, 2026-12-09
+
+The [full-table capture](screenshots/midnight-salvage-deck-size.jpg) shows the
+3,000-point diving-bell award in Score Attack. The [closer view](screenshots/midnight-salvage-detail.jpg)
+uses an inspection camera to show its brass porthole, moving iris and articulated
+kraken. Both came from the running Godot scene. The capture gives two balls
+repeatable incoming trajectories. One winds the spinner and enters the ramp.
+The other drops a target before the first returns through the ramp exit. The
+physics regression exercises the same switch order on the assembled table.
+
+The real-time shader traces from the steel ball into the pitched plywood and
+from the plywood to the current live spheres. The room reflection comes from
+a measured HDR panorama. A separate offline bake traced 15,925,248 diffuse
+visibility rays against 78,304 fixed triangles. To rebuild that map, run
+`godot --headless --path godot --script ../scripts/bake-cabinet-occlusion.gd`.
+The generator, image prompt, retained artwork, checksums and panorama credit
+are recorded in the Godot section of the [asset manifest](../../assets/manifests/assets.json).

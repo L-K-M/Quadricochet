@@ -10,7 +10,7 @@ extends Node3D
 const FOV := 42.0
 ## World extent that must stay visible: cabinet plus rails, with room for
 ## the score panels at the short screen edges.
-const VIEW_HALF := Vector2(1.29, 0.77)
+const VIEW_HALF := Vector2(1.30, 0.78)
 
 var camera: Camera3D
 var key_light: DirectionalLight3D
@@ -20,19 +20,15 @@ func build() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.05, 0.045, 0.05)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color(0.55, 0.58, 0.7)
-	env.ambient_light_energy = 0.35
-	# A soft studio sky that only shows up in reflections on chrome and steel.
-	var sky_material := ProceduralSkyMaterial.new()
-	# Chrome seen from above mirrors the ceiling, so the top of the sky is a
-	# bright, warm room light.
-	sky_material.sky_top_color = Color(1.0, 0.96, 0.9)
-	sky_material.sky_horizon_color = Color(0.6, 0.55, 0.5)
-	sky_material.sky_energy_multiplier = 0.9
-	sky_material.ground_bottom_color = Color(0.12, 0.1, 0.09)
-	sky_material.ground_horizon_color = Color(0.45, 0.4, 0.36)
+	env.ambient_light_energy = 0.48
+	env.ambient_light_sky_contribution = 0.72
+	# A measured indoor panorama supplies real window and ceiling highlights.
+	var sky_material := PanoramaSkyMaterial.new()
+	sky_material.panorama = preload("res://art/foundry.hdr")
 	var sky := Sky.new()
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	sky.sky_material = sky_material
 	env.sky = sky
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
@@ -55,6 +51,8 @@ func build() -> void:
 	key_light.light_color = Color(1.0, 0.93, 0.82)
 	key_light.light_energy = 1.4
 	key_light.shadow_enabled = true
+	key_light.shadow_bias = 0.018
+	key_light.shadow_normal_bias = 0.55
 	key_light.shadow_blur = 1.2
 	key_light.shadow_opacity = 0.9
 	key_light.directional_shadow_max_distance = 6.0
@@ -73,8 +71,8 @@ func build() -> void:
 	var d := TableGeometry.HALF_DEPTH
 	# Clear of the ramps, which run along the long walls between |x| 0.25 and 0.7.
 	for x in [-0.95, 0.0, 0.95]:
-		for z in [-d + 0.02, d - 0.02]:
-			_gi_bulb(Vector3(x, 0.05 + TableGeometry.surface_height(x, z), z))
+		for z in [-d, d]:
+			_gi_bulb(Vector3(x, 0.085 + TableGeometry.surface_height(x, z), z))
 	# A reflection probe gives chrome and the balls something to mirror.
 	var probe := ReflectionProbe.new()
 	probe.size = Vector3(2.0 * w + 0.4, 0.8, 2.0 * d + 0.4)
@@ -98,7 +96,8 @@ func _gi_bulb(p: Vector3) -> void:
 	var bulb := OmniLight3D.new()
 	bulb.position = p
 	bulb.light_color = Color(1.0, 0.78, 0.5)
-	bulb.light_energy = 0.22
+	bulb.light_specular = 0.20
+	bulb.light_energy = 0.12
 	bulb.omni_range = 0.35
 	bulb.omni_attenuation = 1.6
 	add_child(bulb)
@@ -112,4 +111,4 @@ func _frame() -> void:
 	var half_h := half_v * aspect
 	var height := maxf(VIEW_HALF.y / half_v, VIEW_HALF.x / half_h)
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
-	camera.transform = Transform3D(Basis.looking_at(Vector3.DOWN, Vector3.FORWARD), Vector3(0, height + 0.05, 0))
+	camera.transform = Transform3D(Basis.looking_at(Vector3.DOWN, Vector3.FORWARD), Vector3(0, height + Table.GLASS_Y + 0.012, 0))
