@@ -5,18 +5,10 @@
       "id": "tex.playfield.midnight-salvage",
       "status": "approved",
       "kind": "baseColor",
-      "sourcePaths": [
-        "assets/source/playfield/midnight-salvage-v1.png"
-      ],
+      "sourcePaths": ["assets/source/playfield/midnight-salvage-v1.png"],
       "runtimePath": "godot/art/midnight-salvage.webp",
-      "actualDimensions": [
-        1672,
-        941
-      ],
-      "targetDimensions": [
-        1672,
-        941
-      ],
+      "actualDimensions": [1672, 941],
+      "targetDimensions": [1672, 941],
       "colorSpace": "sRGB",
       "alphaRequired": false,
       "uvLayout": "World x and z across both playfield slopes",
@@ -40,18 +32,10 @@
       "id": "tex.cabinet.foundry-radiance",
       "status": "approved",
       "kind": "environment",
-      "sourcePaths": [
-        "godot/art/foundry.hdr"
-      ],
+      "sourcePaths": ["godot/art/foundry.hdr"],
       "runtimePath": "godot/art/foundry.hdr",
-      "actualDimensions": [
-        1024,
-        512
-      ],
-      "targetDimensions": [
-        1024,
-        512
-      ],
+      "actualDimensions": [1024, 512],
+      "targetDimensions": [1024, 512],
       "colorSpace": "linear",
       "alphaRequired": false,
       "uvLayout": "Equirectangular full-sphere radiance",
@@ -75,18 +59,10 @@
       "id": "tex.playfield.cabinet-visibility",
       "status": "approved",
       "kind": "dataMap",
-      "sourcePaths": [
-        "scripts/bake-cabinet-occlusion.gd"
-      ],
+      "sourcePaths": ["scripts/bake-cabinet-occlusion.gd"],
       "runtimePath": "godot/art/cabinet-occlusion.png",
-      "actualDimensions": [
-        768,
-        432
-      ],
-      "targetDimensions": [
-        768,
-        432
-      ],
+      "actualDimensions": [768, 432],
+      "targetDimensions": [768, 432],
       "colorSpace": "linear",
       "alphaRequired": false,
       "uvLayout": "World x and z across both playfield slopes",
