@@ -19,6 +19,13 @@ enum Style { CLEAR, SALVAGE_DOCK, WIRE }
 const ToyArt = preload("res://scripts/table/_salvage_toy_art.gd")
 
 const WALL_HEIGHT := 0.03
+## The entry sits on a closed plinth up to where the floor stands this high
+## off the board, and the plinth ends in a point under the floor. A ball
+## that rolls under the raised part of the ramp from behind meets the point
+## and glances out sideways, instead of wedging where the floor comes down
+## to the board.
+const PLINTH_CLEARANCE := 0.032
+const PLINTH_STEP := 0.01
 const MADE_WINDOW := 3.0
 const SIGNAL_TIME := 1.35
 const SIGNAL_TURNS := 3.0
@@ -69,6 +76,13 @@ func build(points: PackedVector2Array, heights: PackedFloat32Array, crest_index:
 		# Side walls.
 		_quad(st, faces, left[i], left[i + 1], left[i + 1] + up, left[i] + up)
 		_quad(st, faces, right[i + 1], right[i], right[i] + up, right[i + 1] + up)
+	var plinth := SurfaceTool.new()
+	plinth.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_build_plinth(points, heights, plinth, faces)
+	var plinth_view := MeshInstance3D.new()
+	plinth_view.mesh = plinth.commit()
+	plinth_view.material_override = rail if style == Style.WIRE else plastic
+	add_child(plinth_view)
 	var trough := st.commit()
 	if style != Style.WIRE:
 		var view := MeshInstance3D.new()
@@ -107,6 +121,47 @@ func reset() -> void:
 	_clock = 0.0
 	_signal_age = SIGNAL_TIME
 	_pose_beacon()
+
+
+## Side skirts from the board up to the floor edges, from the entrance to
+## where the floor reaches PLINTH_CLEARANCE, closed behind by two walls
+## meeting under the floor's centreline at 45 degrees.
+func _build_plinth(points: PackedVector2Array, heights: PackedFloat32Array, st: SurfaceTool,
+		faces: PackedVector3Array) -> void:
+	var end := _distance_to_height(points, heights, PLINTH_CLEARANCE)
+	if end < 0.0:
+		return
+	var steps := maxi(1, ceili(end / PLINTH_STEP))
+	var tops := [[], []]
+	var bases := [[], []]
+	for i in steps + 1:
+		var sample := _path_sample(points, heights, end * float(i) / float(steps))
+		var tangent: Vector2 = sample[2]
+		var side := Vector2(-tangent.y, tangent.x) * width * 0.5
+		for k in 2:
+			var at: Vector2 = sample[0] + side * (1.0 if k == 0 else -1.0)
+			tops[k].append(TableGeometry.surface_point(at, sample[1]))
+			bases[k].append(TableGeometry.surface_point(at, 0.0))
+	for i in steps:
+		_quad(st, faces, bases[0][i], bases[0][i + 1], tops[0][i + 1], tops[0][i])
+		_quad(st, faces, bases[1][i + 1], bases[1][i], tops[1][i], tops[1][i + 1])
+	var apex := _path_sample(points, heights, end + width * 0.5)
+	var apex_top := TableGeometry.surface_point(apex[0], apex[1])
+	var apex_base := TableGeometry.surface_point(apex[0], 0.0)
+	_quad(st, faces, bases[0][steps], apex_base, apex_top, tops[0][steps])
+	_quad(st, faces, apex_base, bases[1][steps], tops[1][steps], apex_top)
+
+
+## Distance along the centreline at which the floor first reaches `height`
+## above the board, or -1 if it never does.
+func _distance_to_height(points: PackedVector2Array, heights: PackedFloat32Array, height: float) -> float:
+	var travelled := 0.0
+	for i in points.size() - 1:
+		var length := points[i].distance_to(points[i + 1])
+		if heights[i + 1] >= height and heights[i] < height:
+			return travelled + length * (height - heights[i]) / (heights[i + 1] - heights[i])
+		travelled += length
+	return -1.0
 
 
 ## A point, height and tangent `distance` metres along the centreline.
