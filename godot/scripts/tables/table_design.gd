@@ -15,8 +15,6 @@ extends RefCounted
 var rules: TableRules
 ## One line for the table selector.
 var blurb := ""
-## Signature hardware, listed on the selector.
-var highlights: Array[String] = []
 var print_path := ""
 var occlusion_path := ""
 ## Lacquer under the print, the printed pinstripes, and how strongly each

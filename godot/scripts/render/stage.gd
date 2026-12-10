@@ -14,6 +14,7 @@ const VIEW_HALF := Vector2(1.30, 0.78)
 
 var camera: Camera3D
 var key_light: DirectionalLight3D
+var _probe: ReflectionProbe
 
 
 func build() -> void:
@@ -74,13 +75,13 @@ func build() -> void:
 		for z in [-d, d]:
 			_gi_bulb(Vector3(x, 0.085 + TableGeometry.surface_height(x, z), z))
 	# A reflection probe gives chrome and the balls something to mirror.
-	var probe := ReflectionProbe.new()
-	probe.size = Vector3(2.0 * w + 0.4, 0.8, 2.0 * d + 0.4)
-	probe.position = Vector3(0, 0.25, 0)
-	probe.box_projection = true
-	probe.intensity = 1.0
-	probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	add_child(probe)
+	_probe = ReflectionProbe.new()
+	_probe.size = Vector3(2.0 * w + 0.4, 0.8, 2.0 * d + 0.4)
+	_probe.position = Vector3(0, 0.25, 0)
+	_probe.box_projection = true
+	_probe.intensity = 1.0
+	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	add_child(_probe)
 
 	camera = Camera3D.new()
 	camera.fov = FOV
@@ -90,6 +91,14 @@ func build() -> void:
 	camera.make_current()
 	get_viewport().size_changed.connect(_frame)
 	_frame()
+
+
+## Capture the reflection probe again after the table under it changed.
+func refresh_reflections() -> void:
+	_probe.update_mode = ReflectionProbe.UPDATE_ALWAYS
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_probe.update_mode = ReflectionProbe.UPDATE_ONCE
 
 
 func _gi_bulb(p: Vector3) -> void:

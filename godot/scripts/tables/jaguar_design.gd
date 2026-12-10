@@ -19,7 +19,6 @@ const KICKBACK := Vector2(0.13, -0.295)
 func _init() -> void:
 	rules = TableRules.jade_jaguar()
 	blurb = "A 1930s jungle expedition. Read the glyph lanes, strike the idol stone, claim the jade idol."
-	highlights = ["Captive idol stones", "Glyph lanes with lane change", "Temple scoops", "Outlane kickbacks"]
 	print_path = "res://art/jade-jaguar.webp"
 	occlusion_path = "res://art/jade-jaguar-occlusion.png"
 	lacquer = Color(0.028, 0.072, 0.048)

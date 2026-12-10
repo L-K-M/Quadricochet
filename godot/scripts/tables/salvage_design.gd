@@ -18,7 +18,6 @@ const SAUCER_S := -0.02
 func _init() -> void:
 	rules = TableRules.midnight_salvage()
 	blurb = "A Jules Verne deep-sea expedition. Spin the sonar, wake the kraken, raise the diving bell."
-	highlights = ["Clear U-ramps", "Sonar spinners", "Drop-target banks", "Diving bell"]
 	print_path = "res://art/midnight-salvage.webp"
 	occlusion_path = "res://art/midnight-salvage-occlusion.png"
 	plates = ["MIDNIGHT SALVAGE", "SPINNER  •  TARGET  •  RAMP"]

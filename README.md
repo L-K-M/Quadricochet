@@ -18,7 +18,13 @@ what is left. Run `scripts/godot.sh test` for the headless rules and physics
 tests and `scripts/godot.sh export` for the Linux x86_64 build
 (`godot/build/linux/quadricochet.x86_64`). Open `godot/project.godot` in the
 Godot editor to play on a desktop; add `-- --demo` to the command line to
-watch four computer players.
+watch four computer players, and `-- --table=<id>` to open a given table
+(`midnight_salvage`, `jade_jaguar`, `iron_colossus` or `ravenhollow`).
+
+The cabinet has four tables: Midnight Salvage, Temple of the Jade Jaguar,
+Iron Colossus and Ravenhollow Manor. Choose one in the lobby with the D-pad
+or the left and right arrow keys; the choice is kept for the next launch,
+and each table keeps its own Score Attack record.
 
 Press A on any controller in the lobby to take the next free corner (a Deck
 takes its built-in controller and external pads at once), B to leave, Menu to

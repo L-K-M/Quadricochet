@@ -22,7 +22,6 @@ const KICKBACK := Vector2(0.13, -0.295)
 func _init() -> void:
 	rules = TableRules.ravenhollow()
 	blurb = "A Victorian ghost story. Knock down the gravestones, rattle the shutters, raise the ghost."
-	highlights = ["Gravestone drop targets", "Crypt scoops", "Twin upper flippers", "Stair spinners"]
 	print_path = "res://art/ravenhollow-manor.webp"
 	occlusion_path = "res://art/ravenhollow-manor-occlusion.png"
 	lacquer = Color(0.06, 0.03, 0.06)

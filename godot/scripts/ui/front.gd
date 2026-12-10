@@ -7,6 +7,14 @@ extends CanvasLayer
 ## instruction card in typed Courier Prime, like the cards on a real
 ## apron. Every action is reachable from a controller; keyboard keys are
 ## listed alongside for desktop play.
+##
+## The lobby card also picks the table: a row of the tables' printed
+## playfields, framed like translites, with the chosen one in its accent.
+## Choosing one asks Main to rebuild the machine behind the card, so the
+## real layout is the preview.
+
+## A player chose another table in the lobby.
+signal table_requested(index: int)
 
 const CREAM := Color(0.95, 0.90, 0.78)
 const INK := Color(0.10, 0.11, 0.16)
@@ -15,6 +23,10 @@ const NAVY := Color(0.06, 0.09, 0.17)
 
 var game: Game
 var camera: Camera3D
+## The tables on offer and the one on the cabinet; set before setup().
+var tables: Array[TableDesign] = []
+var table_index := 0
+var _prints := {}
 var _oswald: FontFile
 var _oswald_bold: FontFile
 var _courier: FontFile
@@ -266,6 +278,56 @@ func _card_action(button: String, keys: String, text: String, action: Callable, 
 	_card_body.add_child(row)
 
 
+## The table chooser: one framed print per table, then the chosen table's
+## name and story.
+func _card_tables() -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	for i in tables.size():
+		row.add_child(_print_frame(i))
+	_card_body.add_child(row)
+	var design := tables[table_index]
+	var name_label := _label(design.title(), _oswald_bold, 24, INK)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card_body.add_child(name_label)
+	_card_line(design.blurb, 16)
+	var hint := _label("D-pad or ← / → to change table", _oswald, 15, Color(INK, 0.6))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card_body.add_child(hint)
+
+
+## A table's print in a frame; the chosen one is framed in its accent and
+## the others are dimmed. Clicking one chooses it.
+func _print_frame(index: int) -> PanelContainer:
+	var design := tables[index]
+	var chosen := index == table_index
+	var frame := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = INK
+	box.border_color = design.accent.darkened(0.2) if chosen else Color(INK, 0.35)
+	box.set_border_width_all(3 if chosen else 1)
+	box.set_corner_radius_all(2)
+	box.set_content_margin_all(2)
+	frame.add_theme_stylebox_override("panel", box)
+	frame.tooltip_text = design.title()
+	frame.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	frame.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not chosen:
+			table_requested.emit(index))
+	if not _prints.has(design.print_path):
+		_prints[design.print_path] = load(design.print_path)
+	var art := TextureRect.new()
+	art.texture = _prints[design.print_path]
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.custom_minimum_size = Vector2(88, 50)
+	art.modulate = Color.WHITE if chosen else Color(0.5, 0.5, 0.5)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(art)
+	return frame
+
+
 func _clear_card() -> void:
 	for c in _card_body.get_children():
 		_card_body.remove_child(c)
@@ -294,6 +356,8 @@ func _refresh() -> void:
 	match s:
 		Game.State.LOBBY:
 			_card_title("Quadricochet")
+			if tables.size() > 1:
+				_card_tables()
 			_card_line("Press A on a controller or E / O / L / D on the keyboard to join a corner.", 16)
 			var ok := game.seat_input.humans() > 0
 			_card_action("Menu", "Enter", "Start a 3-minute match", _start_match, ok)
@@ -367,7 +431,8 @@ func _process(delta: float) -> void:
 			var cup := camera.unproject_position(game.table.saucers[seat].global_position)
 			lock_hint.position = cup - Vector2(lock_hint.size.x * 0.5, lock_hint.size.y + 12.0)
 		var card: PanelContainer = _seat_cards[seat]
-		var corner := TableGeometry.surface_point(TableGeometry.local_to_world(seat, 0.32, 0.0))
+		# Over the corner's flippers, clear of the lobby card in the middle.
+		var corner := TableGeometry.surface_point(TableGeometry.local_to_world(seat, 0.20, 0.0))
 		var cp := camera.unproject_position(corner)
 		card.position = cp - card.size * 0.5
 		var lines := _seat_status(seat)
@@ -600,6 +665,10 @@ func _pad_button(device: int, button: JoyButton) -> void:
 				game.start_practice(seat)
 			elif button == JOY_BUTTON_X:
 				game.start_score_attack(seat if seat != 0 else _join_pad(device))
+			elif button == JOY_BUTTON_DPAD_LEFT:
+				_step_table(-1)
+			elif button == JOY_BUTTON_DPAD_RIGHT:
+				_step_table(1)
 		Game.State.PLAYING, Game.State.COUNTDOWN:
 			if button == JOY_BUTTON_START and seat != 0 and game.solo_seat in [0, seat]:
 				game.pause()
@@ -643,6 +712,10 @@ func _key(code: Key) -> void:
 				_start_practice()
 			elif code == KEY_X:
 				_start_score_attack(true)
+			elif code == KEY_LEFT:
+				_step_table(-1)
+			elif code == KEY_RIGHT:
+				_step_table(1)
 		Game.State.PLAYING, Game.State.COUNTDOWN:
 			if code == KEY_ESCAPE:
 				game.pause()
@@ -660,6 +733,11 @@ func _key(code: Key) -> void:
 
 func _start_match() -> void:
 	game.start_match()
+
+
+func _step_table(step: int) -> void:
+	if tables.size() > 1:
+		table_requested.emit(posmod(table_index + step, tables.size()))
 
 
 func _join_pad(device: int) -> int:
