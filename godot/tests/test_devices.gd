@@ -221,6 +221,13 @@ func test_the_up_post_saves_a_centre_drain_and_never_rises_into_a_ball() -> void
 	_remove(arriving)
 	await step(0.2)
 	check(post.is_up(), "the post rises again once the ball has gone")
+	post.reset()
+	var flying := spawn_ball(TableGeometry.local_point(1, at.x, at.y, 0.1))
+	flying.freeze = true
+	post.raise()
+	await step(0.1)
+	check(post.is_up(), "a ball flying high over the post does not hold it down")
+	_remove(flying)
 	var ball := _shoot(Vector2(at.x + 0.12, at.y), at, 0.8)
 	var lowest := 1.0
 	for i in int(1.0 * Engine.physics_ticks_per_second):

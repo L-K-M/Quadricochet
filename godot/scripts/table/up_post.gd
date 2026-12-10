@@ -11,8 +11,11 @@ const RADIUS := 0.0075
 const HEIGHT := 0.03
 const RISE_TIME := 0.06
 const UP_SECONDS := 8.0
-## A ball whose centre is this close (in the board plane) blocks the rise.
+## A ball whose centre is this close (in the board plane) blocks the rise,
+## unless its centre is more than OVERHEAD above the board: then it clears
+## the raised post's top.
 const CLEARANCE := RADIUS + TableGeometry.BALL_RADIUS + 0.003
+const OVERHEAD := HEIGHT + TableGeometry.BALL_RADIUS + 0.003
 
 var balls_provider: Callable
 var _base := Transform3D.IDENTITY
@@ -101,7 +104,10 @@ func _blocked() -> bool:
 		return false
 	for ball: Ball in balls_provider.call():
 		var d := ball.global_position - _base.origin
-		d -= _normal * d.dot(_normal)
+		var height := d.dot(_normal)
+		if height > OVERHEAD:
+			continue
+		d -= _normal * height
 		if d.length() < CLEARANCE:
 			return true
 	return false
