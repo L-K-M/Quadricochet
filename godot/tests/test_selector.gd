@@ -31,6 +31,46 @@ func _press(front: Front, code: Key) -> void:
 	front._input(event)
 
 
+func _press_pad(front: Front, device: int, button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = true
+	front._input(event)
+
+
+func _lobby_button(front: Front, title: String) -> Button:
+	for button: Button in front._card_body.find_children("*", "Button", true, false):
+		if button.text == title:
+			return button
+	return null
+
+
+func test_lobby_actions_follow_controller_seats() -> void:
+	_forget()
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	check(_lobby_button(front, "Menu").disabled, "start is disabled with an empty lobby")
+	_press_pad(front, 7, JOY_BUTTON_A)
+	check(game.seat_input.seat_of_pad(7) == 1, "the first controller claims the first corner")
+	check(not _lobby_button(front, "Menu").disabled, "start is enabled after joining")
+	check(not _lobby_button(front, "Y").disabled, "practice is enabled after joining")
+	_press_pad(front, 11, JOY_BUTTON_A)
+	check(game.seat_input.seat_of_pad(11) == 2, "a second controller claims its own corner")
+	_press_pad(front, 7, JOY_BUTTON_B)
+	check(not _lobby_button(front, "Menu").disabled, "start stays enabled with the second controller")
+	game._on_joy_connection_changed(11, false)
+	check(_lobby_button(front, "Menu").disabled, "start is disabled when the last controller disconnects")
+	_press(front, KEY_E)
+	check(not _lobby_button(front, "Menu").disabled, "a keyboard player also enables start")
+	_press(front, KEY_E)
+	check(_lobby_button(front, "Menu").disabled, "leaving disables start again")
+	_press_pad(front, 7, JOY_BUTTON_START)
+	check(game.state == Game.State.COUNTDOWN and game.seat_input.seat_of_pad(7) == 1,
+		"Menu joins and starts the match from an empty lobby")
+
+
 func _tables_under(main: Node) -> int:
 	var count := 0
 	for child in main.get_children():

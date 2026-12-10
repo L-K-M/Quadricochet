@@ -97,6 +97,7 @@ func setup(p_game: Game, p_camera: Camera3D) -> void:
 	add_child(_solo_controls)
 	_card = _make_card()
 	game.state_changed.connect(func(_s: Game.State) -> void: _refresh())
+	game.seat_input.human_count_changed.connect(_on_human_count_changed)
 	game.scored.connect(_on_scored)
 	game.adventure_beat.connect(_on_adventure)
 	game.recovered.connect(_on_recovered)
@@ -335,6 +336,11 @@ func _clear_card() -> void:
 
 
 # --- state -----------------------------------------------------------------
+
+func _on_human_count_changed() -> void:
+	if game.state == Game.State.LOBBY:
+		_refresh()
+
 
 func _refresh() -> void:
 	var s := game.state
