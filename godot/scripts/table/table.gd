@@ -45,6 +45,9 @@ var devices: Array = []
 ## progress[seat] is the corner device whose lit_count() the seat's four
 ## arrow inserts show (PLAN.md lamps: nothing blinks without a reason).
 var progress := {}
+## Mechanism balls that never enter play (captive balls), so the lacquer
+## can reflect them like balls in play.
+var captive_balls: Array[Node3D] = []
 var inserts := {}
 ## Amber shot arrows share one bulb circuit per device type across the table.
 var shot_lamps := {}

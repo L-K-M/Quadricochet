@@ -2,7 +2,7 @@ shader_type spatial;
 #include "res://shaders/cabinet_rays.gdshaderinc"
 
 // World-space centres and radii for one-bounce mirror rays and contact shading.
-uniform vec4 live_balls[8];
+uniform vec4 live_balls[12];
 uniform int ball_count = 0;
 uniform sampler2D fixed_visibility : hint_default_white, filter_linear_mipmap, repeat_disable;
 // Navy lacquered playfield with cream silkscreen pinstripes, after

@@ -20,6 +20,9 @@ var balls_provider: Callable
 ## Seconds a completed bank stays down before it rises. A table can hold a
 ## bank down to keep what stands behind it open.
 var reset_delay := RESET_DELAY
+## Optional check that keeps a completed bank down while it returns true,
+## for a bank that closes off a pocket a ball could still be inside.
+var hold_down: Callable
 
 
 ## `points` are world xz centres; `facing` is the world xz direction the
@@ -95,6 +98,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_reset_timer -= delta
 	if _reset_timer > 0.0:
+		return
+	if hold_down.is_valid() and hold_down.call():
+		_reset_timer = 0.25
 		return
 	# Do not raise a target into a ball.
 	if balls_provider.is_valid():

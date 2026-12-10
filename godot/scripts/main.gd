@@ -37,7 +37,8 @@ func _ready() -> void:
 			var dims := arg.get_slice("=", 1).split("x")
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_size(Vector2i(int(dims[0]), int(dims[1])))
-	_ball_spheres.resize(MatchRules.BALL_CAP)
+	# Balls in play first, then up to four captive balls.
+	_ball_spheres.resize(MatchRules.BALL_CAP + 4)
 	palette = Palette.new()
 	stage = Stage.new()
 	add_child(stage)
@@ -64,7 +65,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var count := 0
-	for ball: Ball in game.balls:
+	var spheres: Array[Node3D] = []
+	spheres.append_array(game.balls)
+	spheres.append_array(table.captive_balls)
+	for ball: Node3D in spheres:
 		if ball.is_visible_in_tree() and not ball.is_queued_for_deletion() and count < _ball_spheres.size():
 			var p := ball.global_position
 			_ball_spheres[count] = Vector4(p.x, p.y, p.z, TableGeometry.BALL_RADIUS)

@@ -66,11 +66,17 @@ static func _global(node: Node3D) -> Transform3D:
 	return xf
 
 
+## Nodes in this group move at run time; the batcher leaves their subtree
+## alone. Devices with moving parts that are not one of the classes below
+## add those parts to it.
+const MOVING := &"moving"
+
+
 static func _static_instances(root: Node) -> Array:
 	var out := []
 	for child in root.get_children():
 		if child is Flipper or child is Plunger or child is DropTargetBank or child is Spinner or child is LaneGate \
-				or child is Ball:
+				or child is Ball or child.is_in_group(MOVING):
 			continue
 		if child is MeshInstance3D:
 			out.append(child)
