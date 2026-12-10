@@ -23,7 +23,7 @@ const SWITCH_AT := 0.092
 ## A strike is credited if the captive ball reaches the switch this soon.
 const STRIKE_WINDOW := 1.5
 
-var body: RigidBody3D
+var body: Steel
 var _rest := Vector3.ZERO
 var _mouth := Vector3.ZERO
 var _inward := Vector3.FORWARD
@@ -61,13 +61,12 @@ func setup(table: Table, seat: int, mouth: Vector2, inward: Vector2, steel: Mate
 	_rest = _mouth + _inward * sqrt(reach * reach - post_offset * post_offset) + n * TableGeometry.BALL_RADIUS
 	_add_cover(table, n, (_mouth + TableGeometry.surface_point(table.L(seat, back.x, back.y))) * 0.5)
 	_add_switch(table, n)
-	body = RigidBody3D.new()
+	body = Steel.new()
+	body.device = self
 	body.name = "CaptiveSteel"
 	body.add_to_group(Batcher.MOVING)
 	body.mass = TableGeometry.BALL_MASS
 	body.continuous_cd = true
-	body.contact_monitor = true
-	body.max_contacts_reported = 4
 	body.physics_material_override = PhysicsMaterial.new()
 	body.physics_material_override.friction = 0.2
 	body.physics_material_override.bounce = 0.35
@@ -86,7 +85,6 @@ func setup(table: Table, seat: int, mouth: Vector2, inward: Vector2, steel: Mate
 	view.material_override = steel
 	body.add_child(view)
 	add_child(body)
-	body.body_entered.connect(_on_contact)
 	reset()
 
 
@@ -136,10 +134,14 @@ func _add_switch(table: Table, n: Vector3) -> void:
 	table.add_mesh(plate, Transform3D(Basis(_across, n, _inward), back), table.palette.cream_plastic)
 
 
-func _on_contact(other: Node) -> void:
-	if other is Ball:
-		_striker = other
-		_strike_age = 0.0
+## The captive ball's body. A playfield ball that touches it (Ball.touched,
+## routed through Game like a target hit) latches as the striker.
+class Steel extends RigidBody3D:
+	var device: CaptiveBall
+
+	func ball_hit(ball: Ball) -> void:
+		device._striker = ball
+		device._strike_age = 0.0
 
 
 func _reached_switch() -> void:

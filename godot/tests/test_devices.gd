@@ -94,6 +94,17 @@ func test_the_idol_stone_scores_a_firm_strike_and_relights_the_kickback() -> voi
 	await _release()
 
 
+func test_a_ball_in_the_temple_scoop_scores_the_scoop() -> void:
+	_build(JaguarDesign.new())
+	var saucer: Saucer = table.saucers[1]
+	var ball := spawn_ball(saucer.global_position + Vector3(0.0, TableGeometry.BALL_RADIUS + 0.001, 0.0))
+	ball.controller = 1
+	await step(1.0)
+	check(_count(&"scoop", ball) == 1, "the scoop scored the ball it caught (%d)" % _count(&"scoop"))
+	_remove(ball)
+	await _release()
+
+
 func test_glyph_lanes_light_shift_with_the_flippers_and_complete() -> void:
 	_build(JaguarDesign.new())
 	var lanes: RolloverLanes = table.progress[1]
@@ -111,7 +122,10 @@ func test_glyph_lanes_light_shift_with_the_flippers_and_complete() -> void:
 	await step(0.05)
 	flipper.pressed = false
 	await step(0.05)
-	check(lanes._lit != before and lanes.lit_count() == 1, "the flipper moved the lit lane (%s -> %s)" % [before, lanes._lit])
+	# +s is the player's right in seat 1's frame, and lanes are numbered
+	# along +s, so the right flipper moves the lit lane one to the right.
+	check(before[0] and not before[1] and not before[2] and not lanes._lit[0] and lanes._lit[1] and not lanes._lit[2],
+		"the right flipper moved the lit lane right (%s -> %s)" % [before, lanes._lit])
 	for i in 3:
 		if lanes._lit[i]:
 			continue
@@ -195,6 +209,18 @@ func test_the_up_post_saves_a_centre_drain_and_never_rises_into_a_ball() -> void
 	_remove(sitting)
 	await step(0.2)
 	check(post.is_up(), "the post rises once the ball has gone")
+	post.reset()
+	post.raise()
+	await step(UpPost.RISE_TIME * 0.4)
+	check(post._height > 0.0 and not post.is_up(), "the post is part way up")
+	var arriving := spawn_ball(TableGeometry.local_point(1, at.x + UpPost.RADIUS + TableGeometry.BALL_RADIUS + 0.001,
+		at.y, TableGeometry.BALL_RADIUS + 0.001))
+	arriving.freeze = true
+	await step(0.1)
+	check(post._height == 0.0, "a ball arriving during the rise sends the post back down (height %.2f)" % post._height)
+	_remove(arriving)
+	await step(0.2)
+	check(post.is_up(), "the post rises again once the ball has gone")
 	var ball := _shoot(Vector2(at.x + 0.12, at.y), at, 0.8)
 	var lowest := 1.0
 	for i in int(1.0 * Engine.physics_ticks_per_second):
@@ -213,8 +239,13 @@ func test_the_crypt_opens_only_behind_fallen_gravestones() -> void:
 	var graves: DropTargetBank = table.progress[1]
 	var mouth := Vector2(ManorDesign.CRYPT_MOUTH_U, ManorDesign.CRYPT_S)
 	var blocked := _shoot(mouth - Vector2(0.1, 0.0), mouth + Vector2(0.05, 0.0), 1.2)
-	await step(0.15)
-	check(_count(&"crypt") == 0, "standing gravestones wall the crypt in")
+	var deepest := 0.0
+	for i in int(1.0 * Engine.physics_ticks_per_second):
+		await tree.physics_frame
+		if is_instance_valid(blocked):
+			deepest = maxf(deepest, _local(blocked).x)
+	check(_count(&"crypt") == 0 and deepest < ManorDesign.CRYPT_MOUTH_U,
+		"standing gravestones wall the crypt in (reached u %.3f)" % deepest)
 	_remove(blocked)
 	await step(0.3)
 	for p: Vector2 in ManorDesign.GRAVES:

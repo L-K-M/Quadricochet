@@ -4,7 +4,8 @@ extends AnimatableBody3D
 ## so a ball dropping down the middle bounces back to the flippers instead
 ## of draining. It is a kinematic body moved every tick like the flippers,
 ## so a ball meets real contact. It never rises into a ball: while any ball
-## is over it, it waits.
+## is over it, it waits down, and a ball that comes over it during the rise
+## sends it back down to wait again. Once fully up it stays up.
 
 const RADIUS := 0.0075
 const HEIGHT := 0.03
@@ -89,8 +90,8 @@ func reset() -> void:
 func _physics_process(delta: float) -> void:
 	_up_left = maxf(0.0, _up_left - delta)
 	var target := 1.0 if _up_left > 0.0 else 0.0
-	if target > _height and _height == 0.0 and _blocked():
-		return
+	if target > _height and _blocked():
+		target = 0.0
 	_height = move_toward(_height, target, delta / RISE_TIME)
 	_pose()
 
