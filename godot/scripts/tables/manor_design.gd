@@ -54,8 +54,7 @@ func _init() -> void:
 
 
 func make_hero() -> HeroToy:
-	const PATH := "res://scripts/render/manor_house.gd"
-	return load(PATH).new() if ResourceLoader.exists(PATH) else null
+	return ManorHouse.new()
 
 
 func build_corner(table: Table, seat: int) -> void:
