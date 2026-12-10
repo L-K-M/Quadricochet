@@ -229,18 +229,28 @@ func _build_cabinet() -> void:
 	add_child(glass)
 
 
-## Enamel legend bolted to the steel surround.
+## Enamel legend bolted to the steel surround. A legend too long for
+## `width` widens the plate toward the middle of the side, keeping its
+## outer end and the screws clear of the text.
 func _cabinet_plate(legend: String, at: Vector3, width: float) -> void:
+	const FONT := preload("res://fonts/oswald-latin-600-normal.woff2")
+	const FONT_SIZE := 48
+	const PIXEL := 0.00058
+	const SCREW_ROOM := 0.06
+	var text_width := FONT.get_string_size(legend, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x * PIXEL
+	var grown := maxf(width, text_width + SCREW_ROOM)
+	at.x -= signf(at.x) * (grown - width) * 0.5
+	width = grown
 	var back := BoxMesh.new()
 	back.size = Vector3(width, 0.003, 0.048)
 	add_mesh(back, Transform3D(Basis.IDENTITY, at), palette.hole)
 	for side: float in [-1.0, 1.0]:
 		screw(Transform3D(Basis.IDENTITY, at + Vector3(side * (width * 0.5 - 0.015), 0.002, 0)), side)
 	var label := Label3D.new()
-	label.font = preload("res://fonts/oswald-latin-600-normal.woff2")
+	label.font = FONT
 	label.text = legend
-	label.font_size = 48
-	label.pixel_size = 0.00058
+	label.font_size = FONT_SIZE
+	label.pixel_size = PIXEL
 	label.modulate = design.accent
 	label.outline_size = 0
 	label.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), at + Vector3.UP * 0.003)
@@ -539,16 +549,21 @@ func add_saucer(seat: int, at: Vector2, toward: Vector2, kind: StringName = &"")
 
 
 ## A drop-target bank at seat-local points, facing seat-local `facing`.
-func add_bank(seat: int, points: Array, facing: Vector2, reset_delay := DropTargetBank.RESET_DELAY) -> DropTargetBank:
+## Drop targets at seat-local `points`, facing seat-local `facing`. Faces
+## are the seat's colour unless the table gives `face_material`.
+func add_bank(seat: int, points: Array, facing: Vector2, reset_delay := DropTargetBank.RESET_DELAY,
+		face := DropTargetBank.Face.PLAIN, face_material: Material = null) -> DropTargetBank:
 	var bank := DropTargetBank.new()
 	bank.name = "Bank%d" % seat
 	bank.reset_delay = reset_delay
+	bank.face = face
 	add_child(bank)
 	var world := []
 	for p: Vector2 in points:
 		world.append(L(seat, p.x, p.y))
 	var origin := L(seat, 0.0, 0.0)
-	bank.setup(world, L(seat, facing.x, facing.y) - origin, palette.insert(Palette.SEAT_COLORS[seat]), palette.steel)
+	var material := face_material if face_material != null else palette.insert(Palette.SEAT_COLORS[seat])
+	bank.setup(world, L(seat, facing.x, facing.y) - origin, material, palette.steel)
 	bank.balls_provider = func() -> Array: return balls_provider.call() if balls_provider.is_valid() else []
 	bank.target_down.connect(func(ball: Ball, _i: int) -> void: feature.emit(&"target", seat, ball))
 	bank.bank_complete.connect(func(ball: Ball) -> void: feature.emit(&"bank", seat, ball))

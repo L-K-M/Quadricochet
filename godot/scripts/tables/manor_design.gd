@@ -17,6 +17,19 @@ const GRAVES := [Vector2(0.79, -0.19), Vector2(0.79, -0.16), Vector2(0.79, -0.13
 const SPINNER := Vector2(0.72, 0.19)
 const BUMPERS := [Vector2(0.60, -0.02), Vector2(0.63, 0.09), Vector2(0.72, 0.035)]
 const KICKBACK := Vector2(0.13, -0.295)
+## The mausoleum roof over the back of the crypt: where it starts, how
+## high its eaves stand off the board (balls roll beneath), and its pitch.
+const ROOF_FRONT_U := 0.835
+const ROOF_UNDERSIDE := 0.05
+const ROOF_EAVE := 0.006
+const ROOF_PITCH := 0.02
+const ROOF_OVERHANG := 0.01
+const COLUMN_RADIUS := 0.0045
+
+## Weathered granite for the gravestones and the mausoleum columns, and
+## slate for its roof.
+var stone := StandardMaterial3D.new()
+var slate := StandardMaterial3D.new()
 
 
 func _init() -> void:
@@ -33,6 +46,11 @@ func _init() -> void:
 	bumper_burst = Color(0.30, 0.07, 0.36)
 	accent = Color(0.82, 0.88, 0.72)
 	plates = ["RAVENHOLLOW MANOR", "GRAVES  •  SHUTTERS  •  CRYPT"]
+	stone.albedo_color = Color(0.50, 0.49, 0.47)
+	stone.roughness = 0.88
+	slate.albedo_color = Color(0.13, 0.12, 0.15)
+	slate.roughness = 0.6
+	slate.metallic = 0.1
 
 
 func make_hero() -> HeroToy:
@@ -81,7 +99,9 @@ func _build_crypt(table: Table, seat: int) -> void:
 	table.rail(seat, [Vector2(CRYPT_MOUTH_U - 0.004, lo), Vector2(CRYPT_BACK_U, lo),
 		Vector2(CRYPT_BACK_U, hi), Vector2(CRYPT_MOUTH_U - 0.004, hi)], palette.steel, 0.006, 0.035, 0.3, palette.rubber)
 	table.add_saucer(seat, Vector2(0.855, CRYPT_S), Vector2(0.30, CRYPT_S + 0.04), &"crypt")
-	var graves := table.add_bank(seat, GRAVES, Vector2(-1.0, 0.0), LockCycle.WINDOW)
+	var graves := table.add_bank(seat, GRAVES, Vector2(-1.0, 0.0), LockCycle.WINDOW,
+		DropTargetBank.Face.GRAVESTONE, stone)
+	_build_mausoleum(table, seat)
 	table.progress[seat] = graves
 	var inside := func() -> bool:
 		if not table.balls_provider.is_valid():
@@ -92,6 +112,61 @@ func _build_crypt(table: Table, seat: int) -> void:
 				return true
 		return false
 	graves.hold_down = inside
+
+
+## A pitched slate roof over the back of the crypt on four short granite
+## columns standing on the alcove rails. Balls roll beneath it to the
+## scoop; it is solid, so a ball flying over the crypt glances off it.
+func _build_mausoleum(table: Table, seat: int) -> void:
+	var back := CRYPT_BACK_U + ROOF_OVERHANG
+	var centre := Vector2((ROOF_FRONT_U + back) * 0.5, CRYPT_S)
+	var p := table.L(seat, centre.x, centre.y)
+	var n := TableGeometry.surface_normal(p.x, p.y)
+	var toward := table.L(seat, centre.x + 1.0, centre.y) - p
+	var along := Vector3(toward.x, 0.0, toward.y)
+	along = (along - n * along.dot(n)).normalized()
+	var frame := Transform3D(Basis(n.cross(along).normalized(), n, along), TableGeometry.surface_point(p))
+	# The roof's cross-section across the crypt, given as (s, -height) and
+	# extruded along the alcove; see DropTargetBank._UPRIGHT.
+	var half := CRYPT_HALF + ROOF_OVERHANG
+	var section := PackedVector2Array([Vector2(-half, -ROOF_UNDERSIDE), Vector2(half, -ROOF_UNDERSIDE),
+		Vector2(half, -(ROOF_UNDERSIDE + ROOF_EAVE)), Vector2(0.0, -(ROOF_UNDERSIDE + ROOF_EAVE + ROOF_PITCH)),
+		Vector2(-half, -(ROOF_UNDERSIDE + ROOF_EAVE))])
+	var length := back - ROOF_FRONT_U
+	var upright := DropTargetBank._UPRIGHT
+	var roof := StaticBody3D.new()
+	roof.name = "Mausoleum%d" % seat
+	roof.transform = frame
+	var shape := ConvexPolygonShape3D.new()
+	var points := PackedVector3Array()
+	for q in MeshKit.extrude_points(section, length * 0.5, -length * 0.5):
+		points.append(upright * q)
+	shape.points = points
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	roof.add_child(collider)
+	table.add_child(roof)
+	var slab := MeshKit.extrude(section, length * 0.5, -length * 0.5)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(slab, 0, Transform3D(upright, Vector3.ZERO))
+	st.append_from(slab, 0, Transform3D(Basis(Vector3.UP, PI) * upright, Vector3.ZERO))
+	table.add_mesh(st.commit(), frame, slate)
+	# Columns stand on the rails at the roof's corners, from the rail tops
+	# up to the eaves.
+	var column := CylinderMesh.new()
+	column.top_radius = COLUMN_RADIUS
+	column.bottom_radius = COLUMN_RADIUS * 1.15
+	column.height = ROOF_UNDERSIDE - 0.035
+	column.radial_segments = 10
+	for du: float in [-length * 0.5 + 0.01, length * 0.5 - 0.02]:
+		for k: float in [-1.0, 1.0]:
+			var at := Vector3(k * CRYPT_HALF, 0.035 + column.height * 0.5, du)
+			table.add_mesh(column, frame * Transform3D(Basis.IDENTITY, at), stone)
+
+
+func static_materials() -> Array:
+	return [stone, slate]
 
 
 func build_centre(table: Table) -> void:

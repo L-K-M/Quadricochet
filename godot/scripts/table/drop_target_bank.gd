@@ -11,6 +11,12 @@ const WIDTH := 0.03
 const THICK := 0.008
 const HEIGHT := 0.03
 const RESET_DELAY := 0.75
+## A gravestone's straight sides rise to this share of HEIGHT; a segmental
+## arch rounds off the rest, so a dropped stone sinks out of sight.
+const SHOULDER := 0.62
+
+## The outline of each target. Set before setup().
+enum Face { PLAIN, GRAVESTONE }
 
 var _targets: Array[StaticBody3D] = []
 var _down: Array[bool] = []
@@ -23,6 +29,7 @@ var reset_delay := RESET_DELAY
 ## Optional check that keeps a completed bank down while it returns true,
 ## for a bank that closes off a pocket a ball could still be inside.
 var hold_down: Callable
+var face := Face.PLAIN
 
 
 ## `points` are world xz centres; `facing` is the world xz direction the
@@ -38,19 +45,24 @@ func setup(points: Array, facing: Vector2, face_material: Material, metal: Mater
 		body.physics_material_override = PhysicsMaterial.new()
 		body.physics_material_override.bounce = 0.3
 		body.transform = Transform3D(Basis(x, n, z), TableGeometry.surface_point(p))
-		var shape := BoxShape3D.new()
-		shape.size = Vector3(WIDTH, HEIGHT, THICK)
+		# The collider stays the body's first child; target_hit disables it.
 		var collider := CollisionShape3D.new()
-		collider.shape = shape
-		collider.position.y = HEIGHT * 0.5
+		var view := MeshInstance3D.new()
+		if face == Face.GRAVESTONE:
+			collider.shape = _gravestone_shape()
+			view.mesh = _gravestone_mesh()
+		else:
+			var shape := BoxShape3D.new()
+			shape.size = Vector3(WIDTH, HEIGHT, THICK)
+			collider.shape = shape
+			collider.position.y = HEIGHT * 0.5
+			var mesh := BoxMesh.new()
+			mesh.size = shape.size
+			view.mesh = mesh
+			view.position.y = HEIGHT * 0.5
 		body.add_child(collider)
-		var face := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = shape.size
-		face.mesh = mesh
-		face.position.y = HEIGHT * 0.5
-		face.material_override = face_material
-		body.add_child(face)
+		view.material_override = face_material
+		body.add_child(view)
 		body.set_meta("bank", self)
 		body.set_meta("index", i)
 		add_child(body)
@@ -65,6 +77,47 @@ func setup(points: Array, facing: Vector2, face_material: Material, metal: Mater
 		slot.transform = body.transform.translated_local(Vector3(0, 0.001, 0))
 		slot.material_override = metal
 		add_child(slot)
+
+
+## A round-topped stone in the target's x (width) and y (height) plane,
+## given as (x, -y) so MeshKit can extrude it through the thickness.
+static func _gravestone_outline() -> PackedVector2Array:
+	var half := WIDTH * 0.5
+	var shoulder := HEIGHT * SHOULDER
+	var rise := HEIGHT - shoulder
+	var radius := (half * half + rise * rise) / (2.0 * rise)
+	var centre := HEIGHT - radius
+	var start := atan2(shoulder - centre, half)
+	var out := PackedVector2Array([Vector2(-half, 0.0), Vector2(half, 0.0)])
+	for i in 9:
+		var a := lerpf(start, PI - start, float(i) / 8.0)
+		out.append(Vector2(cos(a) * radius, -(sin(a) * radius + centre)))
+	return out
+
+
+## Turns MeshKit's extrusion (outline in x-z, thickness along y) upright:
+## the outline's -z becomes height and the thickness runs along z.
+const _UPRIGHT := Basis(Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(0, -1, 0))
+
+
+static func _gravestone_shape() -> ConvexPolygonShape3D:
+	var points := PackedVector3Array()
+	for p in MeshKit.extrude_points(_gravestone_outline(), THICK * 0.5, -THICK * 0.5):
+		points.append(_UPRIGHT * p)
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	return shape
+
+
+## MeshKit caps only one end of an extrusion; a second copy turned half
+## round about the stone's vertical axis supplies the other face.
+static func _gravestone_mesh() -> ArrayMesh:
+	var slab := MeshKit.extrude(_gravestone_outline(), THICK * 0.5, -THICK * 0.5)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(slab, 0, Transform3D(_UPRIGHT, Vector3.ZERO))
+	st.append_from(slab, 0, Transform3D(Basis(Vector3.UP, PI) * _UPRIGHT, Vector3.ZERO))
+	return st.commit()
 
 
 func target_hit(index: int, ball: Ball) -> void:

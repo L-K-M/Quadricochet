@@ -3,12 +3,13 @@ extends SceneTree
 ##
 ##   godot --path godot --script ../scripts/render-hero.gd -- --out=/abs/shot.png \
 ##       [--design=<table id>] [--hero=res://scripts/render/<toy>.gd] \
-##       [--stage=0..3] [--time=<seconds into the stage>] [--view=top|angle|table]
+##       [--stage=0..3] [--time=<seconds into the stage>] [--view=top|angle|table|corner]
 ##
 ## --design builds that table (default Midnight Salvage); --hero replaces the
 ## table's toy with another HeroToy script. `top` frames the centre as the
 ## game camera sees it, `angle` is a three-quarter close-up, `table` the
-## whole cabinet.
+## whole cabinet, and `corner` looks up seat 1's field from behind its
+## flippers.
 
 var _out := ""
 var _view := "angle"
@@ -68,6 +69,10 @@ func _render() -> void:
 		"angle":
 			cam.fov = 30.0
 			cam.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.42, 0.62, 0.52)).looking_at(Vector3(0.0, 0.24, 0.0))
+		"corner":
+			cam.fov = 40.0
+			var eye := TableGeometry.local_point(1, 0.2, -0.05, 0.45)
+			cam.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(TableGeometry.local_point(1, 0.72, -0.02))
 	for i in _frames:
 		await process_frame
 	await RenderingServer.frame_post_draw
