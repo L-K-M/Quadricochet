@@ -31,44 +31,53 @@ func _press(front: Front, code: Key) -> void:
 	front._input(event)
 
 
-func _press_pad(front: Front, device: int, button: JoyButton) -> void:
+func _press_pad(device: int, button: JoyButton, pressed := true) -> void:
 	var event := InputEventJoypadButton.new()
 	event.device = device
 	event.button_index = button
-	event.pressed = true
-	front._input(event)
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
-func _lobby_button(front: Front, title: String) -> Button:
-	for button: Button in front._card_body.find_children("*", "Button", true, false):
-		if button.text == title:
-			return button
-	return null
+func _pull_trigger(device: int, axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = device
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
-func test_lobby_actions_follow_controller_seats() -> void:
+func test_controller_inputs_raise_each_players_flippers() -> void:
 	_forget()
 	var main := await _boot()
-	var front: Front = main.get("front")
 	var game: Game = main.get("game")
-	check(_lobby_button(front, "Menu").disabled, "start is disabled with an empty lobby")
-	_press_pad(front, 7, JOY_BUTTON_A)
-	check(game.seat_input.seat_of_pad(7) == 1, "the first controller claims the first corner")
-	check(not _lobby_button(front, "Menu").disabled, "start is enabled after joining")
-	check(not _lobby_button(front, "Y").disabled, "practice is enabled after joining")
-	_press_pad(front, 11, JOY_BUTTON_A)
-	check(game.seat_input.seat_of_pad(11) == 2, "a second controller claims its own corner")
-	_press_pad(front, 7, JOY_BUTTON_B)
-	check(not _lobby_button(front, "Menu").disabled, "start stays enabled with the second controller")
-	game._on_joy_connection_changed(11, false)
-	check(_lobby_button(front, "Menu").disabled, "start is disabled when the last controller disconnects")
-	_press(front, KEY_E)
-	check(not _lobby_button(front, "Menu").disabled, "a keyboard player also enables start")
-	_press(front, KEY_E)
-	check(_lobby_button(front, "Menu").disabled, "leaving disables start again")
-	_press_pad(front, 7, JOY_BUTTON_START)
-	check(game.state == Game.State.COUNTDOWN and game.seat_input.seat_of_pad(7) == 1,
-		"Menu joins and starts the match from an empty lobby")
+	_press_pad(7, JOY_BUTTON_A)
+	_press_pad(7, JOY_BUTTON_A, false)
+	_press_pad(11, JOY_BUTTON_A)
+	_press_pad(11, JOY_BUTTON_A, false)
+	_press_pad(7, JOY_BUTTON_START)
+	_press_pad(7, JOY_BUTTON_START, false)
+	game.countdown_left = 0.0
+	await step(0.1)
+	check(game.state == Game.State.PLAYING, "the two controllers started a match")
+	var flippers: Dictionary = game.table.flippers
+	_press_pad(7, JOY_BUTTON_LEFT_SHOULDER)
+	_pull_trigger(11, JOY_AXIS_TRIGGER_RIGHT, 0.8)
+	await step(0.06)
+	check(flippers[1]["left"].progress == 1.0 and flippers[1]["right"].progress == 0.0,
+		"the first controller's left bumper raises only its left flipper")
+	check(flippers[2]["left"].progress == 0.0 and flippers[2]["right"].progress == 1.0,
+		"the second controller's right trigger raises only its right flipper")
+	_pull_trigger(11, JOY_AXIS_TRIGGER_RIGHT, 0.48)
+	await step(0.08)
+	check(flippers[2]["right"].progress == 1.0, "the right flipper stays up until the release threshold")
+	_press_pad(7, JOY_BUTTON_LEFT_SHOULDER, false)
+	_pull_trigger(11, JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	await step(0.08)
+	check(flippers[1]["left"].progress == 0.0 and flippers[2]["right"].progress == 0.0,
+		"the two flippers return after release")
 
 
 func _tables_under(main: Node) -> int:

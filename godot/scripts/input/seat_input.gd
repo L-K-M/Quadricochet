@@ -7,8 +7,6 @@ extends RefCounted
 ## candidate seat. Godot device ids are connection handles, not identities:
 ## a seat keeps its device until that device disconnects.
 
-signal human_count_changed
-
 enum Kind { NONE, PAD, KEYS, COMPUTER }
 
 ## Trigger hysteresis (PLAN.md 6.1).
@@ -38,10 +36,7 @@ func kind(seat: int) -> Kind:
 
 
 func assign(seat: int, p_kind: Kind, device := -1) -> void:
-	var was_human := _is_human(kind(seat))
 	seats[seat] = {"kind": p_kind, "device": device}
-	if was_human != _is_human(p_kind):
-		human_count_changed.emit()
 
 
 func clear(seat: int) -> void:
@@ -82,13 +77,9 @@ func missing_seats() -> Array[int]:
 func humans() -> int:
 	var n := 0
 	for seat in seats:
-		if _is_human(kind(seat)):
+		if seats[seat]["kind"] in [Kind.PAD, Kind.KEYS]:
 			n += 1
 	return n
-
-
-func _is_human(p_kind: Kind) -> bool:
-	return p_kind in [Kind.PAD, Kind.KEYS]
 
 
 ## {"left": bool, "right": bool, "launch": bool} for a human seat.
