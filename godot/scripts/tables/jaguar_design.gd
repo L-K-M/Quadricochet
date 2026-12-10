@@ -33,8 +33,7 @@ func _init() -> void:
 
 
 func make_hero() -> HeroToy:
-	const PATH := "res://scripts/render/jaguar_temple.gd"
-	return load(PATH).new() if ResourceLoader.exists(PATH) else null
+	return JaguarTemple.new()
 
 
 func build_corner(table: Table, seat: int) -> void:
