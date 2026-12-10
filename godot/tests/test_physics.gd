@@ -378,3 +378,20 @@ func test_a_bumper_fires_only_when_the_ball_touches_it() -> void:
 	ball.linear_velocity = (TableGeometry.local_point(1, at.x, at.y) - TableGeometry.local_point(1, at.x + 0.1, at.y)).normalized() * 0.8
 	await step(0.35)
 	check(fired[0] == 1, "a ball rolling into the bumper fired it (%d kicks)" % fired[0])
+	game.balls.erase(ball)
+	ball.queue_free()
+	await step(0.2)
+	# Jolt may report a fast ball's contact no closer than one step's travel
+	# (6 mm at 3 m/s) before the bounce. Starts spread over one step's
+	# travel cover every phase; each hit must fire the bumper.
+	var fast := 3.0
+	var travel := fast / float(Engine.physics_ticks_per_second)
+	for k in 6:
+		var start := at.x + 0.1 + travel * float(k) / 6.0
+		ball = spawn_ball(TableGeometry.local_point(1, start, at.y, TableGeometry.BALL_RADIUS + 0.001))
+		ball.linear_velocity = (TableGeometry.local_point(1, at.x, at.y) - TableGeometry.local_point(1, start, at.y)).normalized() * fast
+		await step(0.08)
+		game.balls.erase(ball)
+		ball.queue_free()
+		await step(0.15)
+	check(fired[0] == 7, "every ball fired into the bumper at 3 m/s fired it (%d of 6)" % (fired[0] - 1))

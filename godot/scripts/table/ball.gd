@@ -5,17 +5,20 @@ extends RigidBody3D
 
 ## A flipper pushed the ball hard enough to take attribution.
 signal flipper_struck(flipper: Flipper)
-## The ball has met `body`: their surfaces touch. Jolt reports speculative
-## contacts, and fires body_entered for them, up to 2 cm before two bodies
-## meet, so bumpers, slings and targets react to this instead.
+## The ball has met `body`. Jolt reports speculative contacts, and fires
+## body_entered for them, up to 2 cm before two bodies meet, so bumpers,
+## slings and targets react to this instead. It is reported at the start of
+## the tick after the physics step that resolved the impact.
 signal touched(body: Node)
 
 ## Smallest contact impulse in N·s that counts as a flipper strike (PLAN.md
 ## 2.3): about a 0.1 m/s change of the ball's speed. A ball resting or
 ## rolling along a flipper stays far below it (about 0.0002 N·s per tick).
 const STRIKE_IMPULSE := 0.008
-## A contact counts as a touch within this gap between the surfaces, and
-## ends once they are this far apart (or Jolt drops the contact).
+## A contact counts as a touch when the surfaces are within TOUCH_GAP, or
+## when the ball closes the gap within the step (a fast ball is never seen
+## closer than one step's travel before it bounces). A touch ends once the
+## surfaces are RELEASE_GAP apart or Jolt drops the contact.
 const TOUCH_GAP := 0.0015
 const RELEASE_GAP := 0.005
 
@@ -75,10 +78,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var still := {}
 	for i in state.get_contact_count():
 		var other := state.get_contact_collider_object(i) as Node
-		var gap := centre.distance_to(state.get_contact_collider_position(i)) - TableGeometry.BALL_RADIUS
+		var point := state.get_contact_collider_position(i)
+		var gap := centre.distance_to(point) - TableGeometry.BALL_RADIUS
 		if other != null:
 			var id := other.get_instance_id()
-			if gap <= TOUCH_GAP and not _touching.has(id) and not still.has(id):
+			var toward := (point - centre).normalized()
+			var closing := (state.linear_velocity - state.get_contact_collider_velocity_at_position(i)).dot(toward)
+			var meets := gap <= TOUCH_GAP or gap <= closing * state.step
+			if meets and not _touching.has(id) and not still.has(id):
 				_met.append(other)
 				still[id] = true
 			elif gap <= RELEASE_GAP and _touching.has(id):
