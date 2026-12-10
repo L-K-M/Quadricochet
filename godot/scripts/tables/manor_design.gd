@@ -152,6 +152,12 @@ func _build_mausoleum(table: Table, seat: int) -> void:
 	st.append_from(slab, 0, Transform3D(upright, Vector3.ZERO))
 	st.append_from(slab, 0, Transform3D(Basis(Vector3.UP, PI) * upright, Vector3.ZERO))
 	table.add_mesh(st.commit(), frame, slate)
+	# A granite ridge cap marks the pitch from the overhead camera, where
+	# both slopes catch the same light.
+	var cap := BoxMesh.new()
+	cap.size = Vector3(0.008, 0.004, length + 0.004)
+	var ridge := ROOF_UNDERSIDE + ROOF_EAVE + ROOF_PITCH
+	table.add_mesh(cap, frame * Transform3D(Basis.IDENTITY, Vector3(0.0, ridge, 0.0)), stone)
 	# Columns stand on the rails at the roof's corners, from the rail tops
 	# up to the eaves.
 	var column := CylinderMesh.new()
