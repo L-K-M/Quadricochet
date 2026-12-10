@@ -150,6 +150,7 @@ func test_game_forwards_beats_blocks_menu_progress_and_resets() -> void:
 		reasons.append(reason))
 	table.spun.emit(1, 1, ball.global_position)
 	table.banks[1].target_hit(0, ball)
+	await step(DropTargetBank.FALL_DELAY + 0.01)
 	table.ramps[1].made.emit(ball)
 	check(events.size() == 3 and events[2]["seat"] == 1 and events[2]["stage"] == &"raise_bell" and events[2]["final"],
 		"physical device signals forward the three beats through Game")

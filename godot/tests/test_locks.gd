@@ -111,6 +111,7 @@ func test_completed_bank_lights_the_lock() -> void:
 	var bank: DropTargetBank = table.banks[1]
 	for i in 3:
 		bank.target_hit(i, ball)
+	await step(DropTargetBank.FALL_DELAY + 0.01)
 	check(game.locks[1].is_open(), "seat 1 lock lit after its bank")
 	check(not game.locks[2].is_open(), "other seats unaffected")
 	check(game.rules.scores[1] == 3 * 250 + 1000, "targets and bank scored (%d)" % game.rules.scores[1])

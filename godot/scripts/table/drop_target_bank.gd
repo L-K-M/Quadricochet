@@ -11,6 +11,10 @@ const WIDTH := 0.03
 const THICK := 0.008
 const HEIGHT := 0.03
 const RESET_DELAY := 0.75
+## A struck target falls once the ball has rebounded from it, or after this
+## long at the latest. A touch is reported just before the solver resolves
+## the impact; dropping the target at once let the ball roll straight on.
+const FALL_DELAY := 0.04
 ## A gravestone's straight sides rise to this share of HEIGHT; a segmental
 ## arch rounds off the rest, so a dropped stone sinks out of sight.
 const SHOULDER := 0.62
@@ -30,6 +34,8 @@ var reset_delay := RESET_DELAY
 ## for a bank that closes off a pocket a ball could still be inside.
 var hold_down: Callable
 var face := Face.PLAIN
+## Struck targets waiting to fall: index -> {"ball": Ball, "age": float}.
+var _struck := {}
 
 
 ## `points` are world xz centres; `facing` is the world xz direction the
@@ -121,8 +127,12 @@ static func _gravestone_mesh() -> ArrayMesh:
 
 
 func target_hit(index: int, ball: Ball) -> void:
-	if _down[index]:
+	if _down[index] or _struck.has(index):
 		return
+	_struck[index] = {"ball": ball, "age": 0.0}
+
+
+func _fall(index: int, ball: Ball) -> void:
 	_down[index] = true
 	var body := _targets[index]
 	body.get_child(0).set_deferred("disabled", true)
@@ -147,6 +157,21 @@ func all_down() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	for index: int in _struck.keys():
+		var hit: Dictionary = _struck[index]
+		hit["age"] += delta
+		var ball: Variant = hit["ball"]
+		# A ball taken off the table before its hit resolved (by service
+		# recovery) leaves the target standing.
+		if not is_instance_valid(ball):
+			_struck.erase(index)
+			continue
+		# The target faces along its body's z axis.
+		var approaching := (ball as Ball).linear_velocity.dot(_targets[index].global_transform.basis.z) < 0.0
+		if approaching and hit["age"] < FALL_DELAY:
+			continue
+		_struck.erase(index)
+		_fall(index, ball)
 	if _reset_timer < 0.0:
 		return
 	_reset_timer -= delta
@@ -167,6 +192,7 @@ func _physics_process(delta: float) -> void:
 
 ## Raise the bank after a game or once the playfield above it is clear.
 func reset() -> void:
+	_struck.clear()
 	for i in _targets.size():
 		if not _down[i]:
 			continue
