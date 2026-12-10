@@ -347,3 +347,34 @@ func _overlaps_table(at: Vector3) -> bool:
 	query.shape = probe
 	query.transform = Transform3D(Basis.IDENTITY, at)
 	return not world.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## Jolt reports speculative contacts, and fires body_entered for them, up
+## to 2 cm before two bodies meet. A ball rolling past a pop bumper with
+## 8 mm to spare must not fire it; the same roll straight at it must.
+func test_a_bumper_fires_only_when_the_ball_touches_it() -> void:
+	build_world()
+	_play()
+	var at := Vector2(0.74, 0.085)
+	var bumper: PopBumper = null
+	for b: PopBumper in table.bumpers:
+		if TableGeometry.world_to_local(1, Vector2(b.global_position.x, b.global_position.z)).distance_to(at) < 0.001:
+			bumper = b
+	check(bumper != null, "found the seat 1 bumper at (0.74, 0.085)")
+	if bumper == null:
+		return
+	var fired := [0]
+	bumper.fired.connect(func(_ball: Ball) -> void: fired[0] += 1)
+	var miss := at.y - (PopBumper.RADIUS + TableGeometry.BALL_RADIUS + 0.008)
+	var ball := spawn_ball(TableGeometry.local_point(1, at.x + 0.1, miss, TableGeometry.BALL_RADIUS + 0.001))
+	ball.linear_velocity = (TableGeometry.local_point(1, at.x - 0.1, miss) - TableGeometry.local_point(1, at.x + 0.1, miss)).normalized() * 0.8
+	# Stop before the ball reaches the next bumper down the field.
+	await step(0.2)
+	check(fired[0] == 0, "a ball passing 8 mm clear left the bumper still (%d kicks)" % fired[0])
+	game.balls.erase(ball)
+	ball.queue_free()
+	await step(0.2)
+	ball = spawn_ball(TableGeometry.local_point(1, at.x + 0.1, at.y, TableGeometry.BALL_RADIUS + 0.001))
+	ball.linear_velocity = (TableGeometry.local_point(1, at.x, at.y) - TableGeometry.local_point(1, at.x + 0.1, at.y)).normalized() * 0.8
+	await step(0.35)
+	check(fired[0] == 1, "a ball rolling into the bumper fired it (%d kicks)" % fired[0])

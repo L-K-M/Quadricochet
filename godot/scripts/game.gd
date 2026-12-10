@@ -501,7 +501,7 @@ func _spawn_in_lane(seat: int, serve := {}) -> void:
 
 
 func _watch_ball(ball: Ball) -> void:
-	ball.body_entered.connect(_on_ball_contact.bind(ball))
+	ball.touched.connect(_on_ball_contact.bind(ball))
 	ball.flipper_struck.connect(_on_flipper_struck.bind(ball))
 
 
