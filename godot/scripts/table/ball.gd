@@ -15,10 +15,13 @@ signal touched(body: Node)
 ## 2.3): about a 0.1 m/s change of the ball's speed. A ball resting or
 ## rolling along a flipper stays far below it (about 0.0002 N·s per tick).
 const STRIKE_IMPULSE := 0.008
-## A contact counts as a touch when the surfaces are within TOUCH_GAP, or
-## when the ball closes the gap within the step (a fast ball is never seen
-## closer than one step's travel before it bounces). A touch ends once the
-## surfaces are RELEASE_GAP apart or Jolt drops the contact.
+## A contact counts as a touch when, at the start of the step Jolt found it
+## in, the surfaces were within TOUCH_GAP or the ball was closing the gap
+## within that step. That is the test Jolt's solver uses to decide that a
+## speculative contact is hit, so a touch is reported exactly when the
+## contact turned the ball (a fast ball is never seen closer than one
+## step's travel before it bounces). A touch ends once the surfaces are
+## RELEASE_GAP apart or Jolt drops the contact.
 const TOUCH_GAP := 0.0015
 const RELEASE_GAP := 0.005
 
@@ -74,16 +77,19 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var best: Flipper = null
 	var best_impulse := STRIKE_IMPULSE
 	flipper_contact = null
-	var centre := state.transform.origin
 	var still := {}
 	for i in state.get_contact_count():
 		var other := state.get_contact_collider_object(i) as Node
-		var point := state.get_contact_collider_position(i)
-		var gap := centre.distance_to(point) - TableGeometry.BALL_RADIUS
+		# Jolt reports a contact as it found it at the start of the last
+		# step: the point on each body, the normal toward the ball and both
+		# velocities then. Judge it at that moment, as the solver did; the
+		# ball has since moved by up to a step's travel, 17 mm at 8 m/s.
+		var normal := state.get_contact_local_normal(i)
+		var gap := (state.get_contact_local_position(i) - state.get_contact_collider_position(i)).dot(normal)
 		if other != null:
 			var id := other.get_instance_id()
-			var toward := (point - centre).normalized()
-			var closing := (state.linear_velocity - state.get_contact_collider_velocity_at_position(i)).dot(toward)
+			var closing := (state.get_contact_collider_velocity_at_position(i)
+				- state.get_contact_local_velocity_at_position(i)).dot(normal)
 			var meets := gap <= TOUCH_GAP or gap <= closing * state.step
 			if meets and not _touching.has(id) and not still.has(id):
 				_met.append(other)

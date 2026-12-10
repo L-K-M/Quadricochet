@@ -395,3 +395,48 @@ func test_a_bumper_fires_only_when_the_ball_touches_it() -> void:
 		ball.queue_free()
 		await step(0.15)
 	check(fired[0] == 7, "every ball fired into the bumper at 3 m/s fired it (%d of 6)" % (fired[0] - 1))
+
+
+## Jolt reports a contact as it found it at the start of the last step, so
+## a fast glancing ball has moved a long way along the surface by the time
+## the contact is read. A touch must still be reported exactly when the
+## contact turned the ball: every hit, from a graze to a heavy overlap, and
+## no ball that sailed past.
+func test_a_glancing_ball_touches_exactly_what_turns_it() -> void:
+	build_world()
+	# A bare post high above the table, out of reach of everything else.
+	var post := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = 0.031
+	cylinder.height = 0.05
+	collider.shape = cylinder
+	post.add_child(collider)
+	post.position = Vector3(0.0, 2.0, 0.0)
+	world.add_child(post)
+	var reach := cylinder.radius + TableGeometry.BALL_RADIUS
+	# Aim past the post's axis at an angle, so the ball meets the curve with
+	# both normal and tangential speed.
+	var aim := Vector3(-0.3, 0.0, 1.0).normalized()
+	var side := Vector3(aim.z, 0.0, -aim.x)
+	var wrong: Array[String] = []
+	for speed: float in [3.0, 8.0]:
+		var travel := speed / float(Engine.physics_ticks_per_second)
+		for clearance_mm in range(-14, 10, 2):
+			for k in 3:
+				var closest := post.position + side * (reach + float(clearance_mm) * 0.001)
+				var ball := spawn_ball(closest - aim * (0.06 + travel * float(k) / 3.0))
+				ball.gravity_scale = 0.0
+				ball.linear_velocity = aim * speed
+				var touches := [0]
+				ball.touched.connect(func(body: Node) -> void:
+					if body == post:
+						touches[0] += 1)
+				await step(0.05)
+				var turned := aim.angle_to(ball.linear_velocity) > deg_to_rad(0.5)
+				if turned != (touches[0] > 0):
+					wrong.append("%.0f m/s at %d mm (phase %d): turned %s, %d touches" % [speed, clearance_mm, k, turned, touches[0]])
+				game.balls.erase(ball)
+				ball.queue_free()
+				await step(0.01)
+	check(wrong.is_empty(), "every glancing pass is a touch exactly when the post turns the ball: %s" % ", ".join(wrong))
