@@ -58,7 +58,25 @@ func test_changing_table_rebuilds_the_machine_for_the_same_players() -> void:
 	check(new_game.table == new_table and new_game.rules.table.id == &"jade_jaguar", "the game plays the new table's rules")
 	check(new_game.seat_input.kind(3) == SeatInput.Kind.KEYS, "the joined player kept their corner")
 	check(front.table_index == 1 and front.game == new_game, "the overlay shows the new table")
-	_press(front, KEY_LEFT)
+	var lamps: Lamps = main.get("lamps")
+	var sounds: Sounds = main.get("sounds")
+	check(lamps.table == new_table and lamps.game == new_game, "the lamps follow the new table")
+	check(sounds.table == new_table and sounds.game == new_game, "the sounds follow the new table")
+	# The D-pad and a click on a print choose tables too.
+	front._pad_button(0, JOY_BUTTON_DPAD_RIGHT)
+	await tree.process_frame
+	await tree.process_frame
+	check((main.get("table") as Table).design.id() == Designs.all()[2].id(), "the D-pad chose the next table")
+	front = main.get("front")
+	var prints: HBoxContainer = front._card_body.get_child(1)
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	prints.get_child(1).gui_input.emit(click)
+	await tree.process_frame
+	await tree.process_frame
+	check((main.get("table") as Table).design.id() == Designs.all()[1].id(), "a click on a print chose that table")
+	_press(main.get("front"), KEY_LEFT)
 	await tree.process_frame
 	await tree.process_frame
 	_press(main.get("front"), KEY_LEFT)
@@ -90,7 +108,18 @@ func test_the_choice_and_records_survive_a_restart() -> void:
 	main.call("_on_table_requested", 2)
 	await tree.process_frame
 	await tree.process_frame
-	check((main.get("game") as Game).score_attack_best == 1800, "Iron Colossus reads its own record")
+	var colossus: Game = main.get("game")
+	check(colossus.score_attack_best == 1800, "Iron Colossus reads its own record")
+	# A better run on Iron Colossus is saved under its own key only.
+	colossus.rules = MatchRules.new(MatchRules.Mode.SCORE_ATTACK, colossus.table.design.rules)
+	colossus.solo_seat = 1
+	colossus.rules.scores[1] = 2500
+	colossus._finish()
+	var saved := ConfigFile.new()
+	saved.load(RECORDS)
+	check(saved.get_value("score_attack", "best_iron_colossus", 0) == 2500, "the run saved Iron Colossus's record")
+	check(saved.get_value("score_attack", "best", 0) == 5200, "Midnight Salvage's record is untouched")
+	colossus.back_to_lobby()
 	cleanup()
 	await tree.process_frame
 	main = await _boot()

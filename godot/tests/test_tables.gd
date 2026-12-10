@@ -35,7 +35,7 @@ func test_every_table_keeps_the_cabinet_contract() -> void:
 		ids[design.id()] = true
 		var r := design.rules
 		check(r.stages.size() == 3, "%s has three adventure beats" % design.id())
-		check(r.hurry_shots.size() == 4 and r.jackpot_goals.size() >= 3, "%s has Score Attack shots" % design.id())
+		check(r.hurry_shots.size() == 4 and r.jackpot_goals.size() == 4, "%s has four Score Attack shots and goals" % design.id())
 		for stage: Dictionary in r.stages:
 			check(MatchRules.POINTS.has(stage["shot"]), "%s beat %s scores a known feature" % [design.id(), stage["id"]])
 		for kind: StringName in r.hurry_shots + r.jackpot_goals.keys():
