@@ -9,12 +9,26 @@ extends Node3D
 ##   --stats              print frame rate and rendering counts every 2 s
 ##   --window=<w>x<h>     run in a window of that size (1280x800 matches
 ##                        the Steam Deck screen)
+##   --table=<id>         set the cabinet up with that table
+##
+## The lobby can switch tables. Main then rebuilds the machine and the
+## nodes bound to it (game, sound, lamps, overlay), keeping the joined
+## seats, and remembers the table for the next launch.
+
+## Where the chosen table and the Score Attack records are kept. Tests
+## point them elsewhere before Main enters the tree.
+var settings_path := "user://cabinet.cfg"
+var score_attack_path := "user://score-attack.cfg"
 
 var palette: Palette
 var stage: Stage
 var table: Table
 var game: Game
 var front: Front
+var sounds: Sounds
+var lamps: Lamps
+var designs: Array[TableDesign] = []
+var table_index := 0
 var _shot_path := ""
 var _shot_frames := 90
 var _stats := false
@@ -24,6 +38,8 @@ var _ball_spheres := PackedVector4Array()
 
 func _ready() -> void:
 	var demo := false
+	designs = Designs.all()
+	table_index = _saved_table()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshot="):
 			_shot_path = arg.get_slice("=", 1)
@@ -37,35 +53,87 @@ func _ready() -> void:
 			var dims := arg.get_slice("=", 1).split("x")
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_size(Vector2i(int(dims[0]), int(dims[1])))
-	_ball_spheres.resize(MatchRules.BALL_CAP)
-	palette = Palette.new()
-	palette.playfield.set_shader_parameter("fixed_visibility", preload("res://art/cabinet-occlusion.png"))
+		elif arg.begins_with("--table="):
+			table_index = maxi(0, _index_of(StringName(arg.get_slice("=", 1))))
+	# Balls in play first, then up to four captive balls.
+	_ball_spheres.resize(MatchRules.BALL_CAP + 4)
 	stage = Stage.new()
 	add_child(stage)
 	stage.build()
-	table = Table.new()
-	add_child(table)
-	table.build(palette)
-	game = Game.new()
-	add_child(game)
-	game.setup(palette, table, "user://score-attack.cfg")
-	var sounds := Sounds.new()
-	add_child(sounds)
-	sounds.setup(game, table)
-	var lamps := Lamps.new()
-	add_child(lamps)
-	lamps.setup(table, game)
-	front = Front.new()
-	add_child(front)
-	front.setup(game, stage.camera)
+	_set_up_table(SeatInput.new())
 	if demo:
 		game.seat_input.assign(1, SeatInput.Kind.COMPUTER)
 		game.start_demo()
 
 
+## Build the chosen table and everything bound to it. `seats` carries the
+## joined players over from the previous table.
+func _set_up_table(seats: SeatInput) -> void:
+	var design := designs[table_index]
+	palette = Palette.new(design)
+	table = Table.new()
+	add_child(table)
+	table.build(palette, design)
+	game = Game.new()
+	game.seat_input = seats
+	add_child(game)
+	game.setup(palette, table, score_attack_path)
+	sounds = Sounds.new()
+	add_child(sounds)
+	sounds.setup(game, table)
+	lamps = Lamps.new()
+	add_child(lamps)
+	lamps.setup(table, game)
+	front = Front.new()
+	front.tables = designs
+	front.table_index = table_index
+	add_child(front)
+	front.setup(game, stage.camera)
+	front.table_requested.connect(_on_table_requested)
+
+
+func _on_table_requested(index: int) -> void:
+	# The request comes from the overlay's input handler; swap after it.
+	_switch_table.call_deferred(index)
+
+
+func _switch_table(index: int) -> void:
+	if index == table_index or game.state != Game.State.LOBBY:
+		return
+	var seats := game.seat_input
+	for node: Node in [front, lamps, sounds, game, table]:
+		remove_child(node)
+		node.free()
+	table_index = index
+	_set_up_table(seats)
+	stage.refresh_reflections()
+	var settings := ConfigFile.new()
+	settings.load(settings_path)
+	settings.set_value("cabinet", "table", String(designs[table_index].id()))
+	if settings.save(settings_path) != OK:
+		push_warning("Could not save the chosen table.")
+
+
+func _saved_table() -> int:
+	var settings := ConfigFile.new()
+	if settings.load(settings_path) != OK:
+		return 0
+	return maxi(0, _index_of(StringName(str(settings.get_value("cabinet", "table", "")))))
+
+
+func _index_of(id: StringName) -> int:
+	for i in designs.size():
+		if designs[i].id() == id:
+			return i
+	return -1
+
+
 func _process(delta: float) -> void:
 	var count := 0
-	for ball: Ball in game.balls:
+	var spheres: Array[Node3D] = []
+	spheres.append_array(game.balls)
+	spheres.append_array(table.captive_balls)
+	for ball: Node3D in spheres:
 		if ball.is_visible_in_tree() and not ball.is_queued_for_deletion() and count < _ball_spheres.size():
 			var p := ball.global_position
 			_ball_spheres[count] = Vector4(p.x, p.y, p.z, TableGeometry.BALL_RADIUS)

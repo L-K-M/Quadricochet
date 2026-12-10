@@ -331,6 +331,6 @@ The real-time shader traces from the steel ball into the pitched plywood and
 from the plywood to the current live spheres. The room reflection comes from
 a measured HDR panorama. A separate offline bake traced 15,925,248 diffuse
 visibility rays against 78,304 fixed triangles. To rebuild that map, run
-`godot --headless --path godot --script ../scripts/bake-cabinet-occlusion.gd`.
+`godot --headless --path godot --script ../scripts/bake-cabinet-occlusion.gd` (add `-- --table=<id>` to bake one table).
 The generator, image prompt, retained artwork, checksums and panorama credit
 are recorded in the Godot section of the [asset manifest](../../assets/manifests/assets.json).

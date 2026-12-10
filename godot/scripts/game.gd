@@ -12,9 +12,9 @@ signal scored(seat: int, points: int, reason: StringName, at: Vector3)
 signal recovered(seat: int, at: Vector3)
 signal drained(seat: int, at: Vector3)
 signal multiball(seat: int)
-## Forwarded from MatchRules when a physical owned shot completes a
-## Midnight Salvage beat. `final` marks Raise the bell and its jackpot.
-signal salvage_beat(seat: int, stage: StringName, final: bool, expires_at: float)
+## Forwarded from MatchRules when a physical owned shot completes one of
+## the table's adventure beats. `final` marks the jackpot beat.
+signal adventure_beat(seat: int, stage: StringName, final: bool, expires_at: float)
 
 enum State { LOBBY, COUNTDOWN, PLAYING, PAUSED, RESUMING, RESULTS }
 
@@ -95,10 +95,10 @@ func setup(p_palette: Palette, p_table: Table, score_attack_path := "") -> void:
 	if not _score_attack_path.is_empty():
 		var record := ConfigFile.new()
 		if record.load(_score_attack_path) == OK:
-			var saved: Variant = record.get_value("score_attack", "best", 0)
+			var saved: Variant = record.get_value("score_attack", _best_key(), 0)
 			if saved is int:
 				score_attack_best = maxi(0, saved)
-	_replace_rules(rules)
+	_replace_rules(_new_rules(MatchRules.Mode.COMPETITIVE))
 	table.balls_provider = func() -> Array: return balls
 	table.feature.connect(_on_feature)
 	table.spun.connect(_on_spun)
@@ -113,14 +113,25 @@ func setup(p_palette: Palette, p_table: Table, score_attack_path := "") -> void:
 ## Rules objects are replaced for each match; keep their adventure signal
 ## forwarded through this stable Game node so presentation connects once.
 func _replace_rules(next: MatchRules) -> void:
-	if rules != null and rules.salvage_beat.is_connected(_on_rules_salvage_beat):
-		rules.salvage_beat.disconnect(_on_rules_salvage_beat)
+	if rules != null and rules.adventure_beat.is_connected(_on_rules_adventure_beat):
+		rules.adventure_beat.disconnect(_on_rules_adventure_beat)
 	rules = next
-	rules.salvage_beat.connect(_on_rules_salvage_beat)
+	rules.adventure_beat.connect(_on_rules_adventure_beat)
 
 
-func _on_rules_salvage_beat(seat: int, stage: StringName, final: bool, expires_at: float) -> void:
-	salvage_beat.emit(seat, stage, final, expires_at)
+func _new_rules(mode: MatchRules.Mode) -> MatchRules:
+	return MatchRules.new(mode, table.design.rules)
+
+
+## Each table keeps its own Score Attack record. Midnight Salvage keeps the
+## key it was first saved under.
+func _best_key() -> String:
+	var id := table.design.id()
+	return "best" if id == &"midnight_salvage" else "best_%s" % id
+
+
+func _on_rules_adventure_beat(seat: int, stage: StringName, final: bool, expires_at: float) -> void:
+	adventure_beat.emit(seat, stage, final, expires_at)
 
 
 ## Start a four-seat match; empty seats get computer players.
@@ -128,7 +139,7 @@ func start_match() -> void:
 	if seat_input.humans() == 0:
 		return
 	solo_seat = 0
-	_replace_rules(MatchRules.new(MatchRules.Mode.COMPETITIVE))
+	_replace_rules(_new_rules(MatchRules.Mode.COMPETITIVE))
 	_fill_computers()
 	opening_order = _rotated_order()
 	_reset_table()
@@ -140,7 +151,7 @@ func start_match() -> void:
 ## Four computer players, for attract mode and screenshots.
 func start_demo() -> void:
 	solo_seat = 0
-	_replace_rules(MatchRules.new(MatchRules.Mode.COMPETITIVE))
+	_replace_rules(_new_rules(MatchRules.Mode.COMPETITIVE))
 	for seat in TableGeometry.SEATS:
 		seat_input.assign(seat, SeatInput.Kind.COMPUTER)
 	_fill_computers()
@@ -167,7 +178,7 @@ func start_score_attack(seat: int) -> void:
 
 func _start_solo(seat: int, mode: MatchRules.Mode) -> void:
 	solo_seat = seat
-	_replace_rules(MatchRules.new(mode))
+	_replace_rules(_new_rules(mode))
 	computers.clear()
 	new_score_attack_best = false
 	_reset_table()
@@ -183,7 +194,7 @@ func back_to_lobby() -> void:
 	get_tree().paused = false
 	_reset_table()
 	solo_seat = 0
-	_replace_rules(MatchRules.new())
+	_replace_rules(_new_rules(MatchRules.Mode.COMPETITIVE))
 	# Computers only ever fill seats nobody took, so free them for joining,
 	# along with seats whose controller was lost during the match.
 	computers.clear()
@@ -235,11 +246,9 @@ func _reset_table() -> void:
 	_stuck.clear()
 	_cradle.clear()
 	_queued = {1: 0, 2: 0, 3: 0, 4: 0}
+	for device in table.devices:
+		device.reset()
 	for seat in TableGeometry.SEATS:
-		table.saucers[seat].reset()
-		table.banks[seat].reset()
-		table.spinners[seat].reset()
-		table.ramps[seat].reset()
 		locks[seat] = LockCycle.new()
 		for f: Flipper in table.flippers[seat].values():
 			f.pressed = false
@@ -492,7 +501,7 @@ func _spawn_in_lane(seat: int, serve := {}) -> void:
 
 
 func _watch_ball(ball: Ball) -> void:
-	ball.body_entered.connect(_on_ball_contact.bind(ball))
+	ball.touched.connect(_on_ball_contact.bind(ball))
 	ball.flipper_struck.connect(_on_flipper_struck.bind(ball))
 
 
@@ -509,7 +518,7 @@ func _on_flipper_struck(flipper: Flipper, ball: Ball) -> void:
 
 func _on_feature(kind: StringName, seat: int, ball: Ball) -> void:
 	_score_feature(kind, ball.controller, ball.global_position)
-	if kind == &"bank" and seat != 0 and not rules.finished:
+	if kind == rules.table.lock_light and seat != 0 and not rules.finished:
 		locks[seat].light()
 
 
@@ -617,7 +626,8 @@ func _finish() -> void:
 			new_score_attack_best = true
 			if not _score_attack_path.is_empty():
 				var record := ConfigFile.new()
-				record.set_value("score_attack", "best", score)
+				record.load(_score_attack_path)
+				record.set_value("score_attack", _best_key(), score)
 				if record.save(_score_attack_path) != OK:
 					push_warning("Could not save the Score Attack record.")
 	_set_state(State.RESULTS)

@@ -1,5 +1,7 @@
 extends TestCase
 
+var SALVAGE := TableRules.midnight_salvage()
+
 
 func test_varied_shots_earn_repeatable_jackpots() -> void:
 	var rules := MatchRules.new(MatchRules.Mode.SCORE_ATTACK)
@@ -22,8 +24,8 @@ func test_varied_shots_earn_repeatable_jackpots() -> void:
 
 func test_competitive_play_has_no_jackpots() -> void:
 	var rules := MatchRules.new()
-	for kind in MatchRules.JACKPOT_GOALS:
-		for i in MatchRules.JACKPOT_GOALS[kind]:
+	for kind in SALVAGE.jackpot_goals:
+		for i in SALVAGE.jackpot_goals[kind]:
 			rules.score_feature(kind, 2)
 	check(rules.jackpots == 0 and rules.jackpot_progress.is_empty(), "the competitive score table is unchanged")
 
@@ -63,6 +65,7 @@ func test_finishing_and_retrying_score_attack_resets_the_table() -> void:
 	await step(Game.COUNTDOWN + 0.2)
 	var ball := game.balls[0]
 	table.banks[1].target_hit(0, ball)
+	await step(DropTargetBank.FALL_DELAY + 0.01)
 	table.spun.emit(1, 1, ball.global_position)
 	check(game.rules.jackpot_progress.get(&"target") == 1 and game.rules.jackpot_progress.get(&"spinner") == 1,
 		"actual table signals credit the goal display")
@@ -102,8 +105,8 @@ func test_a_joined_pad_can_retry_if_the_solo_pad_disconnects_at_results() -> voi
 
 func test_hurry_ups_pay_once_per_window_for_the_called_device() -> void:
 	var rules := MatchRules.new(MatchRules.Mode.SCORE_ATTACK)
-	for i in MatchRules.HURRY_SHOTS.size():
-		var kind: StringName = MatchRules.HURRY_SHOTS[i]
+	for i in SALVAGE.hurry_shots.size():
+		var kind: StringName = SALVAGE.hurry_shots[i]
 		var start := MatchRules.HURRY_FIRST + i * MatchRules.HURRY_INTERVAL
 		rules.elapsed = start - 0.01
 		check(rules.hurry_shot() == &"" and rules.hurry_value() == 0, "dark before the call")
@@ -148,7 +151,10 @@ func test_called_shot_reaches_the_score_signal_and_survives_pause() -> void:
 	game.scored.connect(func(_seat: int, _points: int, reason: StringName, _at: Vector3) -> void:
 		reasons.append(reason))
 	table.banks[1].target_hit(0, game.balls[0])
-	check(reasons == [&"target", &"hurry_up"], "the physical target switch delivers both awards to the cabinet")
+	await step(DropTargetBank.FALL_DELAY + 0.01)
+	# Balls in play may score other features while the hit resolves.
+	var awards := reasons.filter(func(r: StringName) -> bool: return r in [&"target", &"hurry_up"])
+	check(awards == [&"target", &"hurry_up"], "the physical target switch delivers both awards to the cabinet (%s)" % [reasons])
 	game.rematch()
 	check(game.rules.hurry_collections == 0 and game.rules.hurry_shot() == &"", "a retry relights all four opportunities")
 
@@ -170,6 +176,7 @@ func test_one_player_can_return_a_shot_from_any_corner() -> void:
 	var ball := game.balls[0]
 	game._on_flipper_struck(table.flippers[2]["left"], ball)
 	table.banks[2].target_hit(0, ball)
+	await step(DropTargetBank.FALL_DELAY + 0.01)
 	check(game.rules.scores[3] == 250 and game.rules.scores[2] == 0, "an away-corner return still belongs to the solo player")
 	game.start_practice(3)
 	game._drive_seats(0.01, false)

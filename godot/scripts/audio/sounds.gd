@@ -25,7 +25,13 @@ const LEVELS := {
 const CHIME_PATTERNS := {
 	&"sonar": [[0.0, -2.0, 1.40], [0.32, -9.0, 1.40]],
 	&"kraken": [[0.0, 2.0, 0.62], [0.19, 0.0, 0.78]],
-	&"salvage_jackpot": [[0.0, 0.0, 0.70], [0.21, 1.0, 0.88], [0.40, 2.0, 1.05], [0.76, 3.0, 1.40]],
+	&"glyph": [[0.0, -2.0, 1.18], [0.16, -4.0, 1.32], [0.32, -6.0, 1.58]],
+	&"jaguar": [[0.0, 2.0, 0.56], [0.12, 1.0, 0.56], [0.30, 0.0, 0.70]],
+	&"furnace": [[0.0, 1.0, 0.50], [0.24, 0.0, 0.60]],
+	&"rivet": [[0.0, -1.0, 1.10], [0.09, -1.0, 1.10], [0.18, -1.0, 1.10], [0.27, 0.0, 1.48]],
+	&"knock": [[0.0, 1.0, 0.66], [0.22, 1.0, 0.66], [0.44, 1.0, 0.66]],
+	&"rattle": [[0.0, -2.0, 0.94], [0.06, -2.0, 0.89], [0.12, -2.0, 0.94], [0.18, -1.0, 0.84]],
+	&"adventure_jackpot": [[0.0, 0.0, 0.70], [0.21, 1.0, 0.88], [0.40, 2.0, 1.05], [0.76, 3.0, 1.40]],
 	&"jackpot": [
 		[0.0, 0.0, 0.82], [0.11, 1.0, 0.92], [0.22, 2.0, 1.04], [0.36, 3.0, 1.20],
 	],
@@ -62,11 +68,15 @@ func setup(p_game: Game, p_table: Table) -> void:
 		var p := _player()
 		_voices.append(p)
 	game.state_changed.connect(_on_game_state)
-	game.salvage_beat.connect(func(_seat: int, stage: StringName, final: bool, _until: float) -> void:
-		if not final:
-			_queue_chime(&"sonar" if stage == &"find_wreck" else &"kraken", TableGeometry.surface_point(Vector2.ZERO)))
+	game.adventure_beat.connect(func(_seat: int, stage: StringName, final: bool, _until: float) -> void:
+		var stages := game.rules.table.stages
+		var index := game.rules.table.stage_index(stage)
+		if not final and index >= 0 and CHIME_PATTERNS.has(stages[index]["chime"]):
+			_queue_chime(stages[index]["chime"], TableGeometry.surface_point(Vector2.ZERO)))
 	game.scored.connect(func(_seat: int, _points: int, reason: StringName, at: Vector3) -> void:
-		if CHIME_PATTERNS.has(reason):
+		if reason == game.rules.table.jackpot_reason:
+			_queue_chime(&"adventure_jackpot", at)
+		elif CHIME_PATTERNS.has(reason):
 			_queue_chime(reason, at))
 	table.feature.connect(func(kind: StringName, _seat: int, ball: Ball) -> void:
 		play(kind, ball.global_position))

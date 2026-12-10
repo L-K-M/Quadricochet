@@ -1,0 +1,156 @@
+extends TestCase
+## Every table on the cabinet keeps the shared contract and plays: the
+## corner hardware the match rules rely on exists, computer players keep
+## every ball on the table, and no spot in a corner traps a ball.
+
+
+func _build(design: TableDesign) -> void:
+	world = Node3D.new()
+	tree.root.add_child(world)
+	palette = Palette.new(design)
+	table = Table.new()
+	world.add_child(table)
+	table.build(palette, design)
+	game = Game.new()
+	world.add_child(game)
+	game.setup(palette, table)
+
+
+## Free this table before the next is built, so two never share a tick.
+func _release() -> void:
+	cleanup()
+	await tree.process_frame
+
+
+func _play() -> void:
+	game.rules = MatchRules.new(MatchRules.Mode.COMPETITIVE, table.design.rules)
+	game.state = Game.State.PLAYING
+	game._opening_next = game.opening_order.size()
+
+
+func test_every_table_keeps_the_cabinet_contract() -> void:
+	var ids := {}
+	for design in Designs.all():
+		check(not ids.has(design.id()), "%s is listed once" % design.id())
+		ids[design.id()] = true
+		var r := design.rules
+		check(r.stages.size() == 3, "%s has three adventure beats" % design.id())
+		check(r.hurry_shots.size() == 4 and r.jackpot_goals.size() == 4, "%s has four Score Attack shots and goals" % design.id())
+		for stage: Dictionary in r.stages:
+			check(MatchRules.POINTS.has(stage["shot"]), "%s beat %s scores a known feature" % [design.id(), stage["id"]])
+		for kind: StringName in r.hurry_shots + r.jackpot_goals.keys():
+			check(MatchRules.POINTS.has(kind), "%s Score Attack shot %s is a known feature" % [design.id(), kind])
+		check(MatchRules.POINTS.has(r.lock_light), "%s lights locks with a known feature" % design.id())
+		check(ResourceLoader.exists(design.print_path), "%s has its printed artwork" % design.id())
+		check(design.plates.size() == 2, "%s has two cabinet plates" % design.id())
+		_build(design)
+		for seat in TableGeometry.SEATS:
+			var pair: Dictionary = table.flippers[seat]
+			check(pair.has("left") and pair.has("right"), "%s seat %d has lower flippers" % [design.id(), seat])
+			check(table.saucers.has(seat), "%s seat %d has a lock saucer" % [design.id(), seat])
+			check(table.plungers.has(seat), "%s seat %d has a shooter" % [design.id(), seat])
+			check(table.progress.has(seat), "%s seat %d shows progress on its arrows" % [design.id(), seat])
+		for kind: StringName in r.hurry_shots:
+			check(table.shot_lamps.has(kind), "%s lights a hurry-up arrow for %s" % [design.id(), kind])
+		await _release()
+
+
+## Four computers for 40 seconds on each table: no ball leaves the
+## cabinet, the ball count holds and the corners score.
+func test_computers_keep_every_ball_on_every_table() -> void:
+	for design in Designs.all():
+		_build(design)
+		game.start_demo()
+		var escaped := 0
+		var recovered := 0
+		game.recovered.connect(func(_seat: int, _at: Vector3) -> void: recovered += 1)
+		for i in int(40.0 * Engine.physics_ticks_per_second):
+			await tree.physics_frame
+			for ball in game.balls:
+				var p := ball.global_position
+				if absf(p.x) > TableGeometry.HALF_WIDTH + 0.01 or absf(p.z) > TableGeometry.HALF_DEPTH + 0.01 \
+						or p.y < -0.05 or p.y > Table.GLASS_Y:
+					escaped += 1
+					game.balls.erase(ball)
+					ball.queue_free()
+		var kinds := {}
+		for entry in game.rules.ledger:
+			kinds[entry["reason"]] = true
+		check(escaped == 0, "%s: %d balls escaped the cabinet" % [design.id(), escaped])
+		check(recovered <= 1, "%s: %d stuck balls were recovered" % [design.id(), recovered])
+		check(kinds.size() >= 3, "%s: the computers scored several kinds of feature (%s)" % [design.id(), kinds.keys()])
+		var held := 0
+		for seat in TableGeometry.SEATS:
+			held += table.saucers[seat].locked_count()
+		check(game.balls.size() + game._returning.size() >= 4,
+			"%s: balls in play or returning (%d + %d, %d locked)" % [design.id(), game.balls.size(), game._returning.size(), held])
+		await _release()
+
+
+## Drop still balls over a grid across seat 1's upper field and check
+## every one keeps moving: over the last five seconds it travels at least
+## the stuck-ball path (Game.STUCK_PATH). Path length, not displacement, so
+## a ball cycling between a sling and a rail is not mistaken for resting.
+func test_no_corner_spot_traps_a_resting_ball() -> void:
+	for design in Designs.all():
+		_build(design)
+		_play()
+		var trapped: Array[String] = []
+		var spots: Array[Vector2] = []
+		var u := 0.40
+		while u <= 1.0:
+			var s := -0.29
+			while s <= 0.29:
+				spots.append(Vector2(u, s))
+				s += 0.058
+			u += 0.06
+		# Balls far enough apart not to meet, a batch at a time.
+		var batch := 0
+		while batch < 9:
+			var balls := {}
+			for i in range(batch, spots.size(), 9):
+				var l: Vector2 = spots[i]
+				var at := TableGeometry.local_point(1, l.x, l.y, TableGeometry.BALL_RADIUS + 0.002)
+				if not _clear(at):
+					continue
+				balls[spawn_ball(at)] = l
+			await step(1.0)
+			var path := {}
+			var last := {}
+			for ball: Ball in balls:
+				path[ball] = 0.0
+				last[ball] = ball.global_position
+			for i in int(5.0 * Engine.physics_ticks_per_second):
+				await tree.physics_frame
+				for ball: Variant in balls:
+					if is_instance_valid(ball):
+						path[ball] += (ball as Ball).global_position.distance_to(last[ball])
+						last[ball] = (ball as Ball).global_position
+			for ball: Variant in balls:
+				if not is_instance_valid(ball) or (ball as Ball).is_queued_for_deletion():
+					continue
+				var l: Vector2 = balls[ball]
+				var held := false
+				for seat in TableGeometry.SEATS:
+					held = held or table.saucers[seat].holds(ball)
+				if path[ball] < Game.STUCK_PATH and not held:
+					trapped.append("(%.2f, %.2f)" % [l.x, l.y])
+				game.balls.erase(ball)
+				ball.queue_free()
+			# Forget balls a saucer kept, now freed.
+			for seat in TableGeometry.SEATS:
+				table.saucers[seat].reset()
+			batch += 1
+		check(trapped.is_empty(), "%s: balls rest at %s" % [design.id(), ", ".join(trapped)])
+		await _release()
+
+
+## True when a ball placed at `at` overlaps nothing on the table.
+func _clear(at: Vector3) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = TableGeometry.BALL_RADIUS + 0.001
+	query.shape = shape
+	query.transform = Transform3D(Basis.IDENTITY, at)
+	query.collision_mask = 1
+	return table.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()

@@ -13,6 +13,9 @@ extends Node3D
 
 signal turned(driver: int)
 
+## Optional toy dressing a table hangs on the spinner. It is visual only.
+enum Dressing { NONE, PROPELLER }
+
 const ToyArt = preload("res://scripts/table/_salvage_toy_art.gd")
 
 const PLATE_WIDTH := 0.044
@@ -32,6 +35,8 @@ var _travel := 0.0
 var _driver := 0
 var _across := Vector3.RIGHT
 var _art_side := 1.0
+## Set before setup().
+var dressing := Dressing.NONE
 
 
 ## `p` is the lane centre (world xz); `along` the lane direction.
@@ -42,14 +47,17 @@ func setup(p: Vector2, along: Vector2, metal: Material, plate: Material) -> void
 	_across = a.cross(n).normalized()
 	transform = Transform3D(Basis(_across, n, -a), TableGeometry.surface_point(p))
 	_art_side = -1.0 if TableGeometry.is_mirrored(TableGeometry.seat_at(p.x, p.y)) else 1.0
-	_build_salvage_frame(metal)
+	_build_axle_posts(metal)
+	if dressing == Dressing.PROPELLER:
+		_build_salvage_frame(metal)
 	_plate = MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(PLATE_WIDTH, 0.026, 0.0015)
 	_plate.mesh = box
 	_plate.material_override = plate
 	add_child(_plate)
-	_build_propeller()
+	if dressing == Dressing.PROPELLER:
+		_build_propeller()
 	var sensor := Area3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(PLATE_WIDTH, AXLE_HEIGHT, 0.01)
@@ -63,17 +71,20 @@ func setup(p: Vector2, along: Vector2, metal: Material, plate: Material) -> void
 	_pose()
 
 
-## The wire posts carry the axle. The axle runs on through the inner post
-## into a compact right-angle drive for the brass marine propeller. The
-## drive hangs above ball and flipper height, clear of the lane and the
-## upper flipper's stroke.
-func _build_salvage_frame(metal: Material) -> void:
+## The wire posts carry the axle.
+func _build_axle_posts(metal: Material) -> void:
 	var posts: Array = []
 	for side: float in [-1.0, 1.0]:
 		var height := AXLE_HEIGHT + 0.004
 		posts.append(ToyArt.cylinder_part(0.0018, height,
 			Vector3(side * (PLATE_WIDTH * 0.5 + 0.004), height * 0.5, 0.0), Vector3.UP, 8))
 	add_child(ToyArt.instance("AxlePosts", posts, metal))
+
+
+## The axle runs on through the inner post into a compact right-angle drive
+## for the brass marine propeller. The drive hangs above ball and flipper
+## height, clear of the lane and the upper flipper's stroke.
+func _build_salvage_frame(metal: Material) -> void:
 	var parts: Array = []
 	parts.append(ToyArt.cylinder_part(0.0025, 0.012, Vector3(0.032, AXLE_HEIGHT, 0.0), Vector3.RIGHT, 8))
 	parts.append(ToyArt.box_part(Vector3(0.012, 0.012, 0.014), Vector3(PROPELLER_CENTER.x, AXLE_HEIGHT + 0.006, 0.0)))

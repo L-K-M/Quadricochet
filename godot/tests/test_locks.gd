@@ -111,6 +111,7 @@ func test_completed_bank_lights_the_lock() -> void:
 	var bank: DropTargetBank = table.banks[1]
 	for i in 3:
 		bank.target_hit(i, ball)
+	await step(DropTargetBank.FALL_DELAY + 0.01)
 	check(game.locks[1].is_open(), "seat 1 lock lit after its bank")
 	check(not game.locks[2].is_open(), "other seats unaffected")
 	check(game.rules.scores[1] == 3 * 250 + 1000, "targets and bank scored (%d)" % game.rules.scores[1])
@@ -177,7 +178,10 @@ func test_two_locks_start_multiball_for_the_second_balls_controller() -> void:
 	check(first.controller == 3 and second.controller == 2, "stored balls keep their controllers")
 	await step(1.0)
 	check(saucer.locked_count() == 0, "multiball released the locks")
-	check(not first.freeze and not second.freeze, "both stored balls back in play")
+	# Released balls roll to the flippers; with nobody flipping, one may
+	# already have drained.
+	for stored: Variant in [first, second]:
+		check(not is_instance_valid(stored) or not (stored as Ball).freeze, "both stored balls back in play")
 	var extras := _extras()
 	var waiting: int = extras.size() + game._returning.filter(func(r: Dictionary) -> bool: return r.get("extra", false)).size()
 	check(waiting == 2, "two new balls for multiball (%d)" % waiting)

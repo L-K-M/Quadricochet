@@ -207,7 +207,7 @@ func test_ramp_shot_is_made_and_returns_to_the_inlane() -> void:
 			made[seat] = true)
 	var balls := {}
 	for seat in TableGeometry.SEATS:
-		var at := TableGeometry.local_point(seat, Table.RAMP_ENTRY_U - 0.08, Table.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
+		var at := TableGeometry.local_point(seat, SalvageDesign.RAMP_ENTRY_U - 0.08, SalvageDesign.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
 		var up := TableGeometry.inward(seat) * 2.3
 		var ball := spawn_ball(at, Vector3(up.x, 0.25, up.y))
 		ball.controller = seat
@@ -235,7 +235,7 @@ func test_weak_ramp_shot_rolls_back_without_scoring() -> void:
 	table.feature.connect(func(kind: StringName, _seat: int, _ball: Ball) -> void:
 		if kind == &"ramp":
 			made = true)
-	var at := TableGeometry.local_point(1, Table.RAMP_ENTRY_U - 0.08, Table.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
+	var at := TableGeometry.local_point(1, SalvageDesign.RAMP_ENTRY_U - 0.08, SalvageDesign.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
 	var ball := spawn_ball(at, Vector3(1.0, 0.1, 0.0))
 	ball.controller = 1
 	await step(2.0)
@@ -347,3 +347,96 @@ func _overlaps_table(at: Vector3) -> bool:
 	query.shape = probe
 	query.transform = Transform3D(Basis.IDENTITY, at)
 	return not world.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## Jolt reports speculative contacts, and fires body_entered for them, up
+## to 2 cm before two bodies meet. A ball rolling past a pop bumper with
+## 8 mm to spare must not fire it; the same roll straight at it must.
+func test_a_bumper_fires_only_when_the_ball_touches_it() -> void:
+	build_world()
+	_play()
+	var at := Vector2(0.74, 0.085)
+	var bumper: PopBumper = null
+	for b: PopBumper in table.bumpers:
+		if TableGeometry.world_to_local(1, Vector2(b.global_position.x, b.global_position.z)).distance_to(at) < 0.001:
+			bumper = b
+	check(bumper != null, "found the seat 1 bumper at (0.74, 0.085)")
+	if bumper == null:
+		return
+	var fired := [0]
+	bumper.fired.connect(func(_ball: Ball) -> void: fired[0] += 1)
+	var miss := at.y - (PopBumper.RADIUS + TableGeometry.BALL_RADIUS + 0.008)
+	var ball := spawn_ball(TableGeometry.local_point(1, at.x + 0.1, miss, TableGeometry.BALL_RADIUS + 0.001))
+	ball.linear_velocity = (TableGeometry.local_point(1, at.x - 0.1, miss) - TableGeometry.local_point(1, at.x + 0.1, miss)).normalized() * 0.8
+	# Stop before the ball reaches the next bumper down the field.
+	await step(0.2)
+	check(fired[0] == 0, "a ball passing 8 mm clear left the bumper still (%d kicks)" % fired[0])
+	game.balls.erase(ball)
+	ball.queue_free()
+	await step(0.2)
+	ball = spawn_ball(TableGeometry.local_point(1, at.x + 0.1, at.y, TableGeometry.BALL_RADIUS + 0.001))
+	ball.linear_velocity = (TableGeometry.local_point(1, at.x, at.y) - TableGeometry.local_point(1, at.x + 0.1, at.y)).normalized() * 0.8
+	await step(0.35)
+	check(fired[0] == 1, "a ball rolling into the bumper fired it (%d kicks)" % fired[0])
+	game.balls.erase(ball)
+	ball.queue_free()
+	await step(0.2)
+	# Jolt may report a fast ball's contact no closer than one step's travel
+	# (6 mm at 3 m/s) before the bounce. Starts spread over one step's
+	# travel cover every phase; each hit must fire the bumper.
+	var fast := 3.0
+	var travel := fast / float(Engine.physics_ticks_per_second)
+	for k in 6:
+		var start := at.x + 0.1 + travel * float(k) / 6.0
+		ball = spawn_ball(TableGeometry.local_point(1, start, at.y, TableGeometry.BALL_RADIUS + 0.001))
+		ball.linear_velocity = (TableGeometry.local_point(1, at.x, at.y) - TableGeometry.local_point(1, start, at.y)).normalized() * fast
+		await step(0.08)
+		game.balls.erase(ball)
+		ball.queue_free()
+		await step(0.15)
+	check(fired[0] == 7, "every ball fired into the bumper at 3 m/s fired it (%d of 6)" % (fired[0] - 1))
+
+
+## Jolt reports a contact as it found it at the start of the last step, so
+## a fast glancing ball has moved a long way along the surface by the time
+## the contact is read. A touch must still be reported exactly when the
+## contact turned the ball: every hit, from a graze to a heavy overlap, and
+## no ball that sailed past.
+func test_a_glancing_ball_touches_exactly_what_turns_it() -> void:
+	build_world()
+	# A bare post high above the table, out of reach of everything else.
+	var post := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = 0.031
+	cylinder.height = 0.05
+	collider.shape = cylinder
+	post.add_child(collider)
+	post.position = Vector3(0.0, 2.0, 0.0)
+	world.add_child(post)
+	var reach := cylinder.radius + TableGeometry.BALL_RADIUS
+	# Aim past the post's axis at an angle, so the ball meets the curve with
+	# both normal and tangential speed.
+	var aim := Vector3(-0.3, 0.0, 1.0).normalized()
+	var side := Vector3(aim.z, 0.0, -aim.x)
+	var wrong: Array[String] = []
+	for speed: float in [3.0, 8.0]:
+		var travel := speed / float(Engine.physics_ticks_per_second)
+		for clearance_mm in range(-14, 10, 2):
+			for k in 3:
+				var closest := post.position + side * (reach + float(clearance_mm) * 0.001)
+				var ball := spawn_ball(closest - aim * (0.06 + travel * float(k) / 3.0))
+				ball.gravity_scale = 0.0
+				ball.linear_velocity = aim * speed
+				var touches := [0]
+				ball.touched.connect(func(body: Node) -> void:
+					if body == post:
+						touches[0] += 1)
+				await step(0.05)
+				var turned := aim.angle_to(ball.linear_velocity) > deg_to_rad(0.5)
+				if turned != (touches[0] > 0):
+					wrong.append("%.0f m/s at %d mm (phase %d): turned %s, %d touches" % [speed, clearance_mm, k, turned, touches[0]])
+				game.balls.erase(ball)
+				ball.queue_free()
+				await step(0.01)
+	check(wrong.is_empty(), "every glancing pass is a touch exactly when the post turns the ball: %s" % ", ".join(wrong))

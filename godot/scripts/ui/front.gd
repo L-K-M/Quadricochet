@@ -7,22 +7,33 @@ extends CanvasLayer
 ## instruction card in typed Courier Prime, like the cards on a real
 ## apron. Every action is reachable from a controller; keyboard keys are
 ## listed alongside for desktop play.
+##
+## The lobby card also picks the table: a row of the tables' printed
+## playfields, framed like translites, with the chosen one in its accent.
+## Choosing one asks Main to rebuild the machine behind the card, so the
+## real layout is the preview.
+
+## A player chose another table in the lobby.
+signal table_requested(index: int)
 
 const CREAM := Color(0.95, 0.90, 0.78)
 const INK := Color(0.10, 0.11, 0.16)
 const RUBBER := Color(0.62, 0.07, 0.06)
 const NAVY := Color(0.06, 0.09, 0.17)
-const GOAL_NAMES := {&"pop": "Bumpers", &"spinner": "Spinner", &"target": "Targets", &"ramp": "Ramp"}
 
 var game: Game
 var camera: Camera3D
+## The tables on offer and the one on the cabinet; set before setup().
+var tables: Array[TableDesign] = []
+var table_index := 0
+var _prints := {}
 var _oswald: FontFile
 var _oswald_bold: FontFile
 var _courier: FontFile
 var _shrikhand: FontFile
 var _seat_labels := {}
 var _seat_cards := {}
-var _salvage_shots := {}
+var _adventure_shots := {}
 var _lock_labels := {}
 var _rail: PanelContainer
 var _rail_text: Label
@@ -65,7 +76,7 @@ func setup(p_game: Game, p_camera: Camera3D) -> void:
 		shot.position = Vector2(0, 33)
 		shot.size.x = 110
 		_seat_labels[seat].add_child(shot)
-		_salvage_shots[seat] = shot
+		_adventure_shots[seat] = shot
 		_seat_cards[seat] = _make_seat_card(seat)
 		var lock_hint := _label("", _oswald_bold, 16, CREAM)
 		lock_hint.add_theme_color_override("font_outline_color", INK)
@@ -87,7 +98,7 @@ func setup(p_game: Game, p_camera: Camera3D) -> void:
 	_card = _make_card()
 	game.state_changed.connect(func(_s: Game.State) -> void: _refresh())
 	game.scored.connect(_on_scored)
-	game.salvage_beat.connect(_on_salvage)
+	game.adventure_beat.connect(_on_adventure)
 	game.recovered.connect(_on_recovered)
 	_refresh()
 
@@ -162,11 +173,11 @@ func _make_timer() -> PanelContainer:
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_timer_label)
 	_attack_goals = GridContainer.new()
-	_attack_goals.columns = MatchRules.JACKPOT_GOALS.size()
+	_attack_goals.columns = game.rules.table.jackpot_goals.size()
 	_attack_goals.add_theme_constant_override("h_separation", 10)
 	_attack_goals.add_theme_constant_override("v_separation", 0)
 	column.add_child(_attack_goals)
-	for kind in MatchRules.JACKPOT_GOALS:
+	for kind in game.rules.table.jackpot_goals:
 		var goal := _label("", _oswald, 17, CREAM)
 		goal.custom_minimum_size.x = 72
 		goal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -267,6 +278,56 @@ func _card_action(button: String, keys: String, text: String, action: Callable, 
 	_card_body.add_child(row)
 
 
+## The table chooser: one framed print per table, then the chosen table's
+## name and story.
+func _card_tables() -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	for i in tables.size():
+		row.add_child(_print_frame(i))
+	_card_body.add_child(row)
+	var design := tables[table_index]
+	var name_label := _label(design.title(), _oswald_bold, 24, INK)
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card_body.add_child(name_label)
+	_card_line(design.blurb, 16)
+	var hint := _label("D-pad or ← / → to change table", _oswald, 15, Color(INK, 0.6))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_card_body.add_child(hint)
+
+
+## A table's print in a frame; the chosen one is framed in its accent and
+## the others are dimmed. Clicking one chooses it.
+func _print_frame(index: int) -> PanelContainer:
+	var design := tables[index]
+	var chosen := index == table_index
+	var frame := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = INK
+	box.border_color = design.accent.darkened(0.2) if chosen else Color(INK, 0.35)
+	box.set_border_width_all(3 if chosen else 1)
+	box.set_corner_radius_all(2)
+	box.set_content_margin_all(2)
+	frame.add_theme_stylebox_override("panel", box)
+	frame.tooltip_text = design.title()
+	frame.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	frame.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and not chosen:
+			table_requested.emit(index))
+	if not _prints.has(design.print_path):
+		_prints[design.print_path] = load(design.print_path)
+	var art := TextureRect.new()
+	art.texture = _prints[design.print_path]
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.custom_minimum_size = Vector2(88, 50)
+	art.modulate = Color.WHITE if chosen else Color(0.5, 0.5, 0.5)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(art)
+	return frame
+
+
 func _clear_card() -> void:
 	for c in _card_body.get_children():
 		_card_body.remove_child(c)
@@ -295,11 +356,13 @@ func _refresh() -> void:
 	match s:
 		Game.State.LOBBY:
 			_card_title("Quadricochet")
+			if tables.size() > 1:
+				_card_tables()
 			_card_line("Press A on a controller or E / O / L / D on the keyboard to join a corner.", 16)
 			var ok := game.seat_input.humans() > 0
 			_card_action("Menu", "Enter", "Start a 3-minute match", _start_match, ok)
 			_card_action("X", "X", "Score Attack · 90 seconds", _start_score_attack)
-			_card_line("Spin the sonar, drop a target, then shoot a ramp to raise the diving bell for +%s." % _fmt(MatchRules.SALVAGE_JACKPOT_POINTS), 16)
+			_card_line(game.rules.table.lobby_line % _fmt(game.rules.table.jackpot_points), 16)
 			_card_action("Y", "P", "Practice alone, untimed", _start_practice, ok)
 		Game.State.PAUSED:
 			_card_title("Paused")
@@ -324,7 +387,10 @@ func _show_results() -> void:
 		var drains := 0
 		for count: int in game.rules.drains.values():
 			drains += count
-		_card_line("%d salvages · %d jackpots · %d/%d hurry-ups · %d drains" % [game.rules.salvage_jackpot_total, game.rules.jackpots, game.rules.hurry_collections, MatchRules.HURRY_SHOTS.size(), drains])
+		var table_rules := game.rules.table
+		_card_line("%d %s · %d jackpots · %d/%d hurry-ups · %d drains" % [game.rules.adventure_jackpot_total,
+			table_rules.jackpot_label.to_lower() + ("s" if game.rules.adventure_jackpot_total != 1 else ""),
+			game.rules.jackpots, game.rules.hurry_collections, table_rules.hurry_shots.size(), drains])
 	else:
 		var w := game.rules.winners()
 		var names := []
@@ -353,8 +419,7 @@ func _process(delta: float) -> void:
 		var p := camera.unproject_position(apron)
 		var l: Label = _seat_labels[seat]
 		l.text = _fmt(game.rules.scores[seat])
-		var step := game.rules.salvage_next_stage(seat)
-		_salvage_shots[seat].text = GOAL_NAMES[MatchRules.SALVAGE_STAGE_SHOTS[step]].to_upper()
+		_adventure_shots[seat].text = _shot_hint(game.rules.adventure_progress(seat)).to_upper()
 		l.position = p - l.size * 0.5
 		var lock_hint: Label = _lock_labels[seat]
 		var lock: LockCycle = game.locks[seat]
@@ -366,7 +431,8 @@ func _process(delta: float) -> void:
 			var cup := camera.unproject_position(game.table.saucers[seat].global_position)
 			lock_hint.position = cup - Vector2(lock_hint.size.x * 0.5, lock_hint.size.y + 12.0)
 		var card: PanelContainer = _seat_cards[seat]
-		var corner := TableGeometry.surface_point(TableGeometry.local_to_world(seat, 0.32, 0.0))
+		# Over the corner's flippers, clear of the lobby card in the middle.
+		var corner := TableGeometry.surface_point(TableGeometry.local_to_world(seat, 0.20, 0.0))
 		var cp := camera.unproject_position(corner)
 		card.position = cp - card.size * 0.5
 		var lines := _seat_status(seat)
@@ -415,10 +481,10 @@ func _update_rail(view: Vector2) -> void:
 	if not _notice.is_empty() and game.rules.elapsed < _notice_until:
 		_rail_text.text = _notice
 	elif called != &"":
-		_rail_text.text = "Hurry-up   ·   %s   +%s" % [GOAL_NAMES[called], _fmt(game.rules.hurry_value())]
+		_rail_text.text = "Hurry-up   ·   %s   +%s" % [game.rules.table.shot_name(called), _fmt(game.rules.hurry_value())]
 	elif game.solo_seat != 0:
-		var next := game.rules.salvage_progress_for_hud(game.solo_seat)
-		_rail_text.text = "%s   ·   Shoot the %s" % [next.stage_name, GOAL_NAMES[next.shot].to_lower()]
+		var next := game.rules.adventure_progress(game.solo_seat)
+		_rail_text.text = "%s   ·   %s" % [next.stage_name, _shot_hint(next)]
 	elif game.rules.mode == MatchRules.Mode.COMPETITIVE and not game.rules.ledger.is_empty():
 		var leaders := game.rules.winners()
 		if leaders.size() == 1:
@@ -444,11 +510,12 @@ func _update_timer() -> void:
 			_timer_label.text = "Practice  %s   drains %d" % [_clock(game.rules.elapsed), game.rules.drains[game.solo_seat]]
 		MatchRules.Mode.SCORE_ATTACK:
 			_timer_label.text = "%s    %s    Best %s" % [_clock(ceilf(game.rules.time_left())), _fmt(game.rules.scores[game.solo_seat]), _fmt(game.score_attack_best)]
-			for kind in MatchRules.JACKPOT_GOALS:
+			var goals := game.rules.table.jackpot_goals
+			for kind in goals:
 				var value: int = game.rules.jackpot_progress.get(kind, 0)
-				var goal: int = MatchRules.JACKPOT_GOALS[kind]
+				var goal: int = goals[kind]
 				var label: Label = _attack_goal_labels[kind]
-				label.text = "%s %d/%d" % [GOAL_NAMES[kind], value, goal]
+				label.text = "%s %d/%d" % [game.rules.table.shot_name(kind), value, goal]
 				label.modulate = CREAM if value < goal else Color(1.0, 0.78, 0.38)
 		_:
 			_timer_label.text = _clock(ceilf(game.rules.time_left()))
@@ -493,17 +560,25 @@ func _seat_status(seat: int) -> Array:
 	return ["Open", "The computer plays here unless someone joins"]
 
 
-func _on_salvage(seat: int, stage: StringName, final: bool, expires: float) -> void:
-	# The rules hold a bell reveal while other seats advance; so does the rail.
-	if not final and bool(game.rules.salvage_hero().get("final", false)):
+## The apron and rail name the next shot, with the hits made when a beat
+## needs more than one.
+func _shot_hint(progress: Dictionary) -> String:
+	if int(progress.count) > 1:
+		return "%s %d/%d" % [progress.shot_name, progress.hits, progress.count]
+	return String(progress.shot_name)
+
+
+func _on_adventure(seat: int, stage: StringName, final: bool, expires: float) -> void:
+	# The rules hold a jackpot reveal while other seats advance; so does the rail.
+	if not final and bool(game.rules.hero_show().get("final", false)):
+		return
+	var table_rules := game.rules.table
+	var index := table_rules.stage_index(stage)
+	if index < 0:
 		return
 	var who: String = Palette.SEAT_NAMES[seat]
-	if final:
-		_notice = "%s raised the bell   +%s" % [who, _fmt(MatchRules.SALVAGE_JACKPOT_POINTS)]
-	elif stage == &"find_wreck":
-		_notice = "%s found the wreck   ·   Drop a target" % who
-	else:
-		_notice = "%s woke the kraken   ·   Shoot a ramp" % who
+	var callout: String = table_rules.stages[index]["callout"]
+	_notice = callout % [who, _fmt(table_rules.jackpot_points)] if final else callout % who
 	_notice_until = expires
 
 
@@ -523,8 +598,11 @@ func _on_scored(seat: int, points: int, reason: StringName, at: Vector3) -> void
 		return
 	var prefix: String = {
 		&"drain": "Drain ", &"ramp": "Ramp ",
-		&"bank": "Bank ", &"spinner": "Spin ", &"jackpot": "Jackpot ", &"salvage_jackpot": "Salvage ",
+		&"bank": "Bank ", &"spinner": "Spin ", &"jackpot": "Jackpot ",
 	}.get(reason, "")
+	var jackpot_beat := reason == game.rules.table.jackpot_reason
+	if jackpot_beat:
+		prefix = game.rules.table.jackpot_label + " "
 	# A freely spinning plate can score several turns at the same spot.
 	# Keep one running total there so successive numerals stay readable.
 	if reason == &"spinner":
@@ -540,7 +618,7 @@ func _on_scored(seat: int, points: int, reason: StringName, at: Vector3) -> void
 		return
 	_popup(prefix + ("+" if points > 0 else "") + _fmt(points),
 		Palette.SEAT_COLORS[seat].lightened(0.35) if points > 0 else Color(1.0, 0.45, 0.4), at,
-		26.0 if reason in [&"jackpot", &"bank", &"salvage_jackpot"] else 0.0)
+		26.0 if jackpot_beat or reason in [&"jackpot", &"bank"] else 0.0)
 
 
 ## A stuck ball was lifted off; say where it went so it does not just vanish.
@@ -587,6 +665,10 @@ func _pad_button(device: int, button: JoyButton) -> void:
 				game.start_practice(seat)
 			elif button == JOY_BUTTON_X:
 				game.start_score_attack(seat if seat != 0 else _join_pad(device))
+			elif button == JOY_BUTTON_DPAD_LEFT:
+				_step_table(-1)
+			elif button == JOY_BUTTON_DPAD_RIGHT:
+				_step_table(1)
 		Game.State.PLAYING, Game.State.COUNTDOWN:
 			if button == JOY_BUTTON_START and seat != 0 and game.solo_seat in [0, seat]:
 				game.pause()
@@ -630,6 +712,10 @@ func _key(code: Key) -> void:
 				_start_practice()
 			elif code == KEY_X:
 				_start_score_attack(true)
+			elif code == KEY_LEFT:
+				_step_table(-1)
+			elif code == KEY_RIGHT:
+				_step_table(1)
 		Game.State.PLAYING, Game.State.COUNTDOWN:
 			if code == KEY_ESCAPE:
 				game.pause()
@@ -647,6 +733,11 @@ func _key(code: Key) -> void:
 
 func _start_match() -> void:
 	game.start_match()
+
+
+func _step_table(step: int) -> void:
+	if tables.size() > 1:
+		table_requested.emit(posmod(table_index + step, tables.size()))
 
 
 func _join_pad(device: int) -> int:
