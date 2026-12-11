@@ -31,6 +31,55 @@ func _press(front: Front, code: Key) -> void:
 	front._input(event)
 
 
+func _press_pad(device: int, button: JoyButton, pressed := true) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _pull_trigger(device: int, axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = device
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func test_controller_inputs_raise_each_players_flippers() -> void:
+	_forget()
+	var main := await _boot()
+	var game: Game = main.get("game")
+	_press_pad(7, JOY_BUTTON_A)
+	_press_pad(7, JOY_BUTTON_A, false)
+	_press_pad(11, JOY_BUTTON_A)
+	_press_pad(11, JOY_BUTTON_A, false)
+	_press_pad(7, JOY_BUTTON_START)
+	_press_pad(7, JOY_BUTTON_START, false)
+	game.countdown_left = 0.0
+	await step(0.1)
+	check(game.state == Game.State.PLAYING, "the two controllers started a match")
+	var flippers: Dictionary = game.table.flippers
+	_press_pad(7, JOY_BUTTON_LEFT_SHOULDER)
+	_pull_trigger(11, JOY_AXIS_TRIGGER_RIGHT, 0.8)
+	await step(0.06)
+	check(flippers[1]["left"].progress == 1.0 and flippers[1]["right"].progress == 0.0,
+		"the first controller's left bumper raises only its left flipper")
+	check(flippers[2]["left"].progress == 0.0 and flippers[2]["right"].progress == 1.0,
+		"the second controller's right trigger raises only its right flipper")
+	_pull_trigger(11, JOY_AXIS_TRIGGER_RIGHT, 0.48)
+	await step(0.08)
+	check(flippers[2]["right"].progress == 1.0, "the right flipper stays up until the release threshold")
+	_press_pad(7, JOY_BUTTON_LEFT_SHOULDER, false)
+	_pull_trigger(11, JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	await step(0.08)
+	check(flippers[1]["left"].progress == 0.0 and flippers[2]["right"].progress == 0.0,
+		"the two flippers return after release")
+
+
 func _tables_under(main: Node) -> int:
 	var count := 0
 	for child in main.get_children():
