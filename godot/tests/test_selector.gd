@@ -111,13 +111,23 @@ func test_changing_table_rebuilds_the_machine_for_the_same_players() -> void:
 	var sounds: Sounds = main.get("sounds")
 	check(lamps.table == new_table and lamps.game == new_game, "the lamps follow the new table")
 	check(sounds.table == new_table and sounds.game == new_game, "the sounds follow the new table")
+	_press(front, KEY_DOWN)
+	await tree.process_frame
+	await tree.process_frame
+	check((main.get("table") as Table).design.id() == &"jade_jaguar_centre", "down selects diagonal Jaguar")
+	front = main.get("front")
+	front._pad_button(0, JOY_BUTTON_DPAD_UP)
+	await tree.process_frame
+	await tree.process_frame
+	check((main.get("table") as Table).design.id() == &"jade_jaguar", "up returns to straight Jaguar")
+	front = main.get("front")
 	# The D-pad and a click on a print choose tables too.
 	front._pad_button(0, JOY_BUTTON_DPAD_RIGHT)
 	await tree.process_frame
 	await tree.process_frame
 	check((main.get("table") as Table).design.id() == Designs.all()[2].id(), "the D-pad chose the next table")
 	front = main.get("front")
-	var prints: HBoxContainer = front._prints_row
+	var prints := front._print_grid
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true

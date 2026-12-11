@@ -16,6 +16,9 @@ const CRYPT_HALF := 0.052
 const GRAVES := [Vector2(0.79, -0.19), Vector2(0.79, -0.16), Vector2(0.79, -0.13)]
 const SPINNER := Vector2(0.72, 0.19)
 const BUMPERS := [Vector2(0.60, -0.02), Vector2(0.63, 0.09), Vector2(0.72, 0.035)]
+## Leave a clear shot from the lower bats to the gravestones as they
+## turn inward. The shutters move out to the old crypt approach.
+const OUTER_BUMPERS := [Vector2(0.60, -0.16), Vector2(0.63, -0.05), Vector2(0.72, -0.105)]
 const KICKBACK := Vector2(0.13, -0.295)
 ## The mausoleum roof over the back of the crypt: where it starts, how
 ## high its eaves stand off the board (balls roll beneath), and its pitch.
@@ -30,13 +33,19 @@ const COLUMN_RADIUS := 0.0045
 ## slate for its roof.
 var stone := StandardMaterial3D.new()
 var slate := StandardMaterial3D.new()
+var _crypt_s := CRYPT_S
 
 
-func _init() -> void:
-	rules = TableRules.ravenhollow()
+func _init(p_layout := Layout.STRAIGHT) -> void:
+	layout = p_layout
+	rules = TableRules.ravenhollow(layout == Layout.CENTRE)
 	blurb = "A Victorian ghost story."
 	print_path = "res://art/ravenhollow-manor.webp"
 	occlusion_path = "res://art/ravenhollow-manor-occlusion.png"
+	if layout == Layout.CENTRE:
+		_crypt_s = 0.12
+		blurb = "Shoot diagonally through the haunted hall."
+		occlusion_path = "res://art/ravenhollow-centre-occlusion.png"
 	lacquer = Color(0.06, 0.03, 0.06)
 	lacquer_light = Color(0.10, 0.055, 0.10)
 	stripe = Color(0.84, 0.86, 0.72)
@@ -62,16 +71,19 @@ func build_corner(table: Table, seat: int) -> void:
 	# Upper flippers on both walls, each with a guide closing the gap
 	# between its pivot and the wall.
 	for k: float in [-1.0, 1.0]:
-		var pivot := Vector2(0.50, k * (TableGeometry.ROW_HALF - 0.035))
+		var u := 0.45 if layout == Layout.CENTRE and k > 0 else 0.50
+		var pivot := Vector2(u, k * (TableGeometry.ROW_HALF - 0.035))
 		table.add_upper_flipper(seat, pivot, pivot + Vector2(-0.018, -k * 0.068))
 		table.rail(seat, [Vector2(pivot.x + 0.06, k * (TableGeometry.ROW_HALF - 0.003)),
 			Vector2(pivot.x + 0.004, pivot.y + k * 0.006)], palette.chrome, 0.006, 0.03)
 	_build_crypt(table, seat)
-	# The stair spinner hangs between two posts on the inner side.
-	table.add_spinner(seat, SPINNER, SPINNER + Vector2(0.1, 0.0))
+	# The stair spinner hangs between two posts opposite the crypt.
+	var stair := Vector2(0.84, -0.04) if layout == Layout.CENTRE else SPINNER
+	table.add_spinner(seat, stair, stair + Vector2(0.1, 0.0))
 	for k: float in [-1.0, 1.0]:
-		Walls.post(table, table.L(seat, SPINNER.x, SPINNER.y + k * 0.034), 0.007, 0.035, palette.chrome, palette.rubber)
-	for p: Vector2 in BUMPERS:
+		Walls.post(table, table.L(seat, stair.x, stair.y + k * 0.034), 0.007, 0.035, palette.chrome, palette.rubber)
+	var bumpers := OUTER_BUMPERS if layout == Layout.CENTRE else BUMPERS
+	for p: Vector2 in bumpers:
 		table.add_bumper(seat, p)
 	# The kickback is lit at the start and relit when the gravestones fall.
 	var kickback := Kickback.new()
@@ -82,10 +94,10 @@ func build_corner(table: Table, seat: int) -> void:
 	table.feature.connect(func(kind: StringName, at_seat: int, _ball: Ball) -> void:
 		if kind == &"bank" and at_seat == seat:
 			kickback.arm())
-	table.shot_insert(&"pop", table.L(seat, 0.51, 0.0), table.L(seat, 0.60, -0.02))
-	table.shot_insert(&"target", table.L(seat, 0.70, -0.16), table.L(seat, 0.79, -0.16))
-	table.shot_insert(&"spinner", table.L(seat, 0.62, 0.19), table.L(seat, 0.72, 0.19))
-	table.shot_insert(&"crypt", table.L(seat, 0.735, -0.105), table.L(seat, 0.80, -0.13))
+	table.shot_insert(&"pop", table.L(seat, 0.51, bumpers[0].y + 0.02), table.L(seat, 0.60, bumpers[0].y))
+	table.shot_insert(&"target", table.L(seat, 0.70, _crypt_s), table.L(seat, 0.79, _crypt_s))
+	table.shot_insert(&"spinner", table.L(seat, stair.x - 0.1, stair.y), table.L(seat, stair.x, stair.y))
+	table.shot_insert(&"crypt", table.L(seat, 0.735, _crypt_s + 0.055), table.L(seat, 0.80, _crypt_s + 0.03))
 
 
 ## The crypt alcove and its gravestones. The stones stay down for the
@@ -93,12 +105,15 @@ func build_corner(table: Table, seat: int) -> void:
 ## held in its lock included.
 func _build_crypt(table: Table, seat: int) -> void:
 	var palette := table.palette
-	var lo := CRYPT_S - CRYPT_HALF
-	var hi := CRYPT_S + CRYPT_HALF
+	var lo := _crypt_s - CRYPT_HALF
+	var hi := _crypt_s + CRYPT_HALF
 	table.rail(seat, [Vector2(CRYPT_MOUTH_U - 0.004, lo), Vector2(CRYPT_BACK_U, lo),
 		Vector2(CRYPT_BACK_U, hi), Vector2(CRYPT_MOUTH_U - 0.004, hi)], palette.steel, 0.006, 0.035, 0.3, palette.rubber)
-	table.add_saucer(seat, Vector2(0.855, CRYPT_S), Vector2(0.30, CRYPT_S + 0.04), &"crypt")
-	var graves := table.add_bank(seat, GRAVES, Vector2(-1.0, 0.0), LockCycle.WINDOW,
+	table.add_saucer(seat, Vector2(0.855, _crypt_s), Vector2(0.30, _crypt_s + 0.04), &"crypt")
+	var spots := []
+	for p: Vector2 in GRAVES:
+		spots.append(p + Vector2(0.0, _crypt_s - CRYPT_S))
+	var graves := table.add_bank(seat, spots, Vector2(-1.0, 0.0), LockCycle.WINDOW,
 		DropTargetBank.Face.GRAVESTONE, stone)
 	_build_mausoleum(table, seat)
 	table.progress[seat] = graves
@@ -107,7 +122,7 @@ func _build_crypt(table: Table, seat: int) -> void:
 			return false
 		for ball: Ball in table.balls_provider.call():
 			var l := TableGeometry.world_to_local(seat, Vector2(ball.global_position.x, ball.global_position.z))
-			if l.x > CRYPT_MOUTH_U - 0.02 and l.x < CRYPT_BACK_U and absf(l.y - CRYPT_S) < CRYPT_HALF:
+			if l.x > CRYPT_MOUTH_U - 0.02 and l.x < CRYPT_BACK_U and absf(l.y - _crypt_s) < CRYPT_HALF:
 				return true
 		return false
 	graves.hold_down = inside
@@ -118,7 +133,7 @@ func _build_crypt(table: Table, seat: int) -> void:
 ## scoop; it is solid, so a ball flying over the crypt glances off it.
 func _build_mausoleum(table: Table, seat: int) -> void:
 	var back := CRYPT_BACK_U + ROOF_OVERHANG
-	var centre := Vector2((ROOF_FRONT_U + back) * 0.5, CRYPT_S)
+	var centre := Vector2((ROOF_FRONT_U + back) * 0.5, _crypt_s)
 	var p := table.L(seat, centre.x, centre.y)
 	var n := TableGeometry.surface_normal(p.x, p.y)
 	var toward := table.L(seat, centre.x + 1.0, centre.y) - p

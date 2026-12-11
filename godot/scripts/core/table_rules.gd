@@ -50,6 +50,14 @@ static func _stage(p_id: StringName, p_name: String, shot: StringName, count: in
 
 static func by_id(p_id: StringName) -> TableRules:
 	match p_id:
+		&"jade_jaguar_centre":
+			return jade_jaguar(true)
+		&"ravenhollow_centre":
+			return ravenhollow(true)
+		&"solar_observatory":
+			return solar_observatory()
+		&"switchback_express":
+			return switchback_express()
 		&"jade_jaguar":
 			return jade_jaguar()
 		&"iron_colossus":
@@ -82,10 +90,10 @@ static func midnight_salvage() -> TableRules:
 
 ## Light the three glyph lanes, strike the captive idol stone, then sink a
 ## ball in the temple scoop.
-static func jade_jaguar() -> TableRules:
+static func jade_jaguar(centre := false) -> TableRules:
 	var r := TableRules.new()
-	r.id = &"jade_jaguar"
-	r.title = "Temple of the Jade Jaguar"
+	r.id = &"jade_jaguar_centre" if centre else &"jade_jaguar"
+	r.title = "Jade Jaguar  ·  Diagonal" if centre else "Temple of the Jade Jaguar"
 	r.stages = [
 		_stage(&"read_glyphs", "Read the glyphs", &"glyphs", 1, "%s read the glyphs   ·   Strike the idol stone", &"glyph"),
 		_stage(&"wake_jaguar", "Wake the jaguar", &"captive", 2, "%s woke the jaguar   ·   Sink the temple scoop", &"jaguar"),
@@ -128,10 +136,10 @@ static func iron_colossus() -> TableRules:
 
 ## Knock down the gravestones, rattle the shutters with the bumpers, then
 ## sink the opened crypt.
-static func ravenhollow() -> TableRules:
+static func ravenhollow(centre := false) -> TableRules:
 	var r := TableRules.new()
-	r.id = &"ravenhollow"
-	r.title = "Ravenhollow Manor"
+	r.id = &"ravenhollow_centre" if centre else &"ravenhollow"
+	r.title = "Ravenhollow  ·  Diagonal" if centre else "Ravenhollow Manor"
 	r.stages = [
 		_stage(&"open_crypt", "Open the crypt", &"bank", 1, "%s opened the crypt   ·   Rattle the shutters", &"knock"),
 		_stage(&"rattle_shutters", "Rattle the shutters", &"pop", 5, "%s rattled the shutters   ·   Sink the crypt", &"rattle"),
@@ -146,4 +154,45 @@ static func ravenhollow() -> TableRules:
 	r.shot_names = {&"pop": "Bumpers", &"target": "Gravestones", &"bank": "Gravestones",
 		&"spinner": "Stair spinner", &"crypt": "Crypt", &"kickback": "Kickback"}
 	r.lock_light = &"bank"
+	return r
+
+
+static func solar_observatory() -> TableRules:
+	var r := TableRules.new()
+	r.id = &"solar_observatory"
+	r.title = "Solar Observatory"
+	r.stages = [
+		_stage(&"chart_sky", "Chart the sky", &"rollover", 3, "%s charted the sky   ·   Spin the dial", &"glyph"),
+		_stage(&"align_planets", "Align the planets", &"spinner", 2, "%s aligned the planets   ·   Sink the scoop", &"sonar"),
+		_stage(&"eclipse", "Catch the eclipse", &"scoop", 1, "%s caught the eclipse   +%s", &""),
+	]
+	r.jackpot_points = 3500
+	r.jackpot_reason = &"eclipse_jackpot"
+	r.jackpot_label = "Eclipse"
+	r.lobby_line = "Roll through three star lanes, spin the dial twice, then sink the scoop for +%s."
+	r.jackpot_goals = {&"pop": 3, &"rollover": 3, &"spinner": 2, &"scoop": 1}
+	r.hurry_shots = [&"rollover", &"spinner", &"pop", &"scoop"]
+	r.shot_names = {&"pop": "Bumpers", &"rollover": "Star lanes", &"glyphs": "Star chart",
+		&"spinner": "Dial", &"scoop": "Scoop"}
+	r.lock_light = &"glyphs"
+	return r
+
+
+static func switchback_express() -> TableRules:
+	var r := TableRules.new()
+	r.id = &"switchback_express"
+	r.title = "Switchback Express"
+	r.stages = [
+		_stage(&"signal", "Clear the signal", &"bank", 1, "%s cleared the signal   ·   Hit four bumpers", &"knock"),
+		_stage(&"steam", "Build steam", &"pop", 4, "%s built up steam   ·   Spin the wheel", &"rattle"),
+		_stage(&"summit", "Reach the summit", &"spinner", 3, "%s reached the summit   +%s", &""),
+	]
+	r.jackpot_points = 4000
+	r.jackpot_reason = &"summit_jackpot"
+	r.jackpot_label = "Summit"
+	r.lobby_line = "Drop all three signals, hit four bumpers, then spin the wheel three times for +%s."
+	r.jackpot_goals = {&"pop": 4, &"target": 3, &"spinner": 3, &"scoop": 1}
+	r.hurry_shots = [&"target", &"pop", &"scoop", &"spinner"]
+	r.shot_names = {&"pop": "Bumpers", &"target": "Signals", &"bank": "Signal bank",
+		&"spinner": "Wheel", &"scoop": "Station"}
 	return r

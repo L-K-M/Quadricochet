@@ -12,6 +12,8 @@ extends RefCounted
 ## middle of each row above u = 0.8 open, so shots still cross the ridge
 ## into the other corners (PLAN.md 1.1 and 2.5).
 
+enum Layout { STRAIGHT, CENTRE }
+var layout := Layout.STRAIGHT
 var rules: TableRules
 ## The table's setting in one sentence, for the table selector; the
 ## selector states the goal from TableRules.lobby_line.

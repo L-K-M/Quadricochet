@@ -8,6 +8,8 @@ const HEROES := [
 	"res://scripts/render/jaguar_temple.gd",
 	"res://scripts/render/colossus.gd",
 	"res://scripts/render/manor_house.gd",
+	"res://scripts/render/orrery.gd",
+	"res://scripts/render/mountain_express.gd",
 ]
 const POSES := [[0, 0.0], [1, 0.3], [1, 2.0], [2, 0.6], [2, 3.0], [3, 0.4], [3, 1.5], [3, 4.0]]
 ## Separate draw calls a toy may cost (each mesh surface or MultiMesh).

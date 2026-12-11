@@ -16,11 +16,15 @@ const BUMPERS := [Vector2(0.64, -0.04), Vector2(0.74, 0.02)]
 const KICKBACK := Vector2(0.13, -0.295)
 
 
-func _init() -> void:
-	rules = TableRules.jade_jaguar()
+func _init(p_layout := Layout.STRAIGHT) -> void:
+	layout = p_layout
+	rules = TableRules.jade_jaguar(layout == Layout.CENTRE)
 	blurb = "A 1930s jungle expedition."
 	print_path = "res://art/jade-jaguar.webp"
 	occlusion_path = "res://art/jade-jaguar-occlusion.png"
+	if layout == Layout.CENTRE:
+		blurb = "Four jungle paths converge on the temple."
+		occlusion_path = "res://art/jade-jaguar-centre-occlusion.png"
 	lacquer = Color(0.028, 0.072, 0.048)
 	lacquer_light = Color(0.05, 0.11, 0.072)
 	stripe = Color(0.93, 0.80, 0.50)
@@ -40,7 +44,7 @@ func build_corner(table: Table, seat: int) -> void:
 	var palette := table.palette
 	# Upper flipper on the inner wall, below the shooter lane's exit, with a
 	# guide closing the gap between its pivot and the lane wall.
-	var pivot := Vector2(0.53, TableGeometry.ROW_HALF - 0.035)
+	var pivot := Vector2(0.45 if layout == Layout.CENTRE else 0.53, TableGeometry.ROW_HALF - 0.035)
 	table.add_upper_flipper(seat, pivot, pivot + Vector2(-0.018, -0.068))
 	table.rail(seat, [Vector2(pivot.x + 0.06, TableGeometry.ROW_HALF - 0.003),
 		Vector2(pivot.x + 0.004, pivot.y + 0.006)], palette.chrome, 0.006, 0.03)
@@ -55,13 +59,7 @@ func build_corner(table: Table, seat: int) -> void:
 	table.add_saucer(seat, SCOOP, Vector2(0.30, 0.0), &"scoop")
 	for p: Vector2 in BUMPERS:
 		table.add_bumper(seat, p)
-	var lanes := RolloverLanes.new()
-	table.add_child(lanes)
-	lanes.setup(table, seat, LANES_BOTTOM, 3, Color(0.35, 1.0, 0.62))
-	lanes.lit.connect(func(ball: Ball, _i: int) -> void: table.feature.emit(&"rollover", seat, ball))
-	lanes.completed.connect(func(ball: Ball) -> void: table.feature.emit(&"glyphs", seat, ball))
-	table.devices.append(lanes)
-	table.progress[seat] = lanes
+	table.add_rollovers(seat, LANES_BOTTOM, Color(0.35, 1.0, 0.62))
 	# The kickback is lit at the start and relit by each idol stone strike.
 	var kickback := Kickback.new()
 	table.add_child(kickback)

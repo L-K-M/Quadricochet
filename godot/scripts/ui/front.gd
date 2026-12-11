@@ -19,7 +19,7 @@ extends CanvasLayer
 ## Scores sit on each seat's enamel apron, upright for people round the
 ## screen, like backglass numerals. Menus are a cream instruction card.
 ##
-## The lobby card also picks the table: a row of the tables' printed
+## The lobby card also picks the table: two rows of the tables' printed
 ## playfields, framed like translites, with the chosen one in its accent.
 ## Choosing one asks Main to rebuild the machine behind the card, so the
 ## real layout is the preview.
@@ -60,6 +60,7 @@ const GLYPH_SIZE := 34
 const HINT_GLYPH_SIZE := 30
 ## The D-pad beside the table prints, large enough for its arrows to read.
 const DPAD_SIZE := 40
+const TABLE_COLUMNS := 4
 ## Clear space between overlay panels and the screen edge.
 const EDGE := 20.0
 const CARD_WIDTH := 620.0
@@ -106,7 +107,7 @@ var prompts := Prompts.PAD
 ## table's overlay so a table change keeps the prompts.
 var typed := false
 var _prints := {}
-var _prints_row: HBoxContainer
+var _print_grid: GridContainer
 var _oswald: FontFile
 var _oswald_bold: FontFile
 var _shrikhand: FontFile
@@ -455,19 +456,26 @@ func _card_action(prompt: StringName, text: String, detail: String, action := Ca
 	_card_body.add_child(row)
 
 
-## The table chooser: one framed print per table between the buttons that
-## step through them, then the chosen table's name, setting and goal.
+## Keep both layouts visible so the two editions of a print can be
+## distinguished before choosing one. Up and down switch rows.
 func _card_tables() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	row.add_child(_prompt(&"table_prev", DPAD_SIZE))
-	_prints_row = HBoxContainer.new()
-	_prints_row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 12)
+	var labels := VBoxContainer.new()
+	for text in ["Straight", "Diagonal"]:
+		var label := _label(text, _oswald, TEXT_SIZE, INK_SOFT)
+		label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		labels.add_child(label)
+	row.add_child(labels)
+	_print_grid = GridContainer.new()
+	_print_grid.columns = TABLE_COLUMNS
+	_print_grid.add_theme_constant_override("h_separation", 8)
+	_print_grid.add_theme_constant_override("v_separation", 6)
 	for i in tables.size():
-		_prints_row.add_child(_print_frame(i))
-	row.add_child(_prints_row)
-	row.add_child(_prompt(&"table_next", DPAD_SIZE))
+		_print_grid.add_child(_print_frame(i))
+	row.add_child(_print_grid)
 	_card_body.add_child(row)
 
 
@@ -476,7 +484,15 @@ func _card_table_story() -> void:
 	var title: String = design.title() if design != null else game.rules.table.title
 	var heading := _label(title, _oswald_bold, HEADING_SIZE, INK)
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_card_body.add_child(heading)
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 18)
+	if tables.size() > 1:
+		line.add_child(_prompt(&"table_prev", DPAD_SIZE))
+	line.add_child(heading)
+	if tables.size() > 1:
+		line.add_child(_prompt(&"table_next", DPAD_SIZE))
+	_card_body.add_child(line)
 	if design != null and not design.blurb.is_empty():
 		_card_text(design.blurb, INK_SOFT)
 	_card_text(game.rules.table.lobby_line % _fmt(game.rules.table.jackpot_points))
@@ -493,7 +509,7 @@ func _print_frame(index: int) -> PanelContainer:
 	box.border_color = design.accent.darkened(0.2) if chosen else Color(INK, 0.35)
 	box.set_border_width_all(4 if chosen else 1)
 	box.set_corner_radius_all(2)
-	box.set_content_margin_all(2)
+	box.set_content_margin_all(4)
 	frame.add_theme_stylebox_override("panel", box)
 	frame.tooltip_text = design.title()
 	frame.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -506,7 +522,8 @@ func _print_frame(index: int) -> PanelContainer:
 	art.texture = _prints[design.print_path]
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	art.custom_minimum_size = Vector2(104, 58)
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.custom_minimum_size = Vector2(96, 52)
 	art.modulate = Color.WHITE if chosen else Color(0.5, 0.5, 0.5)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(art)
@@ -529,7 +546,7 @@ func _card_stats(rows: Array) -> void:
 
 
 func _clear_card() -> void:
-	_prints_row = null
+	_print_grid = null
 	_card_keys.clear()
 	for c in _card_body.get_children():
 		_card_body.remove_child(c)
@@ -1058,6 +1075,8 @@ func _pad_button(device: int, button: JoyButton) -> void:
 				_step_table(-1)
 			elif button == JOY_BUTTON_DPAD_RIGHT:
 				_step_table(1)
+			elif button in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+				_step_table(TABLE_COLUMNS)
 		Game.State.PLAYING, Game.State.COUNTDOWN:
 			if button == JOY_BUTTON_START and seat != 0 and game.solo_seat in [0, seat]:
 				game.pause()
@@ -1105,6 +1124,8 @@ func _key(code: Key) -> void:
 				_step_table(-1)
 			elif code == KEY_RIGHT:
 				_step_table(1)
+			elif code in [KEY_UP, KEY_DOWN]:
+				_step_table(TABLE_COLUMNS)
 		Game.State.PLAYING, Game.State.COUNTDOWN:
 			if code == KEY_ESCAPE:
 				game.pause()
