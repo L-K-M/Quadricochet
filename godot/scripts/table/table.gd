@@ -28,6 +28,10 @@ const FLIPPER_LENGTH := 0.085
 const FLIPPER_REST := Vector2(-0.0425, -0.0736)
 const LANE_TOP_U := 0.66
 const LANE_ARC_RADIUS := 0.09
+## Centres of the enamel legends on the top and bottom bands, out toward
+## the ends so the overlay's timer and rail readouts have the middle.
+const PLATE_TOP_X := -0.74
+const PLATE_BOTTOM_X := 0.75
 
 var palette: Palette
 var design: TableDesign
@@ -182,7 +186,7 @@ func _build_cabinet() -> void:
 		var bolts := 9 if horizontal else 5
 		for i in bolts:
 			var t := lerpf(-0.5, 0.5, float(i) / float(bolts - 1)) * (length - FRAME)
-			if horizontal and absf(t - (-0.64 if sign < 0.0 else 0.65)) < 0.205:
+			if horizontal and absf(t - (PLATE_TOP_X if sign < 0.0 else PLATE_BOTTOM_X)) < 0.205:
 				continue
 			var at := along * t + out * (edge + WOOD + FRAME * 0.5) + Vector3.UP * top
 			screw(Transform3D(Basis.IDENTITY, at), i * 1.73 + side)
@@ -204,8 +208,8 @@ func _build_cabinet() -> void:
 			lens.radial_segments = 16
 			lens.rings = 5
 			add_mesh(lens, wall.translated_local(Vector3.UP * 0.003), _lamp_glass)
-	_cabinet_plate(design.plates[0], Vector3(-0.64, top + 0.001, -d - WOOD - FRAME * 0.5), 0.40)
-	_cabinet_plate(design.plates[1], Vector3(0.65, top + 0.001, d + WOOD + FRAME * 0.5), 0.39)
+	_cabinet_plate(design.plates[0], Vector3(PLATE_TOP_X, top + 0.001, -d - WOOD - FRAME * 0.5), 0.40)
+	_cabinet_plate(design.plates[1], Vector3(PLATE_BOTTOM_X, top + 0.001, d + WOOD + FRAME * 0.5), 0.39)
 	# Corner brackets over the band joints.
 	for cx: float in [-1.0, 1.0]:
 		for cz: float in [-1.0, 1.0]:

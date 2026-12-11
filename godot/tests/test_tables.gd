@@ -117,9 +117,11 @@ func test_no_corner_spot_traps_a_resting_ball() -> void:
 			await step(1.0)
 			var path := {}
 			var last := {}
-			for ball: Ball in balls:
-				path[ball] = 0.0
-				last[ball] = ball.global_position
+			# A ball can drain and be freed during the settling second.
+			for ball: Variant in balls:
+				if is_instance_valid(ball):
+					path[ball] = 0.0
+					last[ball] = (ball as Ball).global_position
 			for i in int(5.0 * Engine.physics_ticks_per_second):
 				await tree.physics_frame
 				for ball: Variant in balls:

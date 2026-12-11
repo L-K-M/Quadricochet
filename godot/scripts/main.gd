@@ -67,8 +67,9 @@ func _ready() -> void:
 
 
 ## Build the chosen table and everything bound to it. `seats` carries the
-## joined players over from the previous table.
-func _set_up_table(seats: SeatInput) -> void:
+## joined players over from the previous table, and `typed` whether the
+## overlay was naming keys.
+func _set_up_table(seats: SeatInput, typed := false) -> void:
 	var design := designs[table_index]
 	palette = Palette.new(design)
 	table = Table.new()
@@ -88,7 +89,7 @@ func _set_up_table(seats: SeatInput) -> void:
 	front.tables = designs
 	front.table_index = table_index
 	add_child(front)
-	front.setup(game, stage.camera)
+	front.setup(game, stage.camera, typed)
 	front.table_requested.connect(_on_table_requested)
 
 
@@ -101,11 +102,12 @@ func _switch_table(index: int) -> void:
 	if index == table_index or game.state != Game.State.LOBBY:
 		return
 	var seats := game.seat_input
+	var typed := front.typed
 	for node: Node in [front, lamps, sounds, game, table]:
 		remove_child(node)
 		node.free()
 	table_index = index
-	_set_up_table(seats)
+	_set_up_table(seats, typed)
 	stage.refresh_reflections()
 	var settings := ConfigFile.new()
 	settings.load(settings_path)

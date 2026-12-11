@@ -29,7 +29,7 @@ const POST := Vector2(0.05, 0.0)
 
 func _init() -> void:
 	rules = TableRules.iron_colossus()
-	blurb = "An art deco steelworks. Stoke the furnace, rivet the frame, pour steel to wake the colossus."
+	blurb = "An art deco steelworks."
 	print_path = "res://art/iron-colossus.webp"
 	occlusion_path = "res://art/iron-colossus-occlusion.png"
 	lacquer = Color(0.045, 0.04, 0.038)

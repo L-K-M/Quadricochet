@@ -68,7 +68,7 @@ func test_changing_table_rebuilds_the_machine_for_the_same_players() -> void:
 	await tree.process_frame
 	check((main.get("table") as Table).design.id() == Designs.all()[2].id(), "the D-pad chose the next table")
 	front = main.get("front")
-	var prints: HBoxContainer = front._card_body.get_child(1)
+	var prints: HBoxContainer = front._prints_row
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
