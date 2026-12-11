@@ -145,7 +145,11 @@ func test_four_computer_players_keep_every_ball_on_the_table() -> void:
 	for seat in TableGeometry.SEATS:
 		activity += absi(game.rules.scores[seat])
 	check(activity > 0, "the computers scored or drained something")
-	check(game.balls.size() + game._returning.size() == 4, "four balls in play or returning (%d + %d)" % [game.balls.size(), game._returning.size()])
+	# A successful lock cycle can leave extra multiball tokens in play.
+	var base_balls := game.balls.filter(func(ball: Ball) -> bool: return not ball.extra).size()
+	var base_returns := game._returning.filter(func(serve: Dictionary) -> bool: return not serve.get("extra", false)).size()
+	check(base_balls + base_returns == 4, "four base balls in play or returning (%d + %d)" % [base_balls, base_returns])
+	check(game.balls.size() + game._returning.size() <= MatchRules.BALL_CAP, "the total ball count stays within the multiball cap")
 
 
 func test_a_ball_flying_over_the_apron_is_not_a_drain() -> void:
