@@ -65,11 +65,21 @@ describe("recorded fixed-tick commands", () => {
     expect(run(120)).toBe(reference);
   }, 30000);
 
-  it("do not depend on how the runtime rounds Math.atan2", () => {
-    // Browsers and Node may round transcendental Math functions
-    // differently in the last bit, so a recording made in one must not
-    // diverge when replayed in the other. The hanging spinner blades
-    // swing from the first tick, so their sampled angles always count.
+  it("do not depend on how the runtime rounds transcendental functions", () => {
+    // Chromium and Node round these differently in the last bit, so a
+    // recording made in one must not diverge when replayed in the other.
+    // Math.hypot is left out: both use V8's own and agree bit for bit.
+    // The hanging spinner blades swing from the first tick, and the
+    // flipper press moves flipper rotations through intermediate angles.
+    const names = [
+      "sin",
+      "cos",
+      "tan",
+      "asin",
+      "acos",
+      "atan",
+      "atan2",
+    ] as const;
     function run(): string {
       const game = new GameSimulation(1, 1, 144);
       try {
@@ -85,20 +95,29 @@ describe("recorded fixed-tick commands", () => {
       }
     }
     const reference = run();
-    const atan2 = Math.atan2,
+    const originals = names.map((name) => Math[name]),
       bits = new DataView(new ArrayBuffer(8));
     // Moves a nonzero finite result one representable value away from zero.
-    Math.atan2 = (y, x) => {
-      const angle = atan2(y, x);
-      if (!Number.isFinite(angle) || angle === 0) return angle;
-      bits.setFloat64(0, angle);
+    const nudge = (value: number) => {
+      if (!Number.isFinite(value) || value === 0) return value;
+      bits.setFloat64(0, value);
       bits.setBigUint64(0, bits.getBigUint64(0) + 1n);
       return bits.getFloat64(0);
     };
+    const math = Math as unknown as Record<
+      string,
+      (...args: number[]) => number
+    >;
+    names.forEach((name, i) => {
+      const original = originals[i] as (...args: number[]) => number;
+      math[name] = (...args) => nudge(original(...args));
+    });
     try {
       expect(run()).toBe(reference);
     } finally {
-      Math.atan2 = atan2;
+      names.forEach((name, i) => {
+        math[name] = originals[i] as (...args: number[]) => number;
+      });
     }
   }, 60000);
 });
