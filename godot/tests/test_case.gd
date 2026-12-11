@@ -22,6 +22,7 @@ func near(a: float, b: float, tolerance: float, message: String) -> void:
 
 ## Build the full table and game controller, without the overlay.
 func build_world(design: TableDesign = null) -> void:
+	cleanup()
 	world = Node3D.new()
 	tree.root.add_child(world)
 	palette = Palette.new(design)

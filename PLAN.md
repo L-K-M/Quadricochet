@@ -22,11 +22,10 @@ The game is being ported from the TypeScript web build to Godot, in `godot/`. Th
 
 The second slice adds the concept's cabinet dressing and lamps that follow the game, one clear ramp per corner with a spinner before it, lock saucers with multiball, and the draft mechanical sounds. Where it differs from §2:
 
-- Each ramp returns to its own inlane; the RETURN/CROSSFIRE diverter and the crossfire route are not built yet.
 - Spinners score 100 per full turn for the controller latched when the ball passed; the plate turns one way only.
 - Locks follow the §2.5 cycle (20-second window, 12-second first-ball hold, 15-second cooldown, any player's ball, a second capture starts multiball with two new balls up that corner's shooter, at least two balls left rolling, the cap of eight). Admission is decided when a ball settles in the saucer: there is no metering pocket or pending reservation, and the saucer centres a slow ball in its cup without a modelled cup surface.
 
-**Midnight Salvage.** Each player can turn the sonar spinner, drop a target, then return a shot through a ramp to raise the diving bell for 3,000 points. The bell's portholes, kraken arms and rosette respond to the physical switch sequence. Each player keeps separate progress, and a completed expedition can be repeated. The moving pinballs trace reflections into the crowned board and lacquer reflects the live balls. Fixed hardware casts baked ray-traced ambient shadows, and the glazing and metal share a photographed workshop environment.
+**Midnight Salvage.** Each player can turn the sonar spinner, drop a target, then complete either ramp route to raise the diving bell for 3,000 points. The bell's portholes, kraken arms and rosette respond to the physical switch sequence. Each player keeps separate progress, and a completed expedition can be repeated. The moving pinballs trace reflections into the crowned board and lacquer reflects the live balls. Fixed hardware casts baked ray-traced ambient shadows, and the glazing and metal share a photographed workshop environment.
 
 **Four tables, decided 2026-12-10.** The cabinet takes pluggable table designs, which overrides §1.2's "additional tables are later work". Each table keeps the shared corner standard (lower flippers, slings, lanes, shooter, a lock saucer, bumpers) and adds its own layout, devices, printed artwork, finishes, three-beat adventure, Score Attack goals and hurry-up shots, and a hero toy over the rosette:
 
@@ -37,9 +36,17 @@ The second slice adds the concept's cabinet dressing and lamps that follow the g
 
 The lobby shows the four prints; the D-pad or the arrow keys change the table, which rebuilds the machine under the joined players and is remembered for the next launch. Each table keeps its own Score Attack record. Ramp entries sit on a closed plinth that ends in a point under the floor, so a ball rolling under a raised ramp glances out instead of wedging.
 
+**RETURN and CROSSFIRE.** Midnight Salvage and Iron Colossus have four ramps each. The other two tables keep their own layouts without diverters. This slice differs from §2.5 and §3.2 in the following ways.
+
+- The first full revolution after half a second of idle toggles a corner's request if the ball went uphill through the spinner. Use the sonar spinner on Salvage or the separate flue on Colossus. Later turns still score. The lamp below the ramp entrance lights in the destination colour for CROSSFIRE and blinks while a change is pending.
+- A motorised flap opens in 100 ms and closes in 35 ms. An ordinary request waits for a clear stem. Each step checks the sweep for balls. The oldest request gets the tracks, and a standing request goes to the back of the queue after a crossing. There is no metering pocket. Other corners use RETURN during the crossing. Two close shots on the same stem can both take RETURN if the flap can close safely.
+- RETURN follows the U-bend to the same corner's inlane. CROSSFIRE follows a clear track to the opposite corner (1 ↔ 3, 2 ↔ 4). Both tracks fall gently into a level cup above the centre dome. An open crossing trapped slow balls against wall ends. The hub now catches them for 0.3 s and kicks them at 1 m/s toward the receiving ramp. Its flap opens on final approach if the stem is clear. A blocked arrival can roll back to the hub for another attempt. The kicker avoids firing into an occupied half when the other half is free.
+- The stem crest followed by the RETURN exit or the opposite track's arrival switch awards 750 once to the ball's controller. The local bend and exit switches still run the Salvage beacon. Both routes count for adventures, Score Attack and the Colossus up-post.
+- Level troughs avoid banking slow balls against the inner wall. The floors overlap at one height in the cup. Jolt penetration slop is 0.5 mm to keep balls from sinking into the floor, and the shooter gate leaves 5 mm at either end to swing freely. The 200 ms and paired defensive save gates remain unmeasured.
+
 **Remaining, in order.**
 
-1. The ramp diverter and crossfire route (§2.5), and a physical saucer cup.
+1. A physical saucer cup.
 2. Mechanical ball search with visible coils and gates before service recovery (§2.6).
 3. Settings: remapping, volumes, computer difficulty, quality presets.
 4. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.

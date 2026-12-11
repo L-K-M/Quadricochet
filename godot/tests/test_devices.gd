@@ -198,6 +198,39 @@ func test_wire_ramp_is_made_and_raises_the_up_post() -> void:
 	await _release()
 
 
+func test_wire_ramp_crossfire_reaches_the_opposite_stem_and_raises_only_the_shooters_post() -> void:
+	for seat in TableGeometry.SEATS:
+		_build(ColossusDesign.new())
+		var routes := table.routes
+		var target: int = RampRoutes.OPPOSITE[seat]
+		table.spinners[seat].flicked.emit()
+		await step(Diverter.OPEN_TIME + 0.05)
+		var entry := TableGeometry.local_point(seat, ColossusDesign.RAMP_ENTRY_U - 0.08,
+			ColossusDesign.RAMP_ENTRY_S, TableGeometry.BALL_RADIUS + 0.001)
+		var up := TableGeometry.inward(seat) * 2.3
+		var ball := spawn_ball(entry, Vector3(up.x, 0.25, up.y))
+		ball.controller = seat
+		var descended := false
+		var arrived := false
+		for i in int(6.0 * Engine.physics_ticks_per_second):
+			await tree.physics_frame
+			if not is_instance_valid(ball):
+				break
+			descended = descended or routes.on_stem(target, ball)
+			var p := ball.global_position
+			var local := TableGeometry.world_to_local(target, Vector2(p.x, p.z))
+			if descended and local.x < ColossusDesign.RAMP_ENTRY_U and p.y - TableGeometry.surface_height(p.x, p.z) < 0.02:
+				arrived = true
+				break
+		check(arrived, "wire crossfire from %d reached %d's playfield" % [seat, target])
+		var awards := game.rules.ledger.filter(func(e: Dictionary) -> bool: return e["reason"] == &"ramp")
+		check(awards.size() == 1 and awards[0]["seat"] == seat, "seat %d scored the wire ramp once" % seat)
+		for corner in TableGeometry.SEATS:
+			var post: UpPost = table.get_node("UpPost%d" % corner)
+			check(post.is_up() == (corner == seat), "only post %d rose" % seat)
+		await _release()
+
+
 func test_the_up_post_saves_a_centre_drain_and_never_rises_into_a_ball() -> void:
 	_build(ColossusDesign.new())
 	var post: UpPost = _device(UpPost)

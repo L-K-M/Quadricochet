@@ -20,14 +20,19 @@ static func merge_static(root: Node3D, materials: Array) -> int:
 		if m == null or not materials.has(m) or mi.mesh == null:
 			continue
 		_simplify(mi.mesh)
-		if not groups.has(m):
-			groups[m] = []
-		groups[m].append(mi)
-	for m in groups:
+		# Primitives and generated meshes (ramps, without tangents) are
+		# merged separately: SurfaceTool keeps the first mesh's vertex
+		# format, and a mesh that does not match it is lost.
+		var key := [m, mi.mesh is PrimitiveMesh]
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append(mi)
+	for key: Array in groups:
+		var m: Material = key[0]
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var to_root := root.global_transform.affine_inverse()
-		for mi: MeshInstance3D in groups[m]:
+		for mi: MeshInstance3D in groups[key]:
 			var xf := to_root * _global(mi)
 			for surface in mi.mesh.get_surface_count():
 				st.append_from(mi.mesh, surface, xf)
@@ -76,7 +81,7 @@ static func _static_instances(root: Node) -> Array:
 	var out := []
 	for child in root.get_children():
 		if child is Flipper or child is Plunger or child is DropTargetBank or child is Spinner or child is LaneGate \
-				or child is Ball or child.is_in_group(MOVING):
+				or child is Diverter or child is Ball or child.is_in_group(MOVING):
 			continue
 		if child is MeshInstance3D:
 			out.append(child)

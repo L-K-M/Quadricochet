@@ -14,11 +14,14 @@ const STREAMS := {
 	&"target": "res://audio/target-tap.wav",
 	&"bank": "res://audio/bank-chime.wav",
 	&"ramp": "res://audio/bank-chime.wav",
+	&"kicker": "res://audio/mech-click.wav",
+	&"diverter": "res://audio/target-tap.wav",
 	&"drain": "res://audio/drain-drop.wav",
 }
 const LEVELS := {
 	&"flipper": -6.0, &"launch": -8.0, &"ratchet": -14.0, &"pop": -9.0, &"sling": -8.0,
-	&"target": -6.0, &"bank": -8.0, &"ramp": -10.0, &"drain": -6.0,
+	&"target": -6.0, &"bank": -8.0, &"ramp": -10.0, &"drain": -6.0, &"kicker": -7.0,
+	&"diverter": -14.0,
 }
 ## Pitch-shifting the one shipped chime stands in for separate struck chime
 ## bars. Each entry is [seconds into the pattern, gain dB, pitch].
@@ -81,6 +84,11 @@ func setup(p_game: Game, p_table: Table) -> void:
 	table.feature.connect(func(kind: StringName, _seat: int, ball: Ball) -> void:
 		play(kind, ball.global_position))
 	game.drained.connect(func(_seat: int, at: Vector3) -> void: play(&"drain", at))
+	if table.routes != null:
+		table.routes.hub.kicked.connect(func(ball: Ball, _toward: Vector3) -> void:
+			play(&"kicker", ball.global_position))
+		for diverter: Diverter in table.routes.diverters.values():
+			diverter.swung.connect(func() -> void: play(&"diverter", diverter.global_position))
 
 
 func _player() -> AudioStreamPlayer3D:

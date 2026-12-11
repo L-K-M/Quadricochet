@@ -70,14 +70,14 @@
       "byteBudget": 164752,
       "generator": "Godot TriangleMesh, deterministic 48-ray cosine hemisphere at each texel.",
       "references": [],
-      "creationDate": "2026-12-09",
-      "revision": 1,
-      "sha256": "9599766a4af2f8d515c2f8da09a5eff3d231ce7f4bf5df5f92b0a8ee801c8a1f",
+      "creationDate": "2026-12-11",
+      "revision": 2,
+      "sha256": "c2620456e9511bb6380c55002b910a543ccb306c914028f8b643d8a26a66acc8",
       "rightsNotes": "Generated from the project's own geometry.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-09"
+        "date": "2026-12-11"
       }
     },
     {
@@ -201,14 +201,14 @@
       "byteBudget": 188416,
       "generator": "Godot TriangleMesh, deterministic 48-ray cosine hemisphere at each texel.",
       "references": [],
-      "creationDate": "2026-12-10",
-      "revision": 1,
-      "sha256": "c008b5a850fbe6ae61717aabb97cf2495c7e3e12b1d897ca40892e46ae525735",
+      "creationDate": "2026-12-11",
+      "revision": 2,
+      "sha256": "318e6670d45b143ed8d3c2901faef426f946279a2fa7fb1ece4c6ecb3797f582",
       "rightsNotes": "Generated from the project's own geometry.",
       "review": {
         "result": "approved",
         "reviewer": "implementation",
-        "date": "2026-12-10"
+        "date": "2026-12-11"
       }
     },
     {

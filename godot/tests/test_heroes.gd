@@ -135,3 +135,21 @@ func _pose(hero: HeroToy) -> Dictionary:
 		if node is Node3D:
 			out[hero.get_path_to(node)] = (node as Node3D).global_transform
 	return out
+
+
+func test_hanging_toys_clear_the_crossfire_tracks() -> void:
+	# Both tracks descend from the same fork height. Even the lowest
+	# moving part must clear a ball at that height above the crossing.
+	for design in [SalvageDesign.new(), ColossusDesign.new()]:
+		build_world(design)
+		var ramp: Ramp = table.ramps[1]
+		var fork := TableGeometry.surface_point(ramp.centreline[Table.RAMP_FORK], ramp.heights[Table.RAMP_FORK])
+		var minimum := fork.y + 2.0 * TableGeometry.BALL_RADIUS + HeroToy.BALL_CLEARANCE
+		for pose: Array in POSES:
+			table.hero.set_progress(pose[0], pose[1])
+			var lowest := INF
+			for v in _vertices(table.hero):
+				lowest = minf(lowest, v.y)
+			check(lowest >= minimum, "%s stage %d clears the track (%.3f vs %.3f)" % [design.id(), pose[0], lowest, minimum])
+		cleanup()
+		await tree.process_frame

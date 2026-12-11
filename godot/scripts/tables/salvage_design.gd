@@ -3,16 +3,13 @@ extends TableDesign
 ## Midnight Salvage: a deep-sea expedition. Each corner has an upper
 ## flipper on the outer wall, a clear U-ramp behind a sonar spinner that
 ## returns to the outer inlane, three pop bumpers, a drop-target bank on the
-## shooter-lane wall and a lock saucer high on the seat's axis. Two bumpers
+## shooter-lane wall and a lock saucer off the seat axis. Two bumpers
 ## sit on the ridge, and the diving bell hangs over the rosette.
 
-const RAMP_ENTRY_U := 0.56
-const RAMP_TURN_U := 0.76
-const RAMP_ENTRY_S := -0.16
-const RAMP_RETURN_S := -0.285
-const RAMP_HEIGHT := 0.062
-const SAUCER_U := 0.93
-const SAUCER_S := -0.02
+const RAMP_ENTRY_U := Table.RAMP_ENTRY_U
+const RAMP_ENTRY_S := Table.RAMP_ENTRY_S
+const SAUCER_U := 0.90
+const SAUCER_S := 0.08
 
 
 func _init() -> void:
@@ -37,10 +34,12 @@ func build_corner(table: Table, seat: int) -> void:
 	# bat instead of letting it jam there.
 	table.rail(seat, [Vector2(pivot.x + 0.075, -(TableGeometry.ROW_HALF - 0.003)),
 		Vector2(pivot.x + 0.004, pivot.y - 0.006)], table.palette.chrome, 0.006, 0.03)
-	_build_ramp(table, seat)
-	# Lock saucer high on the seat's axis, below the ridge: a shot up the
-	# middle that dies there drops in. It kicks back toward the flippers.
-	table.add_saucer(seat, Vector2(SAUCER_U, SAUCER_S), Vector2(SAUCER_U - 1.0, SAUCER_S - 0.15))
+	table.add_return_ramp(seat, RAMP_ENTRY_S, Ramp.Style.SALVAGE_DOCK)
+	# A spinner across the lane just before the ramp entrance.
+	table.add_spinner(seat, Vector2(RAMP_ENTRY_U - 0.045, RAMP_ENTRY_S), Vector2(RAMP_ENTRY_U + 0.1, RAMP_ENTRY_S),
+		Spinner.Dressing.PROPELLER)
+	# Clear of the track, kicking between the bumpers and ramp.
+	table.add_saucer(seat, Vector2(SAUCER_U, SAUCER_S), Vector2(SAUCER_U - 1.0, SAUCER_S - 0.45))
 	# Pop bumper triangle above the slings, right of the ramp entrance.
 	for p: Vector2 in [Vector2(0.62, 0.02), Vector2(0.62, 0.15), Vector2(0.74, 0.085)]:
 		table.add_bumper(seat, p)
@@ -55,37 +54,6 @@ func build_corner(table: Table, seat: int) -> void:
 	table.shot_insert(&"target", table.L(seat, 0.48, 0.21), table.L(seat, 0.49, TableGeometry.ROW_HALF))
 	table.shot_insert(&"spinner", table.L(seat, RAMP_ENTRY_U - 0.11, RAMP_ENTRY_S), table.L(seat, RAMP_ENTRY_U, RAMP_ENTRY_S))
 	table.shot_insert(&"ramp", table.L(seat, RAMP_ENTRY_U + 0.01, RAMP_ENTRY_S + 0.058), table.L(seat, RAMP_ENTRY_U + 0.07, RAMP_ENTRY_S))
-
-
-## A clear ramp on the outer side of each corner, as on the concept: the
-## entrance faces the flippers, the ramp climbs, turns back toward the
-## outer wall over a U-bend and drops the ball into that side's inlane.
-## A made ramp scores and returns the ball safely to the player's flipper.
-func _build_ramp(table: Table, seat: int) -> void:
-	var pts: Array[Vector2] = []
-	var hs: Array[float] = []
-	# Entrance climb.
-	for i in 9:
-		var t := float(i) / 8.0
-		pts.append(Vector2(lerpf(RAMP_ENTRY_U, RAMP_TURN_U, t), RAMP_ENTRY_S))
-		hs.append(RAMP_HEIGHT * (t * t * (3.0 - 2.0 * t)))
-	# U-turn toward the outer wall.
-	var r := (RAMP_RETURN_S - RAMP_ENTRY_S) * -0.5
-	var centre := Vector2(RAMP_TURN_U, RAMP_ENTRY_S - r)
-	for i in range(1, 12):
-		var phi := PI * 0.5 - PI * float(i) / 11.0
-		pts.append(centre + Vector2(cos(phi), sin(phi)) * r)
-		hs.append(RAMP_HEIGHT + 0.004 * sin(PI * float(i) / 11.0))
-	var crest := 9 + 5
-	# Return leg, descending, then easing into the inlane.
-	for spec: Array in [[0.70, RAMP_RETURN_S, RAMP_HEIGHT], [0.58, RAMP_RETURN_S, RAMP_HEIGHT - 0.004],
-			[0.48, RAMP_RETURN_S + 0.01, RAMP_HEIGHT - 0.012], [0.42, -0.25, 0.044], [0.37, -0.242, 0.034]]:
-		pts.append(Vector2(spec[0], spec[1]))
-		hs.append(spec[2])
-	table.add_ramp(seat, pts, hs, crest, Ramp.Style.SALVAGE_DOCK)
-	# A spinner across the lane just before the ramp entrance.
-	table.add_spinner(seat, Vector2(RAMP_ENTRY_U - 0.045, RAMP_ENTRY_S), Vector2(RAMP_ENTRY_U + 0.1, RAMP_ENTRY_S),
-		Spinner.Dressing.PROPELLER)
 
 
 func build_centre(table: Table) -> void:

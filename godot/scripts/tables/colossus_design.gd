@@ -8,11 +8,8 @@ extends TableDesign
 ## ramp raises for a few seconds. Rubber rivet posts ring the centre, and
 ## the colossus rises from its crucible over the rosette.
 
-const RAMP_ENTRY_U := 0.56
-const RAMP_TURN_U := 0.76
-const RAMP_ENTRY_S := 0.16
-const RAMP_RETURN_S := 0.285
-const RAMP_HEIGHT := 0.062
+const RAMP_ENTRY_U := Table.RAMP_ENTRY_U
+const RAMP_ENTRY_S := -Table.RAMP_ENTRY_S
 const FLUE_RAIL_S := -0.262
 const FLUE_BOTTOM_U := 0.56
 const FLUE_TOP_U := 0.90
@@ -23,7 +20,8 @@ const SPINNER := Vector2(0.67, -0.2875)
 const RIVET_LOW := Vector2(0.74, -0.215)
 const RIVET_HIGH := Vector2(0.82, -0.10)
 const BUMPERS := [Vector2(0.64, 0.02), Vector2(0.70, 0.12), Vector2(0.75, 0.02)]
-const SAUCER := Vector2(0.92, 0.08)
+## Keep the cup and its rim outside the curve from the inner fork.
+const SAUCER := Vector2(0.92, 0.04)
 const POST := Vector2(0.05, 0.0)
 
 
@@ -61,7 +59,7 @@ func build_corner(table: Table, seat: int) -> void:
 	for u: float in [FLUE_BOTTOM_U, FLUE_TOP_U]:
 		Walls.post(table, table.L(seat, u, FLUE_RAIL_S), 0.006, 0.035, palette.chrome, palette.rubber)
 	table.add_spinner(seat, SPINNER, SPINNER + Vector2(0.1, 0.0))
-	_build_ramp(table, seat)
+	table.add_return_ramp(seat, RAMP_ENTRY_S, Ramp.Style.WIRE)
 	var along := (RIVET_HIGH - RIVET_LOW).normalized()
 	var facing := Vector2(-along.y, along.x)
 	var length := RIVET_LOW.distance_to(RIVET_HIGH)
@@ -87,37 +85,15 @@ func build_corner(table: Table, seat: int) -> void:
 	post.setup(table.L(seat, POST.x, POST.y), palette.chrome, palette.rubber, palette.insert(Color(1.0, 0.5, 0.1)))
 	post.balls_provider = func() -> Array: return table.balls_provider.call() if table.balls_provider.is_valid() else []
 	table.devices.append(post)
-	table.ramps[seat].made.connect(func(_ball: Ball) -> void: post.raise())
+	table.feature.connect(func(kind: StringName, corner: int, _ball: Ball) -> void:
+		if kind == &"ramp" and corner == seat:
+			post.raise())
 	table.shot_insert(&"pop", table.L(seat, 0.55, 0.0), table.L(seat, 0.64, 0.02))
 	var aim := (RIVET_LOW + RIVET_HIGH) * 0.5
 	var insert := aim + facing * 0.075
 	table.shot_insert(&"standup", table.L(seat, insert.x, insert.y), table.L(seat, aim.x, aim.y))
 	table.shot_insert(&"spinner", table.L(seat, 0.60, -0.232), table.L(seat, 0.67, -0.262))
 	table.shot_insert(&"ramp", table.L(seat, 0.47, 0.13), table.L(seat, RAMP_ENTRY_U, RAMP_ENTRY_S))
-
-
-## The Midnight Salvage ramp's shape, reflected to the inner side and built
-## as a wireform: it climbs, turns toward the shooter lane over a U-bend and
-## drops into the inner inlane. The plunger's exit passes under its bend.
-func _build_ramp(table: Table, seat: int) -> void:
-	var pts: Array[Vector2] = []
-	var hs: Array[float] = []
-	for i in 9:
-		var t := float(i) / 8.0
-		pts.append(Vector2(lerpf(RAMP_ENTRY_U, RAMP_TURN_U, t), RAMP_ENTRY_S))
-		hs.append(RAMP_HEIGHT * (t * t * (3.0 - 2.0 * t)))
-	var r := (RAMP_RETURN_S - RAMP_ENTRY_S) * 0.5
-	var centre := Vector2(RAMP_TURN_U, RAMP_ENTRY_S + r)
-	for i in range(1, 12):
-		var phi := -PI * 0.5 + PI * float(i) / 11.0
-		pts.append(centre + Vector2(cos(phi), sin(phi)) * r)
-		hs.append(RAMP_HEIGHT + 0.004 * sin(PI * float(i) / 11.0))
-	var crest := 9 + 5
-	for spec: Array in [[0.70, RAMP_RETURN_S, RAMP_HEIGHT], [0.58, RAMP_RETURN_S, RAMP_HEIGHT - 0.004],
-			[0.48, RAMP_RETURN_S - 0.01, RAMP_HEIGHT - 0.012], [0.42, 0.25, 0.044], [0.37, 0.242, 0.034]]:
-		pts.append(Vector2(spec[0], spec[1]))
-		hs.append(spec[2])
-	table.add_ramp(seat, pts, hs, crest, Ramp.Style.WIRE)
 
 
 func build_centre(table: Table) -> void:

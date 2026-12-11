@@ -27,6 +27,31 @@ const FLIPPER_LENGTH := 0.085
 ## Rest tip offset for the positive-side flipper; the other is mirrored.
 const FLIPPER_REST := Vector2(-0.0425, -0.0736)
 const LANE_TOP_U := 0.66
+## Canonical outer ramp. An inner ramp reflects the lateral offsets.
+const RAMP_ENTRY_U := 0.56
+const RAMP_TURN_U := 0.76
+const RAMP_ENTRY_S := -0.16
+const RAMP_RETURN_S := -0.285
+const RAMP_HEIGHT := 0.062
+## Crossfire track: a cubic from the fork (leaving along the stem, LEAD
+## metres to its first control point) into a straight of STRAIGHT metres
+## (PULL metres to its last control point) that runs into the hub at
+## APEX_ANGLE from the row axis.
+const CROSS_LEAD := 0.25
+const CROSS_PULL := 0.18
+## A shorter approach from an inner ramp needs shorter handles or
+## the inside edge folds back through the trough on the bend.
+const INNER_CROSS_LEAD := 0.19
+const INNER_CROSS_PULL := 0.09
+const CROSS_STRAIGHT := 0.14
+const CROSS_APEX_ANGLE := deg_to_rad(30.0)
+## The tracks fall from the forks to a level cup over the centre dome.
+const CROSS_HUB_H := 0.033
+const CROSS_HALF_POINTS := 41
+## How far the centre of the apex dome's 5 cm sphere sits below the apex.
+const DOME_SINK := 0.032
+## Index of the fork in each corner ramp's centreline.
+const RAMP_FORK := 8
 const LANE_ARC_RADIUS := 0.09
 ## Centres of the enamel legends on the top and bottom bands, out toward
 ## the ends so the overlay's timer and rail readouts have the middle.
@@ -44,6 +69,9 @@ var banks := {}
 var ramps := {}
 var saucers := {}
 var spinners := {}
+var routes: RampRoutes
+## route_lamps[seat] lights while the corner's ramp is set to CROSSFIRE.
+var route_lamps := {}
 ## Every device with a reset() for a new match, in build order.
 var devices: Array = []
 ## progress[seat] is the corner device whose lit_count() the seat's four
@@ -69,6 +97,8 @@ func build(p_palette: Palette, p_design: TableDesign = null) -> void:
 	_build_cabinet()
 	for seat in TableGeometry.SEATS:
 		_build_corner(seat)
+	if ramps.size() == TableGeometry.SEATS.size():
+		_build_routes()
 	_build_centre()
 	Batcher.merge_static(self, palette.static_materials() + shot_lamps.values() + [_lamp_glass]
 		+ design.static_materials())
@@ -77,6 +107,11 @@ func build(p_palette: Palette, p_design: TableDesign = null) -> void:
 		hero.name = "Hero"
 		add_child(hero)
 		hero.build()
+		if routes != null:
+			# Keep the full overhead silhouette, but fit the hanging toy
+			# between the glass and the top of a ball on the tracks.
+			hero.scale.y = 0.68
+			hero.position.y = HeroToy.GLASS_PANE * (1.0 - hero.scale.y)
 
 
 # --- helpers ---------------------------------------------------------------
@@ -591,8 +626,45 @@ func add_spinner(seat: int, at: Vector2, toward: Vector2, dressing := Spinner.Dr
 	return spinner
 
 
-## A ramp along seat-local centreline `pts` with floor heights `hs`; a
-## made shot passes `crest` and then the exit.
+## The two designs share a fork and RETURN bend, mirrored across the
+## seat axis for a ramp on the inner side.
+func add_return_ramp(seat: int, entry_s: float, style: Ramp.Style) -> void:
+	var side := signf(entry_s)
+	var return_s := side * absf(RAMP_RETURN_S)
+	var pts: Array[Vector2] = []
+	var hs: Array[float] = []
+	# Entrance climb, ending at the fork.
+	for i in RAMP_FORK + 1:
+		var t := float(i) / float(RAMP_FORK)
+		pts.append(Vector2(lerpf(RAMP_ENTRY_U, RAMP_TURN_U, t), entry_s))
+		# Eases off the playfield but still climbs at the fork, so a ball
+		# arriving there from a crossfire track rolls on down the stem.
+		hs.append(RAMP_HEIGHT * (0.75 * t * t * (3.0 - 2.0 * t) + 0.25 * t))
+	# U-turn toward the inlane. Its floor overlaps the crossfire
+	# branch's at the fork, so it starts at the fork's absolute height
+	# rather than following the playfield up toward the ridge, where a
+	# raised edge would stop a ball arriving from the track. It then falls
+	# a little round the bend so nothing can rest in it.
+	var r := absf(return_s - entry_s) * 0.5
+	var centre := Vector2(RAMP_TURN_U, entry_s + side * r)
+	var fork := L(seat, RAMP_TURN_U, entry_s)
+	var fork_y := TableGeometry.surface_height(fork.x, fork.y) + RAMP_HEIGHT
+	for i in range(1, 12):
+		var phi := PI * 0.5 - PI * float(i) / 11.0
+		var p := centre + Vector2(cos(phi), -side * sin(phi)) * r
+		pts.append(p)
+		var w := L(seat, p.x, p.y)
+		hs.append(fork_y - 0.003 * float(i) / 11.0 - TableGeometry.surface_height(w.x, w.y))
+	# Return leg, descending, then easing into the inlane.
+	for spec: Array in [[0.70, return_s, RAMP_HEIGHT], [0.58, return_s, RAMP_HEIGHT - 0.004],
+			[0.48, return_s - side * 0.01, RAMP_HEIGHT - 0.012], [0.42, side * 0.25, 0.044], [0.37, side * 0.242, 0.034]]:
+		pts.append(Vector2(spec[0], spec[1]))
+		hs.append(spec[2])
+	add_ramp(seat, pts, hs, RAMP_FORK + 6, style)
+
+
+## Trace the corner first. Its walls depend on the matching crossfire
+## track, which can only be built once all four forks are known.
 func add_ramp(seat: int, pts: Array, hs: Array, crest: int, style := Ramp.Style.CLEAR) -> Ramp:
 	var world := PackedVector2Array()
 	for p: Vector2 in pts:
@@ -601,24 +673,202 @@ func add_ramp(seat: int, pts: Array, hs: Array, crest: int, style := Ramp.Style.
 	ramp.name = "Ramp%d" % seat
 	ramp.style = style
 	add_child(ramp)
-	ramp.build(world, PackedFloat32Array(hs), crest, palette.clear_plastic, palette.chrome)
-	ramp.made.connect(func(ball: Ball) -> void: feature.emit(&"ramp", seat, ball))
+	ramp.crest_index = crest
+	ramp.trace(world, PackedFloat32Array(hs))
 	ramps[seat] = ramp
 	devices.append(ramp)
 	return ramp
+
+
+func _build_route_lamp(seat: int) -> void:
+	# Lamp below the entrance in the colour of the corner a crossfire hits.
+	var lamp := palette.insert(Palette.SEAT_COLORS[RampRoutes.OPPOSITE[seat]])
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.01
+	disc.bottom_radius = 0.01
+	disc.height = 0.0012
+	var spot: Vector2 = ramps[seat].centreline[0] - TableGeometry.inward(seat) * 0.15
+	add_mesh(disc, on_surface(spot, 0.0004), lamp)
+	halo(spot, disc.top_radius)
+	route_lamps[seat] = lamp
+
+
+## Seat `seat`'s half of a crossfire track, from its fork to the hub:
+## [world xz points, floor heights above the playfield]. It curves off the
+## stem toward the centre, then runs straight for CROSS_STRAIGHT, so a ball
+## enters the hub square to its opening and a kicked one leaves along it.
+func _crossfire_half(seat: int) -> Array:
+	var ramp: Ramp = ramps[seat]
+	var fork := ramp.centreline[RAMP_FORK]
+	var inward := TableGeometry.inward(seat)
+	# Seat 1's track runs into the hub heading for seat 3, down and right.
+	var through := TableGeometry.reflect(seat, Vector2(sin(CROSS_APEX_ANGLE), cos(CROSS_APEX_ANGLE)))
+	var straight := -through * CROSS_STRAIGHT
+	var inner := absf(fork.y) < absf(TableGeometry.ROW_CENTRE)
+	var c1 := fork + inward * (INNER_CROSS_LEAD if inner else CROSS_LEAD)
+	var c2 := straight - through * (INNER_CROSS_PULL if inner else CROSS_PULL)
+	var pts := PackedVector2Array()
+	const STRAIGHT_POINTS := 8
+	var curve_points := CROSS_HALF_POINTS - STRAIGHT_POINTS
+	for i in curve_points:
+		var t := float(i) / float(curve_points - 1)
+		var m := 1.0 - t
+		pts.append(fork * m * m * m + c1 * 3.0 * m * m * t + c2 * 3.0 * m * t * t + straight * t * t * t)
+	for i in range(1, STRAIGHT_POINTS + 1):
+		pts.append(straight * (1.0 - float(i) / float(STRAIGHT_POINTS)))
+	# A steady fall along the track to the hub's cup, so no ball can come to
+	# rest on the way. The cup floor is level: both tracks' floors overlap
+	# there, and sloping each along its own direction left one floor's edge
+	# standing above the other, a ridge that stopped slow balls.
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += pts[i].distance_to(pts[i - 1])
+	var fall := total - CrossfireHub.RADIUS
+	var start := TableGeometry.surface_height(fork.x, fork.y) + ramp.heights[RAMP_FORK]
+	var apex := TableGeometry.surface_height(0.0, 0.0) + CROSS_HUB_H
+	var hs := PackedFloat32Array()
+	var run := 0.0
+	for i in pts.size():
+		if i > 0:
+			run += pts[i].distance_to(pts[i - 1])
+		hs.append(lerpf(start, apex, minf(run / fall, 1.0)) - TableGeometry.surface_height(pts[i].x, pts[i].y))
+	return [pts, hs]
+
+
+## The two crossfire tracks (1 <-> 3 and 2 <-> 4), every corner ramp's
+## walls, the diverters at the forks and the route logic.
+func _build_routes() -> void:
+	routes = RampRoutes.new()
+	routes.name = "RampRoutes"
+	add_child(routes)
+	routes.balls_provider = func() -> Array: return balls_provider.call() if balls_provider.is_valid() else []
+	var tracks := {}
+	for seat: int in [1, 2]:
+		var near := _crossfire_half(seat)
+		var far := _crossfire_half(RampRoutes.OPPOSITE[seat])
+		var pts: PackedVector2Array = near[0]
+		var hs: PackedFloat32Array = near[1]
+		# The far half runs hub to fork; the hub point is shared.
+		for i in range(CROSS_HALF_POINTS - 2, -1, -1):
+			pts.append(far[0][i])
+			hs.append(far[1][i])
+		var track := Ramp.new()
+		track.name = "Crossfire%d" % seat
+		add_child(track)
+		track.trace(pts, hs)
+		tracks[seat] = track
+	for seat in TableGeometry.SEATS:
+		var track: Ramp = tracks[1 if seat == 1 or seat == 3 else 2]
+		ramps[seat].build(palette.clear_plastic, palette.chrome, [track] as Array[Ramp])
+	tracks[1].build(palette.clear_plastic, palette.chrome, [tracks[2], ramps[1], ramps[3]] as Array[Ramp])
+	tracks[2].build(palette.clear_plastic, palette.chrome, [tracks[1], ramps[2], ramps[4]] as Array[Ramp])
+	for seat in TableGeometry.SEATS:
+		var track: Ramp = tracks[1 if seat == 1 or seat == 3 else 2]
+		var at_start: bool = seat == 1 or seat == 2
+		routes.add_corner(seat, ramps[seat], RAMP_FORK, _build_diverter(seat, track, at_start))
+		spinners[seat].flicked.connect(routes.toggle.bind(seat))
+		_build_route_lamp(seat)
+	for seat: int in [1, 2]:
+		routes.add_track(seat, tracks[seat], CROSS_HALF_POINTS)
+	var hub := CrossfireHub.new()
+	hub.name = "CrossfireHub"
+	add_child(hub)
+	hub.setup(TableGeometry.surface_point(Vector2.ZERO, CROSS_HUB_H), palette.chrome)
+	hub.balls_provider = routes.balls_provider
+	hub.exit_for = routes.exit_for
+	routes.hub = hub
+	for seat in TableGeometry.SEATS:
+		# Out along that corner's straight, which runs into the hub on the
+		# line `_crossfire_half` aims through it.
+		var toward := -TableGeometry.reflect(seat, Vector2(sin(CROSS_APEX_ANGLE), cos(CROSS_APEX_ANGLE)))
+		routes.exits[seat] = Vector3(toward.x, 0.0, toward.y)
+	routes.made.connect(func(seat: int, ball: Ball, _route: Diverter.Route) -> void:
+		feature.emit(&"ramp", seat, ball))
+
+
+## The flap at a corner's fork. It hinges at the cusp where the two
+## branches' outer walls meet, and swings between the two stem walls.
+func _build_diverter(seat: int, track: Ramp, at_start: bool) -> Diverter:
+	var ramp: Ramp = ramps[seat]
+	var bend := _open_wall(ramp, RAMP_FORK, 1)
+	var cross := _open_wall(track, 0, 1) if at_start else _open_wall(track, track.centreline.size() - 2, -1)
+	var cusp: Vector2 = (bend["point"] + cross["point"]) * 0.5
+	# The stem wall on the bend's outer side carries on as the crossfire
+	# branch's inner wall; closing the flap onto it sends the ball round the
+	# bend. Closing it onto the other stem wall opens the crossfire.
+	var outer: int = bend["side"]
+	var tip_return: Vector2 = ramp.wall_points[outer][RAMP_FORK]
+	var length := cusp.distance_to(tip_return)
+	var tip_cross := _wall_point_at(ramp, 1 - outer, cusp, length)
+	var lift := ramp.heights[RAMP_FORK]
+	var diverter := Diverter.new()
+	diverter.name = "Diverter%d" % seat
+	add_child(diverter)
+	diverter.setup(TableGeometry.surface_point(cusp, lift), TableGeometry.surface_point(tip_return, lift),
+		TableGeometry.surface_point(tip_cross, lift), TableGeometry.surface_normal(cusp.x, cusp.y), palette.chrome)
+	return diverter
+
+
+## Where a trough's wall opens near a fork: the side with a gap walking
+## from segment `from` along `step`, and the point where that wall starts
+## again after the gap.
+static func _open_wall(r: Ramp, from: int, step: int) -> Dictionary:
+	for side in 2:
+		var spans: Array = r.wall_spans[side]
+		# Only the side cut at the fork itself.
+		if spans[from] == [Vector2(0, 1)]:
+			continue
+		# Walk the built parts of the wall in travel order; the first one
+		# that begins after a gap is where the wall resumes.
+		var gap := false
+		var i := from
+		while i >= 0 and i < spans.size() and absi(i - from) < 12:
+			var kept: Array = spans[i].duplicate()
+			if step < 0:
+				kept.reverse()
+			if kept.is_empty():
+				gap = true
+			for span: Vector2 in kept:
+				var start := span.x if step > 0 else span.y
+				var end := span.y if step > 0 else span.x
+				var opened := not is_equal_approx(start, 0.0 if step > 0 else 1.0)
+				if gap or opened:
+					var p0: Vector2 = r.wall_points[side][i]
+					return {"side": side, "point": p0.lerp(r.wall_points[side][i + 1], start)}
+				gap = not is_equal_approx(end, 1.0 if step > 0 else 0.0)
+			i += step
+	assert(false, "%s has no opening near segment %d" % [r.name, from])
+	return {}
+
+
+## The point on a stem wall of `r`, near the fork, that lies `length` from
+## `from`.
+static func _wall_point_at(r: Ramp, side: int, from: Vector2, length: float) -> Vector2:
+	var wall: PackedVector2Array = r.wall_points[side]
+	var best := wall[RAMP_FORK]
+	var error := INF
+	for i in range(RAMP_FORK - 4, RAMP_FORK):
+		for k in 10:
+			var p := wall[i].lerp(wall[i + 1], float(k) / 10.0)
+			var e := absf(p.distance_to(from) - length)
+			if e < error:
+				error = e
+				best = p
+	return best
 
 
 # --- centre ----------------------------------------------------------------
 
 func _build_centre() -> void:
 	# Chrome dome over the apex so no ball can balance there.
+	var sink := DOME_SINK if routes != null else 0.02
 	var dome := StaticBody3D.new()
 	dome.position = TableGeometry.surface_point(Vector2.ZERO)
 	var shape := SphereShape3D.new()
 	shape.radius = 0.05
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
-	collider.position.y = -0.02
+	collider.position.y = -sink
 	dome.add_child(collider)
 	dome.physics_material_override = PhysicsMaterial.new()
 	dome.physics_material_override.bounce = 0.4
@@ -627,7 +877,7 @@ func _build_centre() -> void:
 	dome_mesh.radius = 0.05
 	dome_mesh.height = 0.06
 	dome_mesh.is_hemisphere = true
-	add_mesh(dome_mesh, Transform3D(Basis.IDENTITY, dome.position + Vector3(0, -0.02, 0)), palette.chrome)
+	add_mesh(dome_mesh, Transform3D(Basis.IDENTITY, dome.position + Vector3(0, -sink, 0)), palette.chrome)
 	# Ring of twelve clear lamp inserts round the rosette.
 	var ring_lamps: Array[StandardMaterial3D] = []
 	for i in 12:

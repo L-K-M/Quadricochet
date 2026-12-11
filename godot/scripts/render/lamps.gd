@@ -8,6 +8,9 @@ extends Node
 ##   Midnight Salvage the drop-target bank): one lamp per lit step, and all
 ##   four flash when the table's lock-lighting feature completes.
 ## - A seat's saucer glows in its colour while its lock is lit.
+## - The lamp below each ramp, in the colour of the corner a crossfire
+##   reaches, is lit while the ramp is set to CROSSFIRE and blinks while
+##   the flap has yet to follow a change.
 ## - In the lobby the rosette chases slowly as an attract pattern.
 
 const OFF := 0.1
@@ -77,6 +80,16 @@ func _process(delta: float) -> void:
 		var saucer: Saucer = table.saucers[seat]
 		var lit: bool = game.state != Game.State.LOBBY and game.locks[seat].is_open()
 		saucer.lamp.light_energy = 1.4 if lit else 0.0
+		if table.routes == null:
+			continue
+		var routes: RampRoutes = table.routes
+		var want_cross: bool = routes.requested[seat] == Diverter.Route.CROSSFIRE
+		var flap: Diverter = routes.diverters[seat]
+		var pending: bool = flap.is_moving() or routes.requested[seat] != flap.route
+		var route_on := want_cross
+		if pending:
+			route_on = int(_time * 6.0) % 2 == 0
+		_light(table.route_lamps[seat], 1.0 if route_on and game.state != Game.State.LOBBY else 0.0)
 
 
 static func _light(m: StandardMaterial3D, level: float) -> void:

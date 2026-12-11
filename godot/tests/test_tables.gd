@@ -44,7 +44,23 @@ func test_every_table_keeps_the_cabinet_contract() -> void:
 		check(ResourceLoader.exists(design.print_path), "%s has its printed artwork" % design.id())
 		check(design.plates.size() == 2, "%s has two cabinet plates" % design.id())
 		_build(design)
+		var routed := design is SalvageDesign or design is ColossusDesign
+		check((table.routes != null) == routed, "%s has routes only with four ramps" % design.id())
+		check(table.route_lamps.size() == (4 if routed else 0), "%s has one lamp per fork" % design.id())
 		for seat in TableGeometry.SEATS:
+			if routed:
+				var track: Ramp = table.routes._tracks[seat]
+				# A bend tighter than half the trough width folds the inner
+				# wall back on itself, even if a fast shot clears it.
+				if seat <= 2:
+					for i in track.centreline.size() - 1:
+						var along := track.centreline[i + 1] - track.centreline[i]
+						for wall: PackedVector2Array in track.wall_points:
+							check((wall[i + 1] - wall[i]).dot(along) > 0.0,
+								"%s track %d wall doubles back at %d" % [design.id(), seat, i])
+				var p: Vector3 = table.saucers[seat].global_position
+				var gap: float = track.nearest(Vector2(p.x, p.z))["distance"] - track.width * 0.5
+				check(gap > 0.024, "%s seat %d's saucer rim clears the track" % [design.id(), seat])
 			var pair: Dictionary = table.flippers[seat]
 			check(pair.has("left") and pair.has("right"), "%s seat %d has lower flippers" % [design.id(), seat])
 			check(table.saucers.has(seat), "%s seat %d has a lock saucer" % [design.id(), seat])
