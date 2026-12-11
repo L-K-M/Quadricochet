@@ -58,6 +58,8 @@ const CAPS_SIZE := 16
 const SCORE_SIZE := 30
 const GLYPH_SIZE := 34
 const HINT_GLYPH_SIZE := 30
+## The D-pad beside the table prints, large enough for its arrows to read.
+const DPAD_SIZE := 40
 ## Clear space between overlay panels and the screen edge.
 const EDGE := 20.0
 const CARD_WIDTH := 620.0
@@ -100,7 +102,9 @@ var camera: Camera3D
 var tables: Array[TableDesign] = []
 var table_index := 0
 var prompts := Prompts.PAD
-var _keys_used := false
+## Whether the last input was a key press. Main hands it to the next
+## table's overlay so a table change keeps the prompts.
+var typed := false
 var _prints := {}
 var _prints_row: HBoxContainer
 var _oswald: FontFile
@@ -126,15 +130,19 @@ var _attack_goal_labels := {}
 var _ball_markers: Control
 var _card: PanelContainer
 var _card_body: VBoxContainer
+## The glyph cell of each action row on the card, all as wide as the
+## widest glyph so the action names line up.
+var _card_keys: Array[Control] = []
 var _countdown: Label
 var _popups: Control
 
 
-func setup(p_game: Game, p_camera: Camera3D) -> void:
+func setup(p_game: Game, p_camera: Camera3D, p_typed := false) -> void:
 	game = p_game
 	camera = p_camera
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	prompts = Prompts.KEYS if Input.get_connected_joypads().is_empty() else Prompts.PAD
+	typed = p_typed
+	prompts = Prompts.KEYS if typed or Input.get_connected_joypads().is_empty() else Prompts.PAD
 	_oswald = load("res://fonts/oswald-latin-500-normal.woff2")
 	_oswald_bold = load("res://fonts/oswald-latin-600-normal.woff2")
 	_shrikhand = load("res://fonts/shrikhand-latin-400-normal.woff2")
@@ -417,9 +425,15 @@ func _card_action(prompt: StringName, text: String, detail: String, action := Ca
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 16)
 	var key := CenterContainer.new()
-	key.custom_minimum_size = Vector2(64, 0)
-	key.add_child(_prompt(prompt, GLYPH_SIZE))
+	var glyph := _prompt(prompt, GLYPH_SIZE)
+	key.add_child(glyph)
 	line.add_child(key)
+	_card_keys.append(key)
+	var column := 64.0
+	for cell in _card_keys:
+		column = maxf(column, cell.get_child(0).custom_minimum_size.x)
+	for cell in _card_keys:
+		cell.custom_minimum_size = Vector2(column, 0)
 	var name_label := _label(text, _oswald_bold, LABEL_SIZE, INK)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(name_label)
@@ -446,14 +460,14 @@ func _card_action(prompt: StringName, text: String, detail: String, action := Ca
 func _card_tables() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 14)
-	row.add_child(_prompt(&"table_prev", GLYPH_SIZE))
+	row.add_theme_constant_override("separation", 8)
+	row.add_child(_prompt(&"table_prev", DPAD_SIZE))
 	_prints_row = HBoxContainer.new()
 	_prints_row.add_theme_constant_override("separation", 10)
 	for i in tables.size():
 		_prints_row.add_child(_print_frame(i))
 	row.add_child(_prints_row)
-	row.add_child(_prompt(&"table_next", GLYPH_SIZE))
+	row.add_child(_prompt(&"table_next", DPAD_SIZE))
 	_card_body.add_child(row)
 
 
@@ -516,6 +530,7 @@ func _card_stats(rows: Array) -> void:
 
 func _clear_card() -> void:
 	_prints_row = null
+	_card_keys.clear()
 	for c in _card_body.get_children():
 		_card_body.remove_child(c)
 		c.queue_free()
@@ -573,11 +588,12 @@ func _show_pause() -> void:
 	if missing.is_empty():
 		_card_action(&"resume", "Resume", "", game.resume)
 	for seat in missing:
-		var who: String = Palette.SEAT_NAMES[seat]
-		_card_text("%s's controller is disconnected." % who)
-		# Only a controller can take it, so this names A even after a key
-		# press (KEY_PROMPTS has no "join").
-		_card_action(&"join", "Take the %s corner" % who, "any controller")
+		_card_text("%s's controller is disconnected." % Palette.SEAT_NAMES[seat])
+	if not missing.is_empty():
+		# A fills the first missing corner, then the next. Only a controller
+		# can take one, so this names A even after a key press (KEY_PROMPTS
+		# has no "join").
+		_card_action(&"join", "Take the %s corner" % Palette.SEAT_NAMES[missing[0]], "on a spare controller")
 	_card_action(&"quit", "Back to the lobby", "ends the match", game.back_to_lobby)
 
 
@@ -587,7 +603,7 @@ func _show_results() -> void:
 	else:
 		_show_match_results()
 	_card_rule()
-	_card_action(&"retry", "Play again", "", _retry)
+	_card_action(&"retry", "Play again", "", _retry.bind(POINTER))
 	_card_action(&"lobby", "Back to the lobby", "", game.back_to_lobby)
 
 
@@ -685,7 +701,10 @@ func _update_apron(seat: int) -> void:
 	var p := camera.unproject_position(apron)
 	var l: Label = _seat_labels[seat]
 	l.text = _fmt(game.rules.scores[seat])
-	l.position = (p - l.size * 0.5).round()
+	# The corner's name is painted on the apron's midline side of this
+	# point; nudging the readout outward keeps the shot label off it.
+	var outward := -8.0 if p.y < get_viewport().get_visible_rect().size.y * 0.5 else 8.0
+	l.position = (p - l.size * 0.5 + Vector2(0.0, outward)).round()
 	var shot: Label = _adventure_shots[seat]
 	shot.text = _shot_hint(game.rules.adventure_progress(seat)).to_upper()
 	shot.reset_size()
@@ -717,7 +736,7 @@ func _corner_spot(seat: int, panel: Control, view: Vector2, u: float) -> Vector2
 func _update_seat_card(seat: int, view: Vector2) -> void:
 	var card: PanelContainer = _seat_cards[seat]
 	var info: Dictionary = game.seat_input.seats[seat]
-	var shown := [info["kind"], info["device"], prompts, game.seat_input.first_free_seat() == seat]
+	var shown := [info["kind"], info["device"], prompts, game.seat_input.first_free_seat() == seat, _join_key(seat)]
 	if _seat_card_shown.get(seat) != shown:
 		_seat_card_shown[seat] = shown
 		_fill_seat_card(seat)
@@ -749,10 +768,10 @@ func _fill_seat_card(seat: int) -> void:
 			action = "Leave"
 		_:
 			status.text = "Open: the computer plays"
-			# A controller's A fills the next free corner; each seat's own
-			# launch key fills that seat while its key set is unused.
-			if prompts == Prompts.KEYS and si.seat_of_keys(seat) == 0:
-				glyph = _glyph(PromptGlyph.Kind.KEY, _key_names(seat)[2], HINT_GLYPH_SIZE, true)
+			# A controller's A fills the next free corner; a launch key
+			# fills the corner _join_key names.
+			if prompts == Prompts.KEYS and _join_key(seat) != 0:
+				glyph = _glyph(PromptGlyph.Kind.KEY, _key_names(_join_key(seat))[2], HINT_GLYPH_SIZE, true)
 				action = "Join here"
 			elif prompts == Prompts.PAD and si.first_free_seat() == seat:
 				glyph = _glyph(PromptGlyph.Kind.FACE, "A", HINT_GLYPH_SIZE, true)
@@ -761,6 +780,21 @@ func _fill_seat_card(seat: int) -> void:
 	if glyph != null:
 		hint.add_child(glyph)
 		hint.add_child(_label(action, _oswald_bold, TEXT_SIZE, CREAM))
+
+
+## The key set whose launch key fills open corner `seat`, following _key:
+## the corner's own set while unused; at the first free corner also an
+## unused set whose own corner is taken. 0 when no key fills it.
+func _join_key(seat: int) -> int:
+	var si := game.seat_input
+	if si.seat_of_keys(seat) == 0:
+		return seat
+	if si.first_free_seat() != seat:
+		return 0
+	for keys in SeatInput.KEY_SETS:
+		if si.seat_of_keys(keys) == 0 and si.kind(keys) != SeatInput.Kind.NONE:
+			return keys
+	return 0
 
 
 ## During the countdown each player's corner shows their own controls.
@@ -971,13 +1005,15 @@ func _popup(text: String, color: Color, at: Vector3, rise := 0.0) -> Label:
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton:
 		if event.pressed:
+			typed = false
 			_use_prompts(Prompts.PAD)
 			_pad_button(event.device, event.button_index)
 	elif event is InputEventJoypadMotion:
 		if absf(event.axis_value) > 0.5:
+			typed = false
 			_use_prompts(Prompts.PAD)
 	elif event is InputEventKey and event.pressed and not event.echo:
-		_keys_used = true
+		typed = true
 		_use_prompts(Prompts.KEYS)
 		_key(event.physical_keycode)
 
@@ -989,11 +1025,11 @@ func _use_prompts(next: Prompts) -> void:
 	_refresh()
 
 
-## A controller plugged in before anyone typed means a controller setup,
-## such as a Deck whose built-in pad appears after launch. The last one
-## going away leaves only the keyboard.
+## A controller plugged in while nobody is typing means a controller
+## setup, such as a Deck whose built-in pad appears after launch, or a
+## controller coming back. The last one going away leaves the keyboard.
 func _on_joy_connection_changed(_device: int, connected: bool) -> void:
-	if connected and not _keys_used:
+	if connected and not typed:
 		_use_prompts(Prompts.PAD)
 	elif not connected and Input.get_connected_joypads().is_empty():
 		_use_prompts(Prompts.KEYS)
@@ -1022,22 +1058,22 @@ func _pad_button(device: int, button: JoyButton) -> void:
 			if button == JOY_BUTTON_START and seat != 0 and game.solo_seat in [0, seat]:
 				game.pause()
 		Game.State.PAUSED:
+			# Any controller not playing in this match is spare: one nobody
+			# joined, or in a solo game one joined at another corner.
+			var spare := seat == 0 or game.solo_seat not in [0, seat]
 			var missing := game.missing_players()
-			if button == JOY_BUTTON_A and seat == 0 and not missing.is_empty():
+			if button == JOY_BUTTON_A and spare and not missing.is_empty():
+				if seat != 0:
+					si.clear(seat)
 				si.assign(missing[0], SeatInput.Kind.PAD, device)
 				_refresh()
-			elif button == JOY_BUTTON_START and seat != 0 and game.solo_seat in [0, seat]:
+			elif button == JOY_BUTTON_START and (seat == 0 or game.solo_seat in [0, seat]):
 				game.resume()
-			elif button == JOY_BUTTON_BACK and seat != 0:
+			elif button == JOY_BUTTON_BACK:
 				game.back_to_lobby()
 		Game.State.RESULTS:
 			if button == JOY_BUTTON_A:
-				if game.rules.mode == MatchRules.Mode.SCORE_ATTACK and si.kind(game.solo_seat) == SeatInput.Kind.NONE:
-					if seat != 0:
-						game.start_score_attack(seat)
-						return
-					si.assign(game.solo_seat, SeatInput.Kind.PAD, device)
-				game.rematch()
+				_retry(device)
 			elif button == JOY_BUTTON_B:
 				game.back_to_lobby()
 
@@ -1075,7 +1111,7 @@ func _key(code: Key) -> void:
 				game.back_to_lobby()
 		Game.State.RESULTS:
 			if code == KEY_ENTER or code == KEY_KP_ENTER:
-				_retry()
+				_retry(KEYBOARD)
 			elif code == KEY_ESCAPE:
 				game.back_to_lobby()
 
@@ -1099,26 +1135,27 @@ func _lobby_action(action: StringName, source: int) -> void:
 
 
 ## The seat that plays for `source`, joining it to a free corner if
-## needed; 0 when every corner is taken.
-func _player_for(source: int) -> int:
+## needed, corner `prefer` when it is free; 0 when every corner is taken.
+func _player_for(source: int, prefer := 0) -> int:
 	var si := game.seat_input
 	if source >= 0:
 		var seat := si.seat_of_pad(source)
-		return seat if seat != 0 else _join_pad(source)
+		return seat if seat != 0 else _join_pad(source, prefer)
 	if source == KEYBOARD:
 		for seat in TableGeometry.SEATS:
 			if si.kind(seat) == SeatInput.Kind.KEYS:
 				return seat
-		return _join_keys()
-	# A tap: whoever has joined, else the first controller nobody holds
-	# (on a Deck, its own), else the keyboard.
+		return _join_keys(prefer)
+	# A tap: whoever has joined, else the input the prompts name: the
+	# first controller nobody holds (on a Deck, its own) or the keyboard.
 	for seat in TableGeometry.SEATS:
 		if si.kind(seat) in [SeatInput.Kind.PAD, SeatInput.Kind.KEYS]:
 			return seat
-	for device in Input.get_connected_joypads():
-		if si.seat_of_pad(device) == 0:
-			return _join_pad(device)
-	return _join_keys()
+	if prompts == Prompts.PAD:
+		for device in Input.get_connected_joypads():
+			if si.seat_of_pad(device) == 0:
+				return _join_pad(device, prefer)
+	return _join_keys(prefer)
 
 
 func _step_table(step: int) -> void:
@@ -1126,18 +1163,27 @@ func _step_table(step: int) -> void:
 		table_requested.emit(posmod(table_index + step, tables.size()))
 
 
-func _join_pad(device: int) -> int:
-	var seat := game.seat_input.first_free_seat()
+## Corner `prefer` when it is free, else the first free one; 0 if none is.
+func _free_seat(prefer := 0) -> int:
+	var si := game.seat_input
+	if prefer != 0 and si.kind(prefer) == SeatInput.Kind.NONE:
+		return prefer
+	return si.first_free_seat()
+
+
+func _join_pad(device: int, prefer := 0) -> int:
+	var seat := _free_seat(prefer)
 	if seat != 0:
 		game.seat_input.assign(seat, SeatInput.Kind.PAD, device)
 	return seat
 
 
-## Join the keyboard at the first free corner, with that corner's own keys
-## when nobody uses them, else the first unused set; 0 if none is free.
-func _join_keys() -> int:
+## Join the keyboard at a free corner (see _free_seat), with that corner's
+## own keys when nobody uses them, else the first unused set; 0 if none is
+## free.
+func _join_keys(prefer := 0) -> int:
 	var si := game.seat_input
-	var seat := si.first_free_seat()
+	var seat := _free_seat(prefer)
 	if seat == 0:
 		return 0
 	var keys := seat
@@ -1153,13 +1199,18 @@ func _join_keys() -> int:
 	return seat
 
 
-func _retry() -> void:
+## Play again from the results card. When the player has left (their
+## controller went away at the results), whoever asks plays instead, as
+## in the lobby: Score Attack at the same corner if it is free.
+func _retry(source: int) -> void:
 	var si := game.seat_input
 	if game.rules.mode == MatchRules.Mode.SCORE_ATTACK and si.kind(game.solo_seat) == SeatInput.Kind.NONE:
-		for keys in SeatInput.KEY_SETS:
-			if si.seat_of_keys(keys) == 0:
-				si.assign(game.solo_seat, SeatInput.Kind.KEYS, keys)
-				break
+		var seat := _player_for(source, game.solo_seat)
+		if seat != 0:
+			game.start_score_attack(seat)
+		return
+	if game.rules.mode != MatchRules.Mode.SCORE_ATTACK and si.humans() == 0 and _player_for(source) == 0:
+		return
 	game.rematch()
 
 

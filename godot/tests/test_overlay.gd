@@ -129,3 +129,102 @@ func test_the_join_prompt_is_on_the_corner_it_fills() -> void:
 	await tree.process_frame
 	for seat in [2, 3, 4]:
 		check(_seat_hint(front, seat).visible, "with keyboard prompts each open corner names its own key (%d)" % seat)
+
+
+func test_the_prompts_survive_a_table_change() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	_key(front, KEY_F2)
+	main.call("_on_table_requested", 2)
+	await tree.process_frame
+	await tree.process_frame
+	front = main.get("front")
+	check(front.prompts == Front.Prompts.KEYS and front.typed, "the next table's overlay keeps keyboard prompts")
+
+
+func test_a_controller_coming_back_restores_its_prompts() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	_key(front, KEY_F2)
+	_pad(front, 0, JOY_BUTTON_DPAD_UP)
+	front._on_joy_connection_changed(0, false)
+	check(front.prompts == Front.Prompts.KEYS, "with no controller left, the keyboard is named")
+	front._on_joy_connection_changed(0, true)
+	check(front.prompts == Front.Prompts.PAD, "a controller that was last in use gets its prompts back")
+
+
+func test_the_join_key_follows_the_free_corner() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	_pad(front, 0, JOY_BUTTON_A)
+	_key(front, KEY_E)
+	_pad(front, 0, JOY_BUTTON_B)
+	_key(front, KEY_L)
+	_key(front, KEY_D)
+	await tree.process_frame
+	check(game.seat_input.kind(1) == SeatInput.Kind.NONE and game.seat_input.seat_of_keys(1) == 2,
+		"corner 1 is open and its own keys are in use at corner 2")
+	var glyphs := _seat_hint(front, 1).find_children("*", "PromptGlyph", true, false)
+	check(_seat_hint(front, 1).visible and not glyphs.is_empty() and (glyphs[0] as PromptGlyph).legend == "O",
+		"corner 1 offers the unused O key, which fills it")
+	_key(front, KEY_O)
+	check(game.seat_input.seat_of_keys(2) == 1, "O joined corner 1")
+
+
+func test_any_controller_can_leave_or_resume_a_pause() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	_key(front, KEY_ENTER)
+	game.pause()
+	_pad(front, 6, JOY_BUTTON_BACK)
+	check(game.state == Game.State.LOBBY, "View on a controller nobody joined goes back to the lobby")
+	_key(front, KEY_ENTER)
+	game.pause()
+	_pad(front, 6, JOY_BUTTON_START)
+	check(game.state == Game.State.RESUMING, "Menu on that controller resumes")
+
+
+func test_an_idle_controller_can_take_a_solo_corner() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	_pad(front, 1, JOY_BUTTON_A)
+	_pad(front, 2, JOY_BUTTON_A)
+	_pad(front, 1, JOY_BUTTON_X)
+	game._on_joy_connection_changed(1, false)
+	check(game.state == Game.State.PAUSED and game.missing_players() == [1], "the solo player's controller is lost")
+	_pad(front, 2, JOY_BUTTON_A)
+	# Headless runs have no controllers connected, so the seat still counts
+	# as missing here; what matters is who holds it.
+	check(game.seat_input.seat_of_pad(2) == 1 and game.seat_input.kind(2) == SeatInput.Kind.NONE,
+		"the idle second controller moves to the solo corner")
+
+
+func test_enter_retries_score_attack_on_the_seated_keys() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	_pad(front, 0, JOY_BUTTON_A)
+	_key(front, KEY_O)
+	_pad(front, 0, JOY_BUTTON_X)
+	game._finish()
+	game._on_joy_connection_changed(0, false)
+	_key(front, KEY_ENTER)
+	check(game.state == Game.State.COUNTDOWN and game.solo_seat == 2,
+		"the keyboard player plays again from their own corner")
+	check(game.seat_input.kind(1) == SeatInput.Kind.NONE, "no second keyboard corner was made")
+
+
+func test_play_again_seats_a_player_when_everyone_left() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	_pad(front, 0, JOY_BUTTON_START)
+	game._finish()
+	game._on_joy_connection_changed(0, false)
+	check(game.seat_input.humans() == 0, "the only player's controller is gone")
+	_key(front, KEY_ENTER)
+	check(game.state == Game.State.COUNTDOWN and game.seat_input.humans() == 1,
+		"Enter seats the keyboard and starts the rematch")

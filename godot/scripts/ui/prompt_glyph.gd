@@ -36,13 +36,15 @@ static func make(p_kind: Kind, p_legend: String, p_font: Font, height: float,
 	return g
 
 
+## Key legends such as "Enter" are mixed case, so a 34 px key sets them
+## at 21 px (a 12 px x-height); shoulder legends keep 13 px capitals.
 func _legend_size() -> int:
 	match kind:
 		Kind.FACE:
 			return roundi(_height * 0.6)
 		Kind.SHOULDER:
-			return roundi(_height * 0.5)
-	return roundi(_height * 0.52)
+			return roundi(_height * 0.54)
+	return roundi(_height * 0.62)
 
 
 func _width() -> float:
@@ -100,7 +102,7 @@ func _draw() -> void:
 			var pressed := Rect2(centre.x - arm * 0.5 if side > 0.0 else centre.x - h * 0.5,
 				centre.y - arm * 0.5, h * 0.5 + arm * 0.5, arm)
 			draw_rect(pressed, body)
-			_draw_arrow(Vector2(centre.x + side * h * 0.25, centre.y), h * 0.15, side)
+			_draw_arrow(Vector2(centre.x + side * h * 0.25, centre.y), h * 0.18, side)
 
 
 func _draw_box(rect: Rect2, top_radius: float, bottom_radius: float) -> void:
