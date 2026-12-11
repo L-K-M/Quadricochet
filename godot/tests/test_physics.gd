@@ -157,22 +157,41 @@ func test_a_ball_flying_over_the_apron_is_not_a_drain() -> void:
 	check(Table.is_drained(over) == 0, "a ball in the air above the apron is still in play")
 
 
-func test_a_ball_rolling_down_the_outer_wall_passes_the_upper_flipper() -> void:
-	build_world()
+func test_balls_along_the_cabinet_edge_return_to_the_playfield() -> void:
+	for design in Designs.all():
+		# A slow ball beside the pivot and a rolling arrival from uphill.
+		await _check_edge_return(design, 0.52, 0.0)
+		await _check_edge_return(design, 0.72, 0.35)
+		if design is ColossusDesign:
+			await _check_edge_return(design, 0.46, 0.0)
+
+
+func _check_edge_return(design: TableDesign, u: float, speed: float) -> void:
+	build_world(design)
 	_play()
 	var balls := {}
-	var lowest := {}
+	var returned := {}
+	var edge := -TableGeometry.ROW_HALF + TableGeometry.BALL_RADIUS + 0.001
 	for seat in TableGeometry.SEATS:
-		var s := -(TableGeometry.ROW_HALF - TableGeometry.BALL_RADIUS - 0.001)
-		balls[seat] = spawn_ball(TableGeometry.local_point(seat, 0.68, s, TableGeometry.BALL_RADIUS + 0.001))
-		lowest[seat] = 1.0
-	for i in int(3.0 * Engine.physics_ticks_per_second):
+		var down := TableGeometry.inward(seat) * -speed
+		var at := TableGeometry.local_point(seat, u, edge)
+		at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.006
+		balls[seat] = spawn_ball(at, Vector3(down.x, 0.0, down.y))
+	for i in int(2.0 * Engine.physics_ticks_per_second):
 		await tree.physics_frame
 		for seat in TableGeometry.SEATS:
 			if is_instance_valid(balls[seat]):
-				lowest[seat] = minf(lowest[seat], _local(seat, balls[seat]).x)
+				var l := _local(seat, balls[seat])
+				# The ball gets inside the separator while still above the
+				# lower flipper pivots. A straight outlane drain fails.
+				if l.x > Table.FLIPPER_PIVOT.x and l.y > -0.25:
+					returned[seat] = true
+		if returned.size() == balls.size():
+			break
 	for seat in TableGeometry.SEATS:
-		check(lowest[seat] < 0.5, "seat %d ball got past the upper flipper (lowest u %.3f)" % [seat, lowest[seat]])
+		check(returned.has(seat), "%s seat %d returned from u %.2f in reach of the flippers" % [design.id(), seat, u])
+	cleanup()
+	await tree.process_frame
 
 
 func test_a_ball_from_the_field_cannot_roll_back_into_the_shooter_lane() -> void:

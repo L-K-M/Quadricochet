@@ -50,8 +50,8 @@ func make_hero() -> HeroToy:
 func build_corner(table: Table, seat: int) -> void:
 	var palette := table.palette
 	# A low upper flipper on the outer wall catches balls coming back down
-	# the flue, with a guide closing the gap to the wall.
-	var pivot := Vector2(0.44, -(TableGeometry.ROW_HALF - 0.035))
+	# the flue. Leave room for the cabinet bank to feed it before the outlane.
+	var pivot := Vector2(0.48, -(TableGeometry.ROW_HALF - 0.035))
 	table.add_upper_flipper(seat, pivot, pivot + Vector2(-0.018, 0.068))
 	table.rail(seat, [Vector2(pivot.x + 0.075, -(TableGeometry.ROW_HALF - 0.003)),
 		Vector2(pivot.x + 0.004, pivot.y - 0.006)], palette.chrome, 0.006, 0.03)

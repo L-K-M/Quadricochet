@@ -110,7 +110,8 @@ func test_no_corner_spot_traps_a_resting_ball() -> void:
 			var balls := {}
 			for i in range(batch, spots.size(), 9):
 				var l: Vector2 = spots[i]
-				var at := TableGeometry.local_point(1, l.x, l.y, TableGeometry.BALL_RADIUS + 0.002)
+				var at := TableGeometry.local_point(1, l.x, l.y)
+				at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
 				if not _clear(at):
 					continue
 				balls[spawn_ball(at)] = l
