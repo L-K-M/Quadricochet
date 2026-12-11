@@ -246,6 +246,8 @@ func _reset_table() -> void:
 	_stuck.clear()
 	_cradle.clear()
 	_queued = {1: 0, 2: 0, 3: 0, 4: 0}
+	if table.routes != null:
+		table.routes.reset()
 	for device in table.devices:
 		device.reset()
 	for seat in TableGeometry.SEATS:

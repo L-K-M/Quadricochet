@@ -4,9 +4,8 @@ extends StaticBody3D
 ## a centreline. Heights are measured above the playfield, so the ramp rides
 ## the table's slope. Render and collision share one generated mesh.
 ##
-## A shot counts as made when the ball passes the crest sensor and then the
-## exit sensor within a few seconds, so a ball that rolls back out of the
-## entrance, or one passing near the exit on the playfield, scores nothing.
+## The bend and exit sensors drive the local RETURN effect. Only
+## RampRoutes awards the feature, including shots through the hub.
 
 signal made(ball: Ball)
 
@@ -31,10 +30,17 @@ const SIGNAL_TIME := 1.35
 const SIGNAL_TURNS := 3.0
 
 var width := 0.042
+var centreline := PackedVector2Array()
+var heights := PackedFloat32Array()
+## Per wall side (0 = left of travel, 1 = right) and segment i, the parts
+## of the segment that were built, as (from, to) fractions along it.
+var wall_spans: Array[Array] = [[], []]
+var wall_points: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array()]
 ## Set before build().
 var style := Style.CLEAR
+## A corner ramp has a plinth and local switches. A raised track has neither.
+var crest_index := -1
 var _crest_seen := {}
-var _crest_index := 0
 ## Simulation time, so the made-shot window follows the physics clock.
 var _clock := 0.0
 var _signal_age := SIGNAL_TIME
@@ -47,12 +53,18 @@ var _beacon_basis := Basis.IDENTITY
 var _dock_mesh: Mesh
 
 
-## `points` are world xz centreline points, `heights` the floor height above
-## the playfield at each point. `crest_index` names the point that a made
-## shot must pass.
-func build(points: PackedVector2Array, heights: PackedFloat32Array, crest_index: int,
-		plastic: Material, rail: Material) -> void:
-	_crest_index = crest_index
+## Lay out the centreline: `points` in world xz, `p_heights` the floor
+## height above the playfield at each point. Troughs that open into each
+## other are all traced before any is built.
+func trace(points: PackedVector2Array, p_heights: PackedFloat32Array) -> void:
+	centreline = points
+	heights = p_heights
+
+
+## Build the trough along the traced centreline. `open_into` lists troughs
+## this one joins.
+func build(plastic: Material, rail: Material, open_into: Array[Ramp] = []) -> void:
+	var points := centreline
 	physics_material_override = PhysicsMaterial.new()
 	physics_material_override.friction = 0.15
 	physics_material_override.bounce = 0.2
@@ -64,8 +76,15 @@ func build(points: PackedVector2Array, heights: PackedFloat32Array, crest_index:
 		var next := points[mini(i + 1, n - 1)]
 		var dir := (next - prev).normalized()
 		var side := Vector2(-dir.y, dir.x) * width * 0.5
-		left.append(TableGeometry.surface_point(points[i] + side, heights[i]))
-		right.append(TableGeometry.surface_point(points[i] - side, heights[i]))
+		# Level across its width, so a trough running across the playfield's
+		# fall line does not tilt with it. Curves are not banked either: the
+		# crossfire tracks fall only a few millimetres, and a bank pressed a
+		# slow ball against the inner wall hard enough to hold it there.
+		var y := TableGeometry.surface_height(points[i].x, points[i].y) + heights[i]
+		left.append(Vector3(points[i].x + side.x, y, points[i].y + side.y))
+		right.append(Vector3(points[i].x - side.x, y, points[i].y - side.y))
+		wall_points[0].append(points[i] + side)
+		wall_points[1].append(points[i] - side)
 	var faces := PackedVector3Array()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -73,16 +92,30 @@ func build(points: PackedVector2Array, heights: PackedFloat32Array, crest_index:
 	for i in n - 1:
 		# Floor.
 		_quad(st, faces, left[i], right[i], right[i + 1], left[i + 1])
-		# Side walls.
-		_quad(st, faces, left[i], left[i + 1], left[i + 1] + up, left[i] + up)
-		_quad(st, faces, right[i + 1], right[i], right[i] + up, right[i + 1] + up)
-	var plinth := SurfaceTool.new()
-	plinth.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_build_plinth(points, heights, plinth, faces)
-	var plinth_view := MeshInstance3D.new()
-	plinth_view.mesh = plinth.commit()
-	plinth_view.material_override = rail if style == Style.WIRE else plastic
-	add_child(plinth_view)
+		# Cut the metal rails at exactly the same gaps as the colliders.
+		for side in 2:
+			var wall := wall_points[side]
+			var edge := left if side == 0 else right
+			var spans := _outside(open_into, wall[i], wall[i + 1])
+			wall_spans[side].append(spans)
+			for span in spans:
+				var a := edge[i].lerp(edge[i + 1], span.x)
+				var b := edge[i].lerp(edge[i + 1], span.y)
+				if side == 0:
+					_quad(st, faces, a, b, b + up, a + up)
+				else:
+					_quad(st, faces, b, a, a + up, b + up)
+				_rod(a + up, b + up, rail)
+				if style == Style.WIRE:
+					_rod(a + up * 0.5, b + up * 0.5, rail)
+	if crest_index >= 0:
+		var plinth := SurfaceTool.new()
+		plinth.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_build_plinth(plinth, faces)
+		var plinth_view := MeshInstance3D.new()
+		plinth_view.mesh = plinth.commit()
+		plinth_view.material_override = rail if style == Style.WIRE else plastic
+		add_child(plinth_view)
 	var trough := st.commit()
 	if style != Style.WIRE:
 		var view := MeshInstance3D.new()
@@ -96,17 +129,113 @@ func build(points: PackedVector2Array, heights: PackedFloat32Array, crest_index:
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
 	add_child(collider)
-	# Chrome edge rails along the top of both walls, as on the concept.
-	for edge in [left, right]:
-		for i in n - 1:
-			_rod(edge[i] + up, edge[i + 1] + up, rail)
 	if style == Style.WIRE:
 		_build_wireform(left, right, up, rail)
 	elif style == Style.SALVAGE_DOCK:
-		_build_salvage_dock(points, heights, rail)
-	# Sensors at the crest and the exit.
-	_sensor(TableGeometry.surface_point(points[crest_index], heights[crest_index] + 0.015), true)
-	_sensor(TableGeometry.surface_point(points[n - 2], heights[n - 2] + 0.015), false)
+		_build_salvage_dock(rail)
+	if crest_index >= 0:
+		_watch(sensor(crest_index), true)
+		_watch(sensor(n - 2), false)
+
+
+## Distance in xz from `p` to the centreline between points `from` and `to`
+## (inclusive indices; -1 means the last point), the nearest segment, and
+## how far inside that segment's walls `p` lies (negative outside).
+func nearest(p: Vector2, from := 0, to := -1) -> Dictionary:
+	var last := centreline.size() - 1 if to < 0 else to
+	var best := INF
+	var index := from
+	var inside := -INF
+	for i in range(from, last):
+		var q := Geometry2D.get_closest_point_to_segment(p, centreline[i], centreline[i + 1])
+		var d := p.distance_to(q)
+		if d < best:
+			best = d
+			index = i
+			inside = width * 0.5 - d
+	return {"distance": best, "index": index, "inside": inside}
+
+
+## True when `p` (xz) lies within the trough between those points, `margin`
+## inside its walls.
+func covers(p: Vector2, margin := 0.0, from := 0, to := -1) -> bool:
+	return nearest(p, from, to)["inside"] > margin
+
+
+## True for a ball riding this trough's floor between those points, as
+## opposed to one rolling on the playfield underneath it.
+##
+## The route logic asks this for every ball every tick, so a ball resting
+## on the playfield, as most are, is turned away before the segment search.
+func carries(ball: Ball, from := 0, to := -1) -> bool:
+	var p := ball.global_position
+	var lift := p.y - TableGeometry.surface_height(p.x, p.z)
+	if lift < TableGeometry.BALL_RADIUS + 0.006:
+		return false
+	var near := nearest(Vector2(p.x, p.z), from, to)
+	if near["inside"] <= 0.0:
+		return false
+	var floor_h: float = heights[near["index"]]
+	return lift > floor_h * 0.5 + TableGeometry.BALL_RADIUS * 0.5
+
+
+## A ball sensor over centreline point `index`.
+func sensor(index: int) -> Area3D:
+	var area := Area3D.new()
+	area.position = TableGeometry.surface_point(centreline[index], heights[index] + 0.015)
+	var shape := SphereShape3D.new()
+	shape.radius = width * 0.6
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	area.add_child(collider)
+	area.monitoring = true
+	area.monitorable = false
+	add_child(area)
+	return area
+
+
+## The parts of the wall from `a` to `b` that lie outside every trough in
+## `others`, as (from, to) fractions along it. Crossings are found by
+## sampling and refined by bisection, so a wall ends where the other
+## trough's wall runs rather than at the nearest segment end.
+static func _outside(others: Array[Ramp], a: Vector2, b: Vector2) -> Array[Vector2]:
+	var spans: Array[Vector2] = []
+	if others.is_empty():
+		spans.append(Vector2(0, 1))
+		return spans
+	const SAMPLES := 16
+	var start := -1.0
+	var was_out := false
+	for k in SAMPLES + 1:
+		var t := float(k) / float(SAMPLES)
+		var out := not _inside(others, a.lerp(b, t))
+		if out and not was_out:
+			start = 0.0 if k == 0 else _edge(others, a, b, float(k - 1) / float(SAMPLES), t)
+		elif was_out and not out:
+			spans.append(Vector2(start, _edge(others, a, b, float(k - 1) / float(SAMPLES), t)))
+		was_out = out
+	if was_out:
+		spans.append(Vector2(start, 1.0))
+	return spans
+
+
+static func _inside(others: Array[Ramp], p: Vector2) -> bool:
+	for other in others:
+		if other.covers(p, 0.002):
+			return true
+	return false
+
+
+## The fraction between `lo` and `hi` where the wall crosses a trough edge.
+static func _edge(others: Array[Ramp], a: Vector2, b: Vector2, lo: float, hi: float) -> float:
+	var out_lo := not _inside(others, a.lerp(b, lo))
+	for k in 12:
+		var mid := (lo + hi) * 0.5
+		if (not _inside(others, a.lerp(b, mid))) == out_lo:
+			lo = mid
+		else:
+			hi = mid
+	return (lo + hi) * 0.5
 
 
 func _physics_process(delta: float) -> void:
@@ -126,26 +255,26 @@ func reset() -> void:
 ## Side skirts from the board up to the floor edges, from the entrance to
 ## where the floor reaches PLINTH_CLEARANCE, closed behind by two walls
 ## meeting under the floor's centreline at 45 degrees.
-func _build_plinth(points: PackedVector2Array, heights: PackedFloat32Array, st: SurfaceTool,
-		faces: PackedVector3Array) -> void:
-	var end := _distance_to_height(points, heights, PLINTH_CLEARANCE)
+func _build_plinth(st: SurfaceTool, faces: PackedVector3Array) -> void:
+	var end := _distance_to_height(PLINTH_CLEARANCE)
 	if end < 0.0:
 		return
 	var steps := maxi(1, ceili(end / PLINTH_STEP))
 	var tops := [[], []]
 	var bases := [[], []]
 	for i in steps + 1:
-		var sample := _path_sample(points, heights, end * float(i) / float(steps))
+		var sample := _path_sample(end * float(i) / float(steps))
 		var tangent: Vector2 = sample[2]
 		var side := Vector2(-tangent.y, tangent.x) * width * 0.5
+		var top := TableGeometry.surface_point(sample[0], sample[1])
 		for k in 2:
 			var at: Vector2 = sample[0] + side * (1.0 if k == 0 else -1.0)
-			tops[k].append(TableGeometry.surface_point(at, sample[1]))
+			tops[k].append(Vector3(at.x, top.y, at.y))
 			bases[k].append(TableGeometry.surface_point(at, 0.0))
 	for i in steps:
 		_quad(st, faces, bases[0][i], bases[0][i + 1], tops[0][i + 1], tops[0][i])
 		_quad(st, faces, bases[1][i + 1], bases[1][i], tops[1][i], tops[1][i + 1])
-	var apex := _path_sample(points, heights, end + width * 0.5)
+	var apex := _path_sample(end + width * 0.5)
 	var apex_top := TableGeometry.surface_point(apex[0], apex[1])
 	var apex_base := TableGeometry.surface_point(apex[0], 0.0)
 	_quad(st, faces, bases[0][steps], apex_base, apex_top, tops[0][steps])
@@ -154,10 +283,10 @@ func _build_plinth(points: PackedVector2Array, heights: PackedFloat32Array, st: 
 
 ## Distance along the centreline at which the floor first reaches `height`
 ## above the board, or -1 if it never does.
-func _distance_to_height(points: PackedVector2Array, heights: PackedFloat32Array, height: float) -> float:
+func _distance_to_height(height: float) -> float:
 	var travelled := 0.0
-	for i in points.size() - 1:
-		var length := points[i].distance_to(points[i + 1])
+	for i in centreline.size() - 1:
+		var length := centreline[i].distance_to(centreline[i + 1])
 		if heights[i + 1] >= height and heights[i] < height:
 			return travelled + length * (height - heights[i]) / (heights[i + 1] - heights[i])
 		travelled += length
@@ -165,20 +294,20 @@ func _distance_to_height(points: PackedVector2Array, heights: PackedFloat32Array
 
 
 ## A point, height and tangent `distance` metres along the centreline.
-func _path_sample(points: PackedVector2Array, heights: PackedFloat32Array, distance: float) -> Array:
+func _path_sample(distance: float) -> Array:
 	var remaining := maxf(0.0, distance)
-	for i in points.size() - 1:
-		var a := points[i]
-		var b := points[i + 1]
+	for i in centreline.size() - 1:
+		var a := centreline[i]
+		var b := centreline[i + 1]
 		var segment := b - a
 		var length := segment.length()
 		if length <= 0.0001:
 			continue
-		if remaining <= length or i == points.size() - 2:
+		if remaining <= length or i == centreline.size() - 2:
 			var t := clampf(remaining / length, 0.0, 1.0)
 			return [a + segment * t, lerpf(heights[i], heights[i + 1], t), segment.normalized()]
 		remaining -= length
-	return [points[0], heights[0], Vector2.RIGHT]
+	return [centreline[0], heights[0], Vector2.RIGHT]
 
 
 func _path_frame(sample: Array) -> Transform3D:
@@ -198,11 +327,11 @@ func _frame_box(parts: Array, size: Vector3, frame: Transform3D, local: Vector3)
 ## beacon clamp to the trough's chrome rails, so nothing reaches down into
 ## the trough or onto the playfield beside it where balls roll. Collision
 ## and shot sensing are unchanged.
-func _build_salvage_dock(points: PackedVector2Array, heights: PackedFloat32Array, rail: Material) -> void:
+func _build_salvage_dock(rail: Material) -> void:
 	var parts: Array = []
-	var portal := _path_frame(_path_sample(points, heights, 0.034))
+	var portal := _path_frame(_path_sample(0.034))
 	_add_portal(parts, portal)
-	var dock := _path_frame(_path_sample(points, heights, 0.064))
+	var dock := _path_frame(_path_sample(0.064))
 	_add_beacon_mast(parts, dock)
 	var view := ToyArt.instance("SalvageDock", parts, rail)
 	_dock_mesh = view.mesh
@@ -285,14 +414,16 @@ func _build_wireform(left: Array[Vector3], right: Array[Vector3], up: Vector3, r
 	for i in n - 1:
 		for t: float in [0.3, 0.7]:
 			_rod(left[i].lerp(right[i], t), left[i + 1].lerp(right[i + 1], t), rail)
-		_rod(left[i] + up * 0.5, left[i + 1] + up * 0.5, rail)
-		_rod(right[i] + up * 0.5, right[i + 1] + up * 0.5, rail)
 	for i in range(0, n, 3):
 		var a: Vector3 = left[i]
 		var b: Vector3 = right[i]
 		_rod(a, b, rail)
-		_rod(a, a + up, rail)
-		_rod(b, b + up, rail)
+		for side in 2:
+			# Keep the hoops out of the opening beside the flap.
+			var segment := mini(i, n - 2)
+			if wall_spans[side][segment] == [Vector2(0, 1)]:
+				var foot := a if side == 0 else b
+				_rod(foot, foot + up, rail)
 
 
 func _quad(st: SurfaceTool, faces: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
@@ -323,17 +454,7 @@ func _rod(a: Vector3, b: Vector3, material: Material) -> void:
 	add_child(view)
 
 
-func _sensor(at: Vector3, crest: bool) -> void:
-	var area := Area3D.new()
-	area.position = at
-	var shape := SphereShape3D.new()
-	shape.radius = width * 0.6
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	area.add_child(collider)
-	area.monitoring = true
-	area.monitorable = false
-	add_child(area)
+func _watch(area: Area3D, crest: bool) -> void:
 	area.body_entered.connect(func(body: Node3D) -> void:
 		if not body is Ball:
 			return

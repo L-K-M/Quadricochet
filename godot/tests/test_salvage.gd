@@ -152,6 +152,8 @@ func test_game_forwards_beats_blocks_menu_progress_and_resets() -> void:
 	table.banks[1].target_hit(0, ball)
 	await step(DropTargetBank.FALL_DELAY + 0.01)
 	table.ramps[1].made.emit(ball)
+	check(events.size() == 2, "the local beacon switch does not award a ramp")
+	table.routes.made.emit(1, ball, Diverter.Route.RETURN)
 	check(events.size() == 3 and events[2]["seat"] == 1 and events[2]["stage"] == &"raise_bell" and events[2]["final"],
 		"physical device signals forward the three beats through Game")
 	check(reasons.has(SALVAGE.jackpot_reason), "the jackpot reaches the existing scored signal")
@@ -170,6 +172,9 @@ func test_multiball_salvage_uses_actual_switches() -> void:
 	var up_lane := TableGeometry.inward(1) * 2.3
 	var ramp_ball := spawn_ball(start, Vector3(up_lane.x, 0.25, up_lane.y))
 	ramp_ball.controller = 1
+	var beacon := []
+	table.ramps[1].made.connect(func(ball: Ball) -> void: beacon.append(ball.serial))
+	var serial := ramp_ball.serial
 	# One ball winds the spinner and climbs the long return ramp. A second
 	# strikes a drop target while the first is still rounding the bend.
 	await step(0.20)
@@ -178,6 +183,7 @@ func test_multiball_salvage_uses_actual_switches() -> void:
 	var shot := spawn_ball(face.global_transform * Vector3(0, TableGeometry.BALL_RADIUS, 0.030), -face.global_transform.basis.z * 1.8)
 	shot.controller = 1
 	await step(1.8)
+	check(beacon == [serial], "the RETURN shot triggered the dock beacon once")
 	check(game.rules.adventure_jackpots[1] == 1, "two physical balls finish one salvage in switch order")
 
 

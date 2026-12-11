@@ -28,6 +28,7 @@ window/vsync/vsync_mode=1
 common/physics_ticks_per_second=480
 common/max_physics_steps_per_frame=16
 common/physics_jitter_fix=0.0
+jolt_physics_3d/simulation/penetration_slop=0.0005
 
 [rendering]
 

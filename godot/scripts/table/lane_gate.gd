@@ -12,6 +12,9 @@ const AXLE_HEIGHT := 0.044
 const FLAP_DROP := 0.040
 const THICKNESS := 0.003
 const SWING := deg_to_rad(85.0)
+## Gap left at each end of the flap. The axle's ends sit on the lane walls;
+## a flap reaching into them would rub and stick part open.
+const END_GAP := 0.005
 
 
 ## `inner` and `outer` are the axle's ends on the surface; `back` points
@@ -36,7 +39,7 @@ func setup(inner: Vector3, outer: Vector3, normal: Vector3, back: Vector3, metal
 	physics_material_override.friction = 0.1
 	physics_material_override.bounce = 0.1
 	var flap := BoxShape3D.new()
-	flap.size = Vector3(length, FLAP_DROP, THICKNESS)
+	flap.size = Vector3(length - 2.0 * END_GAP, FLAP_DROP, THICKNESS)
 	var collider := CollisionShape3D.new()
 	collider.shape = flap
 	collider.position = Vector3(0.0, -FLAP_DROP * 0.5, 0.0)

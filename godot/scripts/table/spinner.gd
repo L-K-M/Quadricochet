@@ -12,6 +12,12 @@ extends Node3D
 ## or drains while the plate coasts (PLAN.md 2.5).
 
 signal turned(driver: int)
+## The first full turn uphill toggles the route once, until the rotor idles.
+signal flicked
+
+## Below this rate the plate counts as idle.
+const IDLE_RATE := 0.2
+const IDLE_TIME := 0.5
 
 ## Optional toy dressing a table hangs on the spinner. It is visual only.
 enum Dressing { NONE, PROPELLER }
@@ -33,6 +39,9 @@ var _propeller_angle := 0.0
 var _rate := 0.0
 var _travel := 0.0
 var _driver := 0
+var _uphill := false
+var _armed := true
+var _idle := 0.0
 var _across := Vector3.RIGHT
 var _art_side := 1.0
 ## Set before setup().
@@ -116,14 +125,19 @@ func _on_body(body: Node3D) -> void:
 	if not body is Ball:
 		return
 	var ball: Ball = body
-	var speed := absf(ball.linear_velocity.dot(-global_transform.basis.z))
+	var along := ball.linear_velocity.dot(-global_transform.basis.z)
+	var speed := absf(along)
 	if speed <= 0.0:
 		return
 	_rate = maxf(_rate, speed * SPIN_PER_SPEED)
 	_driver = ball.controller
+	_uphill = along > 0.0
 
 
 func _physics_process(delta: float) -> void:
+	_idle = _idle + delta if _rate < IDLE_RATE else 0.0
+	if _idle >= IDLE_TIME:
+		_armed = true
 	if _rate <= 0.0:
 		return
 	_angle += _rate * delta
@@ -132,12 +146,25 @@ func _physics_process(delta: float) -> void:
 	while _travel >= TAU:
 		_travel -= TAU
 		turned.emit(_driver)
+		# A downhill arrival also consumes the first turn. A rebound
+		# through the still-spinning plate must not change the route.
+		if _armed:
+			_armed = false
+			if _uphill:
+				flicked.emit()
 	_rate = maxf(0.0, _rate - FRICTION * delta * (1.0 + _rate * 0.05))
 	if _rate == 0.0:
-		reset()
+		_stop()
 
 
 func reset() -> void:
+	_stop()
+	_uphill = false
+	_armed = true
+	_idle = 0.0
+
+
+func _stop() -> void:
 	_angle = 0.0
 	_propeller_angle = 0.0
 	_rate = 0.0
