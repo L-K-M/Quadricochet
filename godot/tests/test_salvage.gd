@@ -236,7 +236,8 @@ func test_salvage_dressing_clears_flippers_and_rolling_balls() -> void:
 	for route: Array in routes:
 		var balls := {}
 		for seat in TableGeometry.SEATS:
-			var at := TableGeometry.local_point(seat, route[1].x, route[1].y, TableGeometry.BALL_RADIUS + 0.001)
+			var at := TableGeometry.local_point(seat, route[1].x, route[1].y)
+			at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.006
 			check(not _touches(space, probe, Transform3D(Basis.IDENTITY, at), 1),
 				"the %s start must not overlap table geometry at seat %d" % [route[0], seat])
 			var v: Vector2 = TableGeometry.inward(seat) * float(route[2])

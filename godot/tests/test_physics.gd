@@ -145,7 +145,11 @@ func test_four_computer_players_keep_every_ball_on_the_table() -> void:
 	for seat in TableGeometry.SEATS:
 		activity += absi(game.rules.scores[seat])
 	check(activity > 0, "the computers scored or drained something")
-	check(game.balls.size() + game._returning.size() == 4, "four balls in play or returning (%d + %d)" % [game.balls.size(), game._returning.size()])
+	# A successful lock cycle can leave extra multiball tokens in play.
+	var base_balls := game.balls.filter(func(ball: Ball) -> bool: return not ball.extra).size()
+	var base_returns := game._returning.filter(func(serve: Dictionary) -> bool: return not serve.get("extra", false)).size()
+	check(base_balls + base_returns == 4, "four base balls in play or returning (%d + %d)" % [base_balls, base_returns])
+	check(game.balls.size() + game._returning.size() <= MatchRules.BALL_CAP, "the total ball count stays within the multiball cap")
 
 
 func test_a_ball_flying_over_the_apron_is_not_a_drain() -> void:
@@ -157,22 +161,41 @@ func test_a_ball_flying_over_the_apron_is_not_a_drain() -> void:
 	check(Table.is_drained(over) == 0, "a ball in the air above the apron is still in play")
 
 
-func test_a_ball_rolling_down_the_outer_wall_passes_the_upper_flipper() -> void:
-	build_world()
+func test_balls_along_the_cabinet_edge_return_to_the_playfield() -> void:
+	for design in Designs.all():
+		# A slow ball beside the pivot and a rolling arrival from uphill.
+		await _check_edge_return(design, 0.52, 0.0)
+		await _check_edge_return(design, 0.72, 0.35)
+		if design is ColossusDesign:
+			await _check_edge_return(design, 0.46, 0.0)
+
+
+func _check_edge_return(design: TableDesign, u: float, speed: float) -> void:
+	build_world(design)
 	_play()
 	var balls := {}
-	var lowest := {}
+	var returned := {}
+	var edge := -TableGeometry.ROW_HALF + TableGeometry.BALL_RADIUS + 0.001
 	for seat in TableGeometry.SEATS:
-		var s := -(TableGeometry.ROW_HALF - TableGeometry.BALL_RADIUS - 0.001)
-		balls[seat] = spawn_ball(TableGeometry.local_point(seat, 0.68, s, TableGeometry.BALL_RADIUS + 0.001))
-		lowest[seat] = 1.0
-	for i in int(3.0 * Engine.physics_ticks_per_second):
+		var down := TableGeometry.inward(seat) * -speed
+		var at := TableGeometry.local_point(seat, u, edge)
+		at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.006
+		balls[seat] = spawn_ball(at, Vector3(down.x, 0.0, down.y))
+	for i in int(2.0 * Engine.physics_ticks_per_second):
 		await tree.physics_frame
 		for seat in TableGeometry.SEATS:
 			if is_instance_valid(balls[seat]):
-				lowest[seat] = minf(lowest[seat], _local(seat, balls[seat]).x)
+				var l := _local(seat, balls[seat])
+				# The ball gets inside the separator while still above the
+				# lower flipper pivots. A straight outlane drain fails.
+				if l.x > Table.FLIPPER_PIVOT.x and l.y > -0.25:
+					returned[seat] = true
+		if returned.size() == balls.size():
+			break
 	for seat in TableGeometry.SEATS:
-		check(lowest[seat] < 0.5, "seat %d ball got past the upper flipper (lowest u %.3f)" % [seat, lowest[seat]])
+		check(returned.has(seat), "%s seat %d returned from u %.2f in reach of the flippers" % [design.id(), seat, u])
+	cleanup()
+	await tree.process_frame
 
 
 func test_a_ball_from_the_field_cannot_roll_back_into_the_shooter_lane() -> void:
