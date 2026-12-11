@@ -15,6 +15,9 @@ func test_main_scene_boots_and_plays() -> void:
 	check(f is Front, "the overlay was created")
 	if not g is Game:
 		return
+	# A script error while building the overlay leaves the card empty
+	# without failing anything else.
+	check((f as Front)._card_body.get_child_count() > 0, "the lobby card was built")
 	(g as Game).start_demo()
 	# Three-second countdown, then play.
 	await step(3.5)

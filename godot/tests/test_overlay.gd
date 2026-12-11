@@ -1,0 +1,131 @@
+extends TestCase
+## The overlay's lobby: prompts follow the input in use, and every way of
+## starting (a controller's button, the keyboard or a tap) seats a player.
+
+const SETTINGS := "user://test-overlay-cabinet.cfg"
+const RECORDS := "user://test-overlay-score-attack.cfg"
+
+
+func _boot() -> Node:
+	for path: String in [SETTINGS, RECORDS]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	main.set("settings_path", SETTINGS)
+	main.set("score_attack_path", RECORDS)
+	tree.root.add_child(main)
+	world = main
+	await tree.process_frame
+	return main
+
+
+func _key(front: Front, code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = true
+	front._input(event)
+
+
+func _pad(front: Front, device: int, button: JoyButton) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = device
+	event.button_index = button
+	event.pressed = true
+	front._input(event)
+
+
+## The glyph and text of the card row labelled `text`.
+func _row(front: Front, text: String) -> Dictionary:
+	for row in front._card_body.get_children():
+		var labels := row.find_children("*", "Label", true, false)
+		for label: Label in labels:
+			if label.text == text:
+				var glyphs := []
+				for node in row.find_children("*", "Control", true, false):
+					if node is PromptGlyph:
+						glyphs.append(node)
+				return {"row": row, "glyph": glyphs[0] if not glyphs.is_empty() else null}
+	return {}
+
+
+func _seat_hint(front: Front, seat: int) -> HBoxContainer:
+	return front._seat_cards[seat].find_child("Hint", true, false)
+
+
+func test_prompts_follow_the_input_in_use() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	front._use_prompts(Front.Prompts.PAD)
+	var start: PromptGlyph = _row(front, "Start a match").get("glyph")
+	check(start != null and start.kind == PromptGlyph.Kind.MENU, "a controller sees the Menu button for Start")
+	_key(front, KEY_F2)
+	check(front.prompts == Front.Prompts.KEYS, "a key press switches to keyboard prompts")
+	start = _row(front, "Start a match").get("glyph")
+	check(start != null and start.kind == PromptGlyph.Kind.KEY and start.legend == "Enter",
+		"the keyboard sees Enter for Start")
+	_pad(front, 3, JOY_BUTTON_DPAD_UP)
+	check(front.prompts == Front.Prompts.PAD, "a controller button switches back")
+	start = _row(front, "Start a match").get("glyph")
+	check(start != null and start.kind == PromptGlyph.Kind.MENU, "the card shows controller buttons again")
+	check((main.get("game") as Game).seat_input.humans() == 0, "switching prompts seats nobody")
+
+
+func test_any_controller_can_start_practice() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	_pad(front, 5, JOY_BUTTON_Y)
+	check(game.state == Game.State.COUNTDOWN and game.rules.mode == MatchRules.Mode.PRACTICE,
+		"Y on a controller that has not joined starts Practice")
+	check(game.solo_seat != 0 and game.seat_input.seat_of_pad(5) == game.solo_seat,
+		"that controller plays the practice corner")
+
+
+func test_enter_seats_the_keyboard_when_nobody_joined() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	_key(front, KEY_ENTER)
+	check(game.state == Game.State.COUNTDOWN and game.rules.mode == MatchRules.Mode.COMPETITIVE,
+		"Enter starts a match with nobody joined")
+	check(game.seat_input.kind(1) == SeatInput.Kind.KEYS and game.seat_input.seats[1]["device"] == 1,
+		"the keyboard took the first corner with its own keys")
+
+
+func test_a_tap_on_a_row_seats_a_player() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	var row: Control = _row(front, "Score Attack").get("row")
+	check(row != null and row.mouse_filter == Control.MOUSE_FILTER_STOP, "the Score Attack row takes taps")
+	if row == null:
+		return
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	row.gui_input.emit(tap)
+	check(game.state == Game.State.COUNTDOWN and game.rules.mode == MatchRules.Mode.SCORE_ATTACK,
+		"a tap starts Score Attack with nobody joined")
+	check(game.solo_seat != 0 and game.seat_input.kind(game.solo_seat) in [SeatInput.Kind.PAD, SeatInput.Kind.KEYS],
+		"someone was seated to play it")
+
+
+func test_the_join_prompt_is_on_the_corner_it_fills() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	front._use_prompts(Front.Prompts.PAD)
+	await tree.process_frame
+	check(_seat_hint(front, 1).visible and not _seat_hint(front, 2).visible,
+		"A to join shows on the first free corner only")
+	_pad(front, 4, JOY_BUTTON_A)
+	await tree.process_frame
+	check(game.seat_input.seat_of_pad(4) == 1, "A joined the first corner")
+	check(_seat_hint(front, 2).visible, "the join prompt moves to the next free corner")
+	var leave := _seat_hint(front, 1).find_children("*", "Label", true, false)
+	check(not leave.is_empty() and (leave[0] as Label).text == "Leave", "the joined corner offers Leave")
+	_key(front, KEY_F2)
+	await tree.process_frame
+	for seat in [2, 3, 4]:
+		check(_seat_hint(front, seat).visible, "with keyboard prompts each open corner names its own key (%d)" % seat)

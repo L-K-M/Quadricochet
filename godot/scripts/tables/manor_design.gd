@@ -34,7 +34,7 @@ var slate := StandardMaterial3D.new()
 
 func _init() -> void:
 	rules = TableRules.ravenhollow()
-	blurb = "A Victorian ghost story. Knock down the gravestones, rattle the shutters, raise the ghost."
+	blurb = "A Victorian ghost story."
 	print_path = "res://art/ravenhollow-manor.webp"
 	occlusion_path = "res://art/ravenhollow-manor-occlusion.png"
 	lacquer = Color(0.06, 0.03, 0.06)

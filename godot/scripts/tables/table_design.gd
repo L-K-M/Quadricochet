@@ -13,7 +13,8 @@ extends RefCounted
 ## into the other corners (PLAN.md 1.1 and 2.5).
 
 var rules: TableRules
-## One line for the table selector.
+## The table's setting in one sentence, for the table selector; the
+## selector states the goal from TableRules.lobby_line.
 var blurb := ""
 var print_path := ""
 var occlusion_path := ""
