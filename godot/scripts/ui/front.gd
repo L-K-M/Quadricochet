@@ -744,7 +744,7 @@ func _update_seat_card(seat: int, view: Vector2) -> void:
 	card.position = _corner_spot(seat, card, view, 0.20)
 
 
-## Status and the one thing this corner's player can do from the lobby.
+## Status and what this corner's player can do from the lobby.
 func _fill_seat_card(seat: int) -> void:
 	var card: PanelContainer = _seat_cards[seat]
 	var status: Label = card.find_child("Status", true, false)
@@ -754,32 +754,33 @@ func _fill_seat_card(seat: int) -> void:
 		c.queue_free()
 	var si := game.seat_input
 	var info: Dictionary = si.seats[seat]
-	var glyph: PromptGlyph = null
-	var action := ""
+	# [glyph, action] pairs.
+	var steps := []
 	match info["kind"]:
 		SeatInput.Kind.PAD:
 			status.text = "Controller %d" % (int(info["device"]) + 1)
-			glyph = _glyph(PromptGlyph.Kind.FACE, "B", HINT_GLYPH_SIZE, true)
-			action = "Leave"
+			steps.append([_glyph(PromptGlyph.Kind.FACE, "A", HINT_GLYPH_SIZE, true), "Start"])
+			steps.append([_glyph(PromptGlyph.Kind.FACE, "B", HINT_GLYPH_SIZE, true), "Leave"])
 		SeatInput.Kind.KEYS:
 			var keys := _key_names(int(info["device"]))
 			status.text = "Keyboard: flip %s %s, launch %s" % keys
-			glyph = _glyph(PromptGlyph.Kind.KEY, keys[2], HINT_GLYPH_SIZE, true)
-			action = "Leave"
+			steps.append([_glyph(PromptGlyph.Kind.KEY, keys[2], HINT_GLYPH_SIZE, true), "Leave"])
 		_:
 			status.text = "Open: the computer plays"
 			# A controller's A fills the next free corner; a launch key
 			# fills the corner _join_key names.
 			if prompts == Prompts.KEYS and _join_key(seat) != 0:
-				glyph = _glyph(PromptGlyph.Kind.KEY, _key_names(_join_key(seat))[2], HINT_GLYPH_SIZE, true)
-				action = "Join here"
+				steps.append([_glyph(PromptGlyph.Kind.KEY, _key_names(_join_key(seat))[2], HINT_GLYPH_SIZE, true), "Join here"])
 			elif prompts == Prompts.PAD and si.first_free_seat() == seat:
-				glyph = _glyph(PromptGlyph.Kind.FACE, "A", HINT_GLYPH_SIZE, true)
-				action = "Join here"
-	hint.visible = glyph != null
-	if glyph != null:
-		hint.add_child(glyph)
-		hint.add_child(_label(action, _oswald_bold, TEXT_SIZE, CREAM))
+				steps.append([_glyph(PromptGlyph.Kind.FACE, "A", HINT_GLYPH_SIZE, true), "Join here"])
+	hint.visible = not steps.is_empty()
+	for i in steps.size():
+		if i > 0:
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(8, 0)
+			hint.add_child(gap)
+		hint.add_child(steps[i][0])
+		hint.add_child(_label(steps[i][1], _oswald_bold, TEXT_SIZE, CREAM))
 
 
 ## The key set whose launch key fills open corner `seat`, following _key:
@@ -1042,6 +1043,9 @@ func _pad_button(device: int, button: JoyButton) -> void:
 		Game.State.LOBBY:
 			if button == JOY_BUTTON_A and seat == 0:
 				_join_pad(device)
+			elif button == JOY_BUTTON_A:
+				# A confirms on a Deck, so a joined player's A starts too.
+				_lobby_action(&"start", device)
 			elif button == JOY_BUTTON_B and seat != 0:
 				si.clear(seat)
 			elif button == JOY_BUTTON_START:

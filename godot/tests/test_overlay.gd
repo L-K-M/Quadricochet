@@ -123,8 +123,9 @@ func test_the_join_prompt_is_on_the_corner_it_fills() -> void:
 	await tree.process_frame
 	check(game.seat_input.seat_of_pad(4) == 1, "A joined the first corner")
 	check(_seat_hint(front, 2).visible, "the join prompt moves to the next free corner")
-	var leave := _seat_hint(front, 1).find_children("*", "Label", true, false)
-	check(not leave.is_empty() and (leave[0] as Label).text == "Leave", "the joined corner offers Leave")
+	var steps := _seat_hint(front, 1).find_children("*", "Label", true, false).map(
+		func(l: Label) -> String: return l.text)
+	check(steps == ["Start", "Leave"], "the joined corner offers Start and Leave, not %s" % [steps])
 	_key(front, KEY_F2)
 	await tree.process_frame
 	for seat in [2, 3, 4]:
@@ -228,3 +229,14 @@ func test_play_again_seats_a_player_when_everyone_left() -> void:
 	_key(front, KEY_ENTER)
 	check(game.state == Game.State.COUNTDOWN and game.seat_input.humans() == 1,
 		"Enter seats the keyboard and starts the rematch")
+
+
+func test_a_joined_controller_starts_with_a() -> void:
+	var main := await _boot()
+	var front: Front = main.get("front")
+	var game: Game = main.get("game")
+	_pad(front, 0, JOY_BUTTON_A)
+	check(game.state == Game.State.LOBBY and game.seat_input.seat_of_pad(0) == 1, "the first A joins")
+	_pad(front, 0, JOY_BUTTON_A)
+	check(game.state == Game.State.COUNTDOWN and game.rules.mode == MatchRules.Mode.COMPETITIVE,
+		"A again starts a match, as a Deck player expects")
