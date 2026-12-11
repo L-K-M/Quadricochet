@@ -13,6 +13,7 @@ const HOLD := 0.16
 
 var seat := 1
 var level := Level.NORMAL
+var _to_bats := Transform2D.IDENTITY
 ## A stroke includes time for the spring to return the bat before the bot
 ## aims again. A ball that stays in range cannot keep the bat raised forever.
 var _stroke_left := {"left": 0.0, "right": 0.0}
@@ -22,7 +23,8 @@ var _launch_target := 0.6
 var _launch_count := 0
 
 
-func _init(p_seat: int, p_level := Level.NORMAL) -> void:
+func _init(p_seat: int, p_level := Level.NORMAL, lower_frame := Transform2D.IDENTITY) -> void:
+	_to_bats = lower_frame.inverse()
 	seat = p_seat
 	level = p_level
 
@@ -34,10 +36,11 @@ func actions(balls: Array, delta: float) -> Dictionary:
 		var p := Vector2(ball.global_position.x, ball.global_position.z)
 		if TableGeometry.seat_at(p.x, p.y) != seat:
 			continue
-		var l := TableGeometry.world_to_local(seat, p)
+		var l := _to_bats * TableGeometry.world_to_local(seat, p)
 		if l.x < 0.02 or l.x > zone or absf(l.y) > 0.2:
 			continue
-		var v := TableGeometry.world_to_local(seat, p + Vector2(ball.linear_velocity.x, ball.linear_velocity.z)) - l
+		var velocity := TableGeometry.reflect(seat, Vector2(ball.linear_velocity.x, ball.linear_velocity.z))
+		var v := _to_bats.basis_xform(velocity)
 		# Flip at balls coming down, or slow ones sitting on a flipper.
 		if v.x > 0.15 and v.length() > 0.3:
 			continue

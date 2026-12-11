@@ -60,6 +60,11 @@ const PLATE_BOTTOM_X := 0.75
 
 var palette: Palette
 var design: TableDesign
+## Only the lower assembly turns. The shooter and apron still follow the
+## fall line. A shorter shooter leaves the diagonal to the rosette clear.
+var lower_frame := Transform2D.IDENTITY
+var lane_top := LANE_TOP_U
+var lane_radius := LANE_ARC_RADIUS
 ## flippers[seat] = {"left": Flipper, "right": Flipper} in the player's terms.
 var flippers := {}
 var plungers := {}
@@ -91,6 +96,12 @@ var _lamp_glass: StandardMaterial3D
 func build(p_palette: Palette, p_design: TableDesign = null) -> void:
 	palette = p_palette
 	design = p_design if p_design != null else SalvageDesign.new()
+	if design.layout == TableDesign.Layout.CENTRE:
+		var hinge := Vector2(FLIPPER_PIVOT.x, 0.0)
+		var axis := -TableGeometry.canonical_pocket_origin() - hinge
+		lower_frame = Transform2D(axis.angle(), hinge - hinge.rotated(axis.angle()))
+		lane_top = 0.56
+		lane_radius = 0.064
 	_lamp_glass = palette.insert(Color(1.0, 0.72, 0.38))
 	_lamp_glass.emission_energy_multiplier = 1.8
 	add_child(Playfield.new(palette.playfield))
@@ -314,14 +325,15 @@ func screw(at: Transform3D, angle: float) -> void:
 func _build_corner(seat: int) -> void:
 	var mirrored := TableGeometry.is_mirrored(seat)
 	var normal := TableGeometry.pocket_normal(seat)
-	var inward2 := TableGeometry.inward(seat)
+	var inward2 := TableGeometry.reflect(seat, lower_frame.x)
 	var inward := Vector3(inward2.x, 0, inward2.y)
 
 	# Flippers. +s is the player's right in seat 1's frame; reflection swaps it.
 	var pair := {}
 	for k: float in [-1.0, 1.0]:
 		var pivot := Vector2(FLIPPER_PIVOT.x, FLIPPER_PIVOT.y * k)
-		var tip := pivot + Vector2(FLIPPER_REST.x, FLIPPER_REST.y * k)
+		var tip := lower_frame * (pivot + Vector2(FLIPPER_REST.x, FLIPPER_REST.y * k))
+		pivot = lower_frame * pivot
 		var f := Flipper.new()
 		f.name = "Flipper%d_%s" % [seat, "pos" if k > 0 else "neg"]
 		add_child(f)
@@ -364,25 +376,33 @@ func _build_lanes_and_guides(seat: int) -> void:
 		var bend := Vector2(0.21, k * (half - 0.046))
 		# Finish flush with the bat's face at the pivot, so a ball leaving
 		# the inlane rolls straight onto the flipper without a notch.
-		var end := Vector2(FLIPPER_PIVOT.x + 0.012, k * FLIPPER_PIVOT.y)
+		if design.layout == TableDesign.Layout.CENTRE:
+			bend.x = 0.18 if k > 0 else 0.27
+		var end := lower_frame * Vector2(FLIPPER_PIVOT.x + 0.012, k * FLIPPER_PIVOT.y)
 		rail(seat, [top, bend, end], palette.steel, 0.006, 0.03, 0.45, palette.rubber)
 		Walls.post(self, L(seat, top.x, top.y), 0.009, 0.032, palette.chrome, palette.rubber)
 		# Seal the wedge between each flipper base and the apron.
-		rail(seat, [Vector2(FLIPPER_PIVOT.x - 0.006, k * (FLIPPER_PIVOT.y + 0.011)),
+		rail(seat, [lower_frame * Vector2(FLIPPER_PIVOT.x - 0.006, k * (FLIPPER_PIVOT.y + 0.011)),
 			Vector2(APRON_U + 0.002, k * 0.165)], palette.chrome, 0.006, 0.03)
 	# Shooter lane inner wall along the row edge on the positive side.
-	rail(seat, [Vector2(-0.02, half + 0.003), Vector2(LANE_TOP_U - 0.06, half + 0.003)],
+	rail(seat, [Vector2(-0.02, half + 0.003), Vector2(lane_top - 0.06, half + 0.003)],
 		palette.steel, 0.006, 0.04, 0.45, palette.rubber)
 
 
 func _build_slings(seat: int) -> void:
 	for k: float in [-1.0, 1.0]:
-		var a := L(seat, 0.17, k * 0.118)
-		var b := L(seat, 0.34, k * 0.215)
-		var c := L(seat, 0.215, k * 0.205)
+		var a := lower_frame * Vector2(0.17, k * 0.118)
+		var b := lower_frame * Vector2(0.34, k * 0.215)
+		var c := lower_frame * Vector2(0.215, k * 0.205)
+		# Trim the inner sling to leave a full inlane beside the shooter.
+		if design.layout == TableDesign.Layout.CENTRE and k > 0:
+			a = Vector2(0.154, 0.13)
+			b = Vector2(0.29, 0.215)
+			c = Vector2(0.195, 0.195)
 		var sling := Slingshot.new()
 		sling.name = "Sling%d_%d" % [seat, int(k)]
-		sling.setup(a, b, c, palette.white_rubber, palette.sling_plastic(seat), palette.chrome)
+		sling.setup(L(seat, a.x, a.y), L(seat, b.x, b.y), L(seat, c.x, c.y),
+			palette.white_rubber, palette.sling_plastic(seat), palette.chrome)
 		add_child(sling)
 		sling.fired.connect(func(ball: Ball) -> void: feature.emit(&"sling", seat, ball))
 
@@ -405,8 +425,8 @@ func _build_shooter(seat: int) -> void:
 	rail(seat, [Vector2(rest_tip.x - 0.06, lane_s - 0.03), Vector2(rest_tip.x - 0.06, lane_s + 0.03)],
 		palette.steel, 0.01, 0.04)
 	# Exit arc at the top of the lane turns the ball back across its row.
-	var centre := Vector2(LANE_TOP_U, lane_s - LANE_ARC_RADIUS)
-	var outer_r := LANE_ARC_RADIUS + TableGeometry.LANE_WIDTH * 0.5 + 0.003
+	var centre := Vector2(lane_top, lane_s - lane_radius)
+	var outer_r := lane_radius + TableGeometry.LANE_WIDTH * 0.5 + 0.003
 	var pts := []
 	for i in 15:
 		var t := PI * 0.5 - PI * 0.62 * float(i) / 14.0
@@ -414,8 +434,8 @@ func _build_shooter(seat: int) -> void:
 	rail(seat, pts, palette.steel, 0.008, 0.045, 0.3, palette.rubber)
 	# One-way gate across the lane mouth, slanted so a ball held against it
 	# from above rolls off toward the field.
-	var gate_inner := Vector2(LANE_TOP_U - 0.06, TableGeometry.ROW_HALF + 0.004)
-	var gate_outer := Vector2(LANE_TOP_U - 0.047, TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH)
+	var gate_inner := Vector2(lane_top - 0.06, TableGeometry.ROW_HALF + 0.004)
+	var gate_outer := Vector2(lane_top - 0.047, TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH)
 	var down_lane := L(seat, 0.0, lane_s) - L(seat, 0.1, lane_s)
 	var gate := LaneGate.new()
 	gate.name = "LaneGate%d" % seat
@@ -531,14 +551,15 @@ func _add_symbol(seat: int, frame: Transform3D, c: Vector2) -> void:
 func _build_seat_arrows(seat: int) -> void:
 	var lamps: Array[StandardMaterial3D] = []
 	for i in 4:
-		var u := 0.22 + 0.055 * float(i)
+		var at := lower_frame * Vector2(0.22 + 0.055 * float(i), 0.0)
+		var p := L(seat, at.x, at.y)
 		var m := palette.insert(Palette.SEAT_COLORS[seat])
 		var disc := CylinderMesh.new()
 		disc.top_radius = 0.012 - 0.0015 * float(i)
 		disc.bottom_radius = disc.top_radius
 		disc.height = 0.0012
-		add_mesh(disc, on_surface(L(seat, u, 0.0), 0.0004), m)
-		halo(L(seat, u, 0.0), disc.top_radius)
+		add_mesh(disc, on_surface(p, 0.0004), m)
+		halo(p, disc.top_radius)
 		lamps.append(m)
 	inserts[seat] = lamps
 
@@ -569,6 +590,16 @@ func add_bumper(seat: int, p: Vector2) -> PopBumper:
 	bumpers.append(b)
 	b.fired.connect(func(ball: Ball) -> void: feature.emit(&"pop", seat, ball))
 	return b
+
+
+func add_rollovers(seat: int, bottom: Vector2, color: Color) -> void:
+	var lanes := RolloverLanes.new()
+	add_child(lanes)
+	lanes.setup(self, seat, bottom, 3, color)
+	lanes.lit.connect(func(ball: Ball, _i: int) -> void: feature.emit(&"rollover", seat, ball))
+	lanes.completed.connect(func(ball: Ball) -> void: feature.emit(&"glyphs", seat, ball))
+	devices.append(lanes)
+	progress[seat] = lanes
 
 
 ## A lock saucer at seat-local `at`; it kicks toward seat-local `toward`.
@@ -896,7 +927,7 @@ func _build_centre() -> void:
 	# Row dividers between the paired shooter lanes at each end.
 	for sx: float in [-1.0, 1.0]:
 		var a := Vector2(sx * TableGeometry.HALF_WIDTH, 0.0)
-		var b := Vector2(sx * (TableGeometry.HALF_WIDTH - TableGeometry.POCKET_INSET - LANE_TOP_U + 0.02), 0.0)
+		var b := Vector2(sx * (TableGeometry.HALF_WIDTH - TableGeometry.POCKET_INSET - lane_top + 0.02), 0.0)
 		Walls.segment(self, a, b, TableGeometry.DIVIDER_THICKNESS, 0.045, palette.chrome, 0.3)
 		# A slim end post: a fat one would catch balls leaving the lanes.
 		Walls.post(self, b, 0.003, 0.045, palette.chrome, palette.rubber)

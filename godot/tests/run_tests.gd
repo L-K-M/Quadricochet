@@ -34,6 +34,9 @@ func _run() -> void:
 			case.tree = self
 			await case.call(name)
 			case.cleanup()
+			# queue_free() leaves the old cabinet in the physics space until
+			# the end of the frame. Never start a fixture on top of it.
+			await process_frame
 			if case.errors.is_empty():
 				passed += 1
 				print("  ok   %s.%s" % [file.get_basename(), name])

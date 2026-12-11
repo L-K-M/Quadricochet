@@ -226,7 +226,7 @@ func _fill_computers() -> void:
 	for seat in TableGeometry.SEATS:
 		if seat_input.kind(seat) == SeatInput.Kind.NONE or seat_input.kind(seat) == SeatInput.Kind.COMPUTER:
 			seat_input.assign(seat, SeatInput.Kind.COMPUTER)
-			computers[seat] = ComputerPlayer.new(seat)
+			computers[seat] = ComputerPlayer.new(seat, ComputerPlayer.Level.NORMAL, table.lower_frame)
 
 
 func _begin_countdown() -> void:
@@ -357,7 +357,7 @@ func _channel_occupied(seat: int) -> bool:
 	for ball in balls:
 		var l := TableGeometry.world_to_local(seat, Vector2(ball.global_position.x, ball.global_position.z))
 		if l.y > TableGeometry.ROW_HALF and l.y < TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH \
-				and l.x > -0.05 and l.x < Table.LANE_TOP_U:
+				and l.x > -0.05 and l.x < table.lane_top:
 			return true
 	return false
 

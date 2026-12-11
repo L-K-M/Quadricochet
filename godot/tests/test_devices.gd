@@ -334,3 +334,43 @@ func test_the_stair_spinner_spins_between_its_posts() -> void:
 	check(turns[0] >= 3, "a shot through the stair spins it (%d turns)" % turns[0])
 	_remove(ball)
 	await _release()
+
+
+func test_observatory_lanes_dial_and_scoop_pay_the_eclipse() -> void:
+	_build(ObservatoryDesign.new())
+	var pitch := RolloverLanes.LANE_WIDTH + RolloverLanes.GUIDE_T
+	for i in [-1, 0, 1]:
+		var at := ObservatoryDesign.LANES + Vector2(0.0, i * pitch)
+		var ball := _shoot(at + Vector2(RolloverLanes.LENGTH + 0.02, 0.0), at, 0.6)
+		await step(0.3)
+		_remove(ball)
+	check(game.locks[1].is_open(), "the full star chart lights the observatory lock")
+	var dial := ObservatoryDesign.DIAL
+	var shot := _shoot(dial - table.lower_frame.x * 0.08, dial, 2.0)
+	await step(0.8)
+	_remove(shot)
+	check(game.rules.adventure_next_stage(1) == &"eclipse", "the dial aligns the planets")
+	var scoop := ObservatoryDesign.SCOOP
+	shot = _shoot(scoop - Vector2(0.055, 0.0), scoop, 0.7)
+	await step(0.6)
+	check(game.rules.adventure_jackpots[1] == 1, "sinking the scoop pays the eclipse")
+	await _release()
+
+
+func test_express_signals_steam_and_wheel_pay_the_summit() -> void:
+	_build(ExpressDesign.new())
+	for p: Vector2 in ExpressDesign.SIGNALS:
+		var ball := _shoot(p + Vector2(-0.09, 0.06), p, 1.2)
+		await step(0.3)
+		_remove(ball)
+	check(game.locks[1].is_open(), "dropping the signals lights the station lock")
+	for i in 4:
+		var ball := _shoot(Vector2(0.43, 0.04), Vector2(0.53, 0.04), 1.2)
+		await step(0.25)
+		_remove(ball)
+	check(game.rules.adventure_next_stage(1) == &"summit", "bumper hits build steam")
+	var wheel := ExpressDesign.WHEEL
+	_shoot(wheel - Vector2(0.12, 0.0), wheel, 2.0)
+	await step(1.0)
+	check(game.rules.adventure_jackpots[1] == 1, "the wheel pays the summit")
+	await _release()

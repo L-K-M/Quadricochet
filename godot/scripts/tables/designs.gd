@@ -4,7 +4,11 @@ extends RefCounted
 
 
 static func all() -> Array[TableDesign]:
-	return [SalvageDesign.new(), JaguarDesign.new(), ColossusDesign.new(), ManorDesign.new()]
+	return [
+		SalvageDesign.new(), JaguarDesign.new(), ColossusDesign.new(), ManorDesign.new(),
+		ObservatoryDesign.new(), JaguarDesign.new(TableDesign.Layout.CENTRE),
+		ExpressDesign.new(), ManorDesign.new(TableDesign.Layout.CENTRE),
+	]
 
 
 static func by_id(p_id: StringName) -> TableDesign:
