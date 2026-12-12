@@ -26,16 +26,16 @@ knowledge rather than an opened page.
 
 1. **Head-to-head pinball has been tried for 70 years and mostly failed,
    for one reason.** Kineticist lists only about nine machines that put
-   players at opposite ends of one playfield at once (Exhibit *Electric
-   Hockey* 1953, Bally *Boot-A-Ball* 1966, Taito *Crown Soccer Special* 1967,
-   Komputer Dynamics *Invasion Strategy*, Viza *War* 1978, Williams *Joust*
-   1983, Alvin G. *Soccer-Ball* 1991, Bandai Namco *Super Panic Ball* 2019,
-   Killdozer *Monster League Hockey*). In a Pinside thread, an operator
+   players at opposite ends of one playfield at once (Exhibit _Electric
+   Hockey_ 1953, Bally _Boot-A-Ball_ 1966, Taito _Crown Soccer Special_ 1967,
+   Komputer Dynamics _Invasion Strategy_, Viza _War_ 1978, Williams _Joust_
+   1983, Alvin G. _Soccer-Ball_ 1991, Bandai Namco _Super Panic Ball_ 2019,
+   Killdozer _Monster League Hockey_). In a Pinside thread, an operator
    reports they earned "just OK" and then "absolute zero", and a veteran
    player calls them "awful one-player games, and nothing more than a
    gets-old-quick novelty in two-player" (quoted by one research agent;
    Pinside blocks automated readers, so the re-check could not open it). The
-   exception that drew queues, *Joust*, made each half a real game and gave
+   exception that drew queues, _Joust_, made each half a real game and gave
    both players a shared finale.
    ([Kineticist head-to-head tag](https://www.kineticist.com/tags/head-to-head),
    [Pinside thread](https://pinside.com/pinball/forum/topic/will-there-be-any-head-to-head-pinball-comeback),
@@ -59,7 +59,7 @@ knowledge rather than an opened page.
    everyone in the room heard. Players read value by ear.
 7. **Interaction must be physical, telegraphed and attributable.** The one
    historical head-to-head mechanic that directly disabled an opponent's
-   flippers (*War*, *Invasion Strategy*) is the one later designers treat as
+   flippers (_War_, _Invasion Strategy_) is the one later designers treat as
    the anti-pattern. Everything that worked was hardware the other player
    could see and answer: gates, locks, crossing lanes, shared targets.
 8. **Tune interaction bandwidth.** Too little and four players are
@@ -76,8 +76,8 @@ knowledge rather than an opened page.
     seconds without a ball is a long time. One report proposes the test that
     no human seat should go more than five seconds without ball contact
     except while plunging.
-12. **Trap-and-aim beats rally chaos.** The developers of *Creature in the
-    Well* abandoned a two-player ball rally as "too chaotic" and added
+12. **Trap-and-aim beats rally chaos.** The developers of _Creature in the
+    Well_ abandoned a two-player ball rally as "too chaotic" and added
     possession: hold the ball, then aim. Pinball already has the verb (the
     cradle); the game must reward using it.
 
@@ -85,14 +85,14 @@ knowledge rather than an opened page.
 
 ### 1.1 Shots, not obstacles
 
-A layout is a *shot map*: the graph from each flipper's aiming arc to the
+A layout is a _shot map_: the graph from each flipper's aiming arc to the
 targets and lanes it can reach, and from each of those back to a flipper.
 
 - **Count and spacing.** On the standard 20.25-inch (51.4 cm) playfield,
   John Trudeau says the width "just seems to be the optimal width for
   getting a nice selection of shots". Classic fan layouts place five to
-  eight major shots: *Attack from Mars* has six lanes and ramps plus the
-  centre saucer; *Medieval Madness* fans eight from left to right (catapult,
+  eight major shots: _Attack from Mars_ has six lanes and ramps plus the
+  centre saucer; _Medieval Madness_ fans eight from left to right (catapult,
   left orbit, left ramp, castle lock, drawbridge, Merlin's saucer, right
   ramp, right orbit).
   ([The Ball is Wild: Trudeau](https://theballiswild.net/interview-with-john-trudeau/),
@@ -103,18 +103,18 @@ targets and lanes it can reach, and from each of those back to a flipper.
   from either flipper so that combinations stay possible.
   ([Pinball Primer glossary](https://pinballprimer.github.io/glossary.html))
 - **Which flipper gets the ball back.** The difference between a monotonous
-  shot and a rhythm is the return. *Medieval Madness*'s ramps return to the
-  same side and its orbits cross to the other flipper; *Attack from Mars*
+  shot and a rhythm is the return. _Medieval Madness_'s ramps return to the
+  same side and its orbits cross to the other flipper; _Attack from Mars_
   changes the return by game state; Pat Lawlor's ramps drop the ball onto an
   upper flipper to set up a horizontal jackpot shot.
 
 ### 1.2 Flow and stop-and-go
 
 Designers place tables on a spectrum from flow (orbits, loops and ramps whip
-the ball back to the flippers for combinations: Steve Ritchie's *High Speed*,
-*F-14 Tomcat*, *Black Knight 2000*) to stop-and-go (scoops, saucers and locks
+the ball back to the flippers for combinations: Steve Ritchie's _High Speed_,
+_F-14 Tomcat_, _Black Knight 2000_) to stop-and-go (scoops, saucers and locks
 pause the ball so the player can read the state and re-aim: Pat Lawlor's
-*FunHouse*, *The Addams Family*, *Twilight Zone*). Lawlor named the designer's
+_FunHouse_, _The Addams Family_, _Twilight Zone_). Lawlor named the designer's
 task as "how to mix stop and go shots with nice return flow shots".
 ([Game Developer: Lawlor](https://www.gamedeveloper.com/pc/interview-lawlor-on-modern-pinball-market-small-team-creativity),
 [Pinball Makers: Design](https://pinballmakers.com/wiki/Design))
@@ -125,16 +125,16 @@ Lawlor's five kinetic checks: middle shots are easiest for beginners; mix
 stop-and-go with flow; very fast games punish beginners; "When a shot is
 missed, what happens to the ball? Is it a bad, clunky thing? Does the ball
 come back in my face?"; and shots should represent the theme rather than just
-be there. Good tables tie value to danger (the *Attack from Mars* saucer pays
+be there. Good tables tie value to danger (the _Attack from Mars_ saucer pays
 hugely because its rebounds spray toward the centre drain) and pay a
-*completed* shot with a clean, readable feed. Stern's *Ghostbusters* is the
+_completed_ shot with a clean, readable feed. Stern's _Ghostbusters_ is the
 cautionary tale: reviewers found that "nearly every major shot ... doesn't
 return the ball to the flippers in a predictable way ... they often kill you
 on successful shots", and Stern patched in a second ball save years later.
 ([Kineticist: Ghostbusters](https://www.kineticist.com/news/ghostbusters-pinball-tutorial))
 
 When a table adds a dangerous, fast shot it also adds forgiveness: Ritchie's
-*F-14 Tomcat* (1987), "the first game with a ball save feature", paired its
+_F-14 Tomcat_ (1987), "the first game with a ball save feature", paired its
 violent Yagov kicker with "Flight Insurance", a brief ball save for when the
 kickout sends the ball straight down the middle.
 ([Pinball Primer: F-14](https://pinballprimer.org/f14_GRY2O.html))
@@ -142,7 +142,7 @@ kickout sends the ball straight down the middle.
 ### 1.4 Control: the skills a layout must allow
 
 The "Italian bottom" (an inlane on each side feeding its flipper, slings
-above, outlanes outside) dates from Gottlieb's *Bank-A-Ball* (1965), "the
+above, outlanes outside) dates from Gottlieb's _Bank-A-Ball_ (1965), "the
 first games to feature 'flipper return lanes'", and took its name when
 foreign players told Bally they preferred a return lane on each side "for a
 playfield skill shot". ([Pinball Primer: history](https://pinballprimer.github.io/history.html)) It enables the control vocabulary competitive players
@@ -159,13 +159,13 @@ every rule that asks for a particular shot becomes noise.
 ### 1.5 Readability
 
 "Shoot the blinking lights" is the universal beginner rule. Bowen Kerins
-describes strict lamp discipline on Multimorphic's *Final Resistance*: "if
+describes strict lamp discipline on Multimorphic's _Final Resistance_: "if
 there's a lamp on the playfield, it doesn't move, it doesn't change its name".
 Physical state changes act as world-space interface: Rudy's jaw opens at
-midnight, the *Addams Family* bookcase swings to show the vault, the
-*Medieval Madness* drawbridge drops. Kerins recalls first-time *World Cup
-Soccer* players seeing the goal, shooting it, hearing "Goal!" and being
-hooked. Dense layouts lose this: early impressions of *Fallout* found that
+midnight, the _Addams Family_ bookcase swings to show the vault, the
+_Medieval Madness_ drawbridge drops. Kerins recalls first-time _World Cup
+Soccer_ players seeing the goal, shooting it, hearing "Goal!" and being
+hooked. Dense layouts lose this: early impressions of _Fallout_ found that
 "Nothing else said, 'shoot this'".
 ([Kineticist: Kerins](https://www.kineticist.com/post/catching-up-with-bowen-kerins),
 [Kineticist: Fallout](https://www.kineticist.com/news/fallout-pinball-hands-on))
@@ -175,19 +175,19 @@ hooked. Dense layouts lose this: early impressions of *Fallout* found that
 Quadricochet's period look comes with a period toolbox that achieved
 tension without ramps or software:
 
-- **Zipper flippers.** Ted Zale's *Bazaar* (Bally 1966) and *Fireball*
+- **Zipper flippers.** Ted Zale's _Bazaar_ (Bally 1966) and _Fireball_
   (1972) moved the flippers together when a target was hit, closing the
   centre drain until another switch opened it. Rally and Bally added the
   simpler centre up-post.
   ([Kineticist: Ted Zale](https://www.kineticist.com/news/ted-zale-bally-designer))
 - **Drop-target banks, roto-targets, vari-targets and spinners** from Wayne
-  Neyens and Ed Krynski at Gottlieb; Krynski's *Sing Along* chained four
+  Neyens and Ed Krynski at Gottlieb; Krynski's _Sing Along_ chained four
   saucers that kicked the ball across the playfield.
-- **Lit-value escalation.** Steve Kordek's *Grand Prix* (1976) raised its
+- **Lit-value escalation.** Steve Kordek's _Grand Prix_ (1976) raised its
   spinners from 100 to 1,000 a turn once the bonus was full.
   ([Kineticist: Grand Prix](https://www.kineticist.com/games/pinball/grand-prix))
-- **Lock-and-release multiball** first appeared on Kordek's *Beat the Clock*
-  (1963); outlane kickback gates on Zale's *Six Sticks* (1966).
+- **Lock-and-release multiball** first appeared on Kordek's _Beat the Clock_
+  (1963); outlane kickback gates on Zale's _Six Sticks_ (1966).
   ([Kineticist: Steve Kordek](https://www.kineticist.com/news/steve-kordek-exploring-ems))
 
 ### 1.7 Ridge tables: Quadricochet's direct ancestors
@@ -195,7 +195,7 @@ tension without ramps or software:
 Quadricochet's layout (two head-to-head machines side by side, falling away
 from a central ridge) has real ancestors:
 
-- **Williams *Joust*** (1983, Barry Oursler, 402 made): a cocktail cabinet
+- **Williams _Joust_** (1983, Barry Oursler, 402 made): a cocktail cabinet
   with two symmetrical halves facing each other, four flippers, each player
   working only the flippers facing the opponent. Spinner gates let the ball
   cross to the other side. After the normal balls drain, "players each get
@@ -204,19 +204,19 @@ from a central ridge) has real ancestors:
   says that hitting targets on one side resets the other side's targets; the
   re-check found no source for that.)
   ([PinWiki: Joust](https://pinwiki.com/wiki/index.php/Joust))
-- **Alvin G. *Soccer-Ball*** (1991) used a peaked playfield with six flippers
+- **Alvin G. _Soccer-Ball_** (1991) used a peaked playfield with six flippers
   and deliberately no pop bumpers or slingshots, to keep rallies fast and
   shot-driven; in one-player games the opponent's flippers auto-flip.
-- **Gottlieb *Challenger*** (1971, 110 made) tilted its whole playfield like
+- **Gottlieb _Challenger_** (1971, 110 made) tilted its whole playfield like
   a seesaw against the player who was behind. It "can not be played with one
   player", and a Pinside legend says it ruined a distributor who bought most
   of the run. ([pinrepair: Challenger](https://www.pinrepair.com/arcade/gchall.htm))
-- **Viza *War*** (1978) and ***Invasion Strategy*** let one player disable
+- **Viza _War_** (1978) and _**Invasion Strategy**_ let one player disable
   the other's flippers by hitting a target: the mechanic Quadricochet's own
   rules already forbid.
-- **Bally *NBA Fastbreak*** (1997) linked two cabinets for timed play with
+- **Bally _NBA Fastbreak_** (1997) linked two cabinets for timed play with
   unlimited balls in which drains did not count: the shape of Quadricochet's
-  timed match. ([Wikipedia](https://en.wikipedia.org/wiki/NBA_Fastbreak_(pinball)))
+  timed match. ([Wikipedia](<https://en.wikipedia.org/wiki/NBA_Fastbreak_(pinball)>))
 
 The lesson the layout report draws from them: ridge tables work best when
 the crest is an active battleground with crisp passing and shooting lanes,
@@ -232,7 +232,7 @@ the enthusiast who plans shot order, and the expert who stacks modes and
 controls the ball (Hilton Jones, in
 [Kineticist](https://www.kineticist.com/post/hilton-jones-interview)). The
 first satisfying event must need no explanation. Depth is discovered, not
-taught: Matt Thorson designed *TowerFall* so that friends discover its
+taught: Matt Thorson designed _TowerFall_ so that friends discover its
 techniques one at a time and teach each other.
 ([Game Developer: TowerFall](https://www.gamedeveloper.com/design/the-magic-of-i-towerfall-i-depth-simplicity-community))
 
@@ -241,21 +241,21 @@ techniques one at a time and teach each other.
 These are the rule devices pinball has refined over seventy years. Each
 gives a player a reason to aim within the next few seconds.
 
-| Device | What it does | Why it works |
-| --- | --- | --- |
-| Skill shot | On the plunge, one lane or target is lit; hitting it pays and often lights something | A goal from the first second of every ball; rewards plunger control |
-| Lit shot (when lit) | A shot is worth more, or advances something, only while its insert is lit | Tells the player where to aim; creates order |
-| Combo | Two or more major shots in quick succession pay extra, escalating | Rewards control and flow; experts chase it |
-| Inlane-lit window | Rolling through an inlane lights the opposite major shot for a few seconds (*High Speed* Freeway: 9 s; *Addams Family*: 3 s) | Turns every return into an immediate, timed goal |
-| Bonus and multiplier | Shots add to a bonus; lanes or banks raise its multiplier (2X to 5X); the bonus is counted out at the end of the ball | A visible stake that grows and can be lost |
-| Lock and multiball | Lock balls, release them together, light jackpots on the major shots, escalate toward a super jackpot | The table's biggest moments; chaos with a goal |
-| Hurry-up | A value counts down until a lit shot is made | Urgency and a visible clock |
-| Ball save | A drain soon after a serve gives the ball back | Removes the cheapest losses (first on *F-14 Tomcat*, 1987) |
-| Kickback, up-post, zipper flippers | Physical drain protection earned by play | Defence that is visible and can be planned for |
-| Specials and the knocker | Rare, loud rewards | A moment everyone hears |
-| Mode and wizard mode | Timed objectives; completing them leads to a final mode | Long arcs for long games |
+| Device                             | What it does                                                                                                                 | Why it works                                                        |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Skill shot                         | On the plunge, one lane or target is lit; hitting it pays and often lights something                                         | A goal from the first second of every ball; rewards plunger control |
+| Lit shot (when lit)                | A shot is worth more, or advances something, only while its insert is lit                                                    | Tells the player where to aim; creates order                        |
+| Combo                              | Two or more major shots in quick succession pay extra, escalating                                                            | Rewards control and flow; experts chase it                          |
+| Inlane-lit window                  | Rolling through an inlane lights the opposite major shot for a few seconds (_High Speed_ Freeway: 9 s; _Addams Family_: 3 s) | Turns every return into an immediate, timed goal                    |
+| Bonus and multiplier               | Shots add to a bonus; lanes or banks raise its multiplier (2X to 5X); the bonus is counted out at the end of the ball        | A visible stake that grows and can be lost                          |
+| Lock and multiball                 | Lock balls, release them together, light jackpots on the major shots, escalate toward a super jackpot                        | The table's biggest moments; chaos with a goal                      |
+| Hurry-up                           | A value counts down until a lit shot is made                                                                                 | Urgency and a visible clock                                         |
+| Ball save                          | A drain soon after a serve gives the ball back                                                                               | Removes the cheapest losses (first on _F-14 Tomcat_, 1987)          |
+| Kickback, up-post, zipper flippers | Physical drain protection earned by play                                                                                     | Defence that is visible and can be planned for                      |
+| Specials and the knocker           | Rare, loud rewards                                                                                                           | A moment everyone hears                                             |
+| Mode and wizard mode               | Timed objectives; completing them leads to a final mode                                                                      | Long arcs for long games                                            |
 
-Kordek's *Grand Prix* spinners and *High Speed*'s Freeways show the classic
+Kordek's _Grand Prix_ spinners and _High Speed_'s Freeways show the classic
 escalation pattern: a feature is cheap until play lights it, then worth ten
 times as much for a while.
 ([Kineticist: High Speed](https://www.kineticist.com/post/high-speed-tutorial))
@@ -265,25 +265,25 @@ times as much for a while.
 Machines without a microprocessor built almost every rule pattern from
 relays, steppers and lit inserts:
 
-- **"When lit" amplification.** On Gottlieb's *El Dorado* (Krynski, 1975)
+- **"When lit" amplification.** On Gottlieb's _El Dorado_ (Krynski, 1975)
   unlit targets and lanes pay 500 and lit ones 5,000; only one target per
   bank is lit at a time and a rollover rotates which, so the player is always
-  solving where to aim. Williams' *Aztec* (1976) pays 100 a spinner turn, or
+  solving where to aim. Williams' _Aztec_ (1976) pays 100 a spinner turn, or
   1,000 once the centre top lane has lit it.
   ([Pinball Primer: El Dorado](https://pinballprimer.github.io/eldorado_GrEZ5.html),
   [Pinball Primer: Aztec](https://pinballprimer.github.io/aztec_GRpLk.html))
-- **Lane sets that upgrade the board.** On *Jacks Open* (1977) each unlit top
+- **Lane sets that upgrade the board.** On _Jacks Open_ (1977) each unlit top
   lane adds 1,000 to every drop target and the fourth lane resets them, so
   skilled players deliberately collect three lanes and avoid the fourth.
   ([Pinball Primer: Jacks Open](https://pinballprimer.github.io/jacksopen_GrPpb.html))
-- **Bonus and multipliers.** The end-of-ball bonus ladder (Gottlieb *Snow
-  Queen*, 1970) gave every switch a lasting stake, and tilting forfeited it.
+- **Bonus and multipliers.** The end-of-ball bonus ladder (Gottlieb _Snow
+  Queen_, 1970) gave every switch a lasting stake, and tilting forfeited it.
   Many machines doubled or tripled the bonus on the last ball, so the end of
-  a game could swing. Flipper lane change (Williams *Firepower*, 1980) let
+  a game could swing. Flipper lane change (Williams _Firepower_, 1980) let
   players steer rollovers to build 2X to 5X.
   ([Kineticist: 150 pinball firsts](https://www.kineticist.com/news/150-pinball-firsts),
   [Pinball Primer: Firepower](https://pinballprimer.github.io/firepower_G5VDd.html))
-- **Values left on the table.** On Gottlieb's *Dodge City* (1965) a gate
+- **Values left on the table.** On Gottlieb's _Dodge City_ (1965) a gate
   multiplier built by one player carried over to the next, so setting it up
   and draining handed a rival a payday. Turn-based pinball has always had
   shared state worth fighting over.
@@ -291,9 +291,9 @@ relays, steppers and lit inserts:
 
 ### 2.4 Multiball needs a purpose
 
-Larry DeMar recalled that *Firepower* (1980), the first solid-state
+Larry DeMar recalled that _Firepower_ (1980), the first solid-state
 multiball, raised the question "you knock down the targets, lock the balls
-and start multiball, but what do you do then?". His answer on *High Speed*
+and start multiball, but what do you do then?". His answer on _High Speed_
 (1986) was the jackpot: a value only multiball can collect, which grows
 until someone does. Later games escalate to super jackpots, let modes stack
 with multiball, and keep jackpots collectable for a moment after the last
@@ -311,11 +311,11 @@ extra ball drains, a deliberate grace period.
   punishing a struggling player.
 - **Lyman Sheats**: generous hidden grace periods, and "every shot does
   something".
-- **Keith Elwin and Rick Naegele** (*Iron Maiden*, *Godzilla*): jackpots
+- **Keith Elwin and Rick Naegele** (_Iron Maiden_, _Godzilla_): jackpots
   laddered by colour, multipliers the player chooses when to start, explicit
   push-your-luck choices, and mercy for a struggling player.
-- **Larry DeMar** named omitting a ball save on *Twilight Zone* one of his
-  biggest mistakes, and saw *World Cup Soccer*'s Magna-Goalie button go
+- **Larry DeMar** named omitting a ball save on _Twilight Zone_ one of his
+  biggest mistakes, and saw _World Cup Soccer_'s Magna-Goalie button go
   unused because players will not take their fingers off the flipper
   buttons in a crisis.
 
@@ -325,8 +325,8 @@ extra ball drains, a deliberate grace period.
 ### 2.6 Timed formats
 
 A clock changes incentives from survival toward points per second. Williams'
-*Travel Time* (1972) ran on a playfield clock and recycled drained balls
-while time remained; the *NBA Fastbreak* head-to-head mode ran three-minute
+_Travel Time_ (1972) ran on a playfield clock and recycled drained balls
+while time remained; the _NBA Fastbreak_ head-to-head mode ran three-minute
 quarters with unlimited ball save and one-minute overtimes for ties; the
 IFPA heads-up championship races two players to concrete objectives and
 falls back to a two-minute points drill.
@@ -345,17 +345,17 @@ make holding the ball the less attractive choice.
   bonus and the rest of the turn, not the score (unsourced, standard across
   eras). The stake is what you might lose, not a debit.
 - **Scale matters.** Scores grew from three digits in the early 1960s to
-  billions in the 1990s before being cut back. *NBA Fastbreak*'s realistic
+  billions in the 1990s before being cut back. _NBA Fastbreak_'s realistic
   basketball scores (about 100 to 150 a game) felt so alien that the game
   offered a "Pinball Points" display multiplying them by 100,000. Retro
-  games such as *Total Nuclear Annihilation* use five to seven digits, where
+  games such as _Total Nuclear Annihilation_ use five to seven digits, where
   every digit still means something and a tenfold jump is felt.
   ([Pinball Primer: history](https://pinballprimer.github.io/history.html))
 - **The knocker and the score to beat.** The knocker (first on Rock-Ola's
-  *Big Game*, 1935) tells the whole room that something happened; the
+  _Big Game_, 1935) tells the whole room that something happened; the
   "score to beat" and initials on a high-score table give the next game a
   target.
-- **Value must be honest.** *Ghostbusters* "screamed and flashed lightshows
+- **Value must be honest.** _Ghostbusters_ "screamed and flashed lightshows
   for 'Super Jackpots' that were worth minimal points", training players to
   distrust the cues.
 - **The end-of-ball bonus count** is a small ceremony that converts progress
@@ -364,22 +364,22 @@ make holding the ball the less attractive choice.
 ### 2.8 Rules on a shared table
 
 The historical shared tables used rules to tie the halves together:
-*Joust* made hits on your side reset the other side; NBA Fastbreak gave both
+_Joust_ made hits on your side reset the other side; NBA Fastbreak gave both
 players the same lit features at the start and kept the match timed with
 unlimited balls; Pinside players advised keeping the ball in the pops
 because pops score without helping the opponent. Physical locks shared
-between players create *lock stealing*, a celebrated feature of *Black
-Knight 2000*: "you can absolutely steal locked balls in this game!".
+between players create _lock stealing_, a celebrated feature of _Black
+Knight 2000_: "you can absolutely steal locked balls in this game!".
 ([Pinball Primer: BK2000](https://pinballprimer.org/bk2000_GrxPP.html))
 Players distinguish hard lock stealing (the next player's ball releases your
-locked balls: *Fireball*, *Taxi*, *Black Knight 2000*, *Total Nuclear
-Annihilation*), soft stealing and lock blocking; *Alice Cooper's Nightmare
-Castle* pays the victim a consolation when a lock is stolen.
+locked balls: _Fireball_, _Taxi_, _Black Knight 2000_, _Total Nuclear
+Annihilation_), soft stealing and lock blocking; _Alice Cooper's Nightmare
+Castle_ pays the victim a consolation when a lock is stolen.
 ([Tilt Forums: lock and point stealing](https://tiltforums.com/t/games-with-lock-point-stealing/7040))
 
 Catch-up has to be earned, not handed out. Competitive players hate
-unearned swaps such as *Back to the Future*'s "take highest score" skill shot
-or *Bugs Bunny's Birthday Ball*'s score swaps, because they erase leads that
+unearned swaps such as _Back to the Future_'s "take highest score" skill shot
+or _Bugs Bunny's Birthday Ball_'s score swaps, because they erase leads that
 were won by play (same source).
 
 ## 3. Presentation and feedback
@@ -393,7 +393,7 @@ features, indicate status, guide gameplay". Flashers, bigger lamps pulsed
 briefly, were added in the later 1980s for big events.
 ([flippers.be: lamps](https://www.flippers.be/basics/101_pinball_lamps.html))
 
-The lamp language that follows, with the Stern *Rush* rulesheet as a modern
+The lamp language that follows, with the Stern _Rush_ rulesheet as a modern
 example: solid means lit and scoring now; slow blink means an available
 objective; fast blink means urgent or more valuable ("recommended shots
 flash faster"); chasing arrows mean "progress flows this way". Bowen Kerins'
@@ -407,7 +407,7 @@ games, "a chime for 10 points, 100 points, and 1000 points". The pitch tells
 the player the value. The score reels clatter as they step, and the knocker
 (a cabinet solenoid) fires for a replay or special so everyone in the room
 knows. Early solid-state games kept chimes until about 1977; speech arrived
-with *Gorgar* (1979), seven words in under 12 KB.
+with _Gorgar_ (1979), seven words in under 12 KB.
 ([PinWiki: Gottlieb System 1](https://pinwiki.com/wiki/index.php/Gottlieb_System_1),
 [What is a pinball knocker](https://retroonly.com/what-is-a-pinball-knocker/),
 [Maya Pinball: Gorgar](https://mayapinball.com/blog/gorgar-speaks/))
@@ -426,7 +426,7 @@ Dave Christensen and Kevin O'Connor (Bally).
 
 ### 3.4 Digital pinball
 
-- **Physics is the presentation.** Reviewers praised *Pokémon Pinball*'s
+- **Physics is the presentation.** Reviewers praised _Pokémon Pinball_'s
   presentation and still criticised its "incorrect physics"; Ernest Adams
   writes that pinball physics "must be impeccable" and that the best camera
   duplicates the real situation, "a fixed point of view that shows at least
@@ -436,7 +436,7 @@ Dave Christensen and Kevin O'Connor (Bally).
   acceleration of the table's reference frame that the ball reacts to through
   normal physics, never as a force on the ball.
   ([VPE: nudge](https://docs.visualpinball.org/developer-guide/nudge-system.html))
-- **Readability under load.** *Demon's Tilt* reviewers found that "when
+- **Readability under load.** _Demon's Tilt_ reviewers found that "when
   things are in full swing it can be hard to keep track of what's going on",
   and the game ships a ball-trail option.
   ([Nintendo Life](https://www.nintendolife.com/reviews/switch-eshop/demons_tilt))
@@ -468,15 +468,15 @@ feedback (helping whoever is ahead) ends games. Tension depends on
 uncertainty, and closeness governs tension. Good contests use negative
 feedback for most of the match and let positive feedback close it.
 ([LeBlanc workshop handout](https://8kindsoffun.com/algorithmancy/Workshop/2009/Handout.pdf),
-Salen and Zimmerman, *Rules of Play*, ch. 18)
+Salen and Zimmerman, _Rules of Play_, ch. 18)
 
 ### 4.2 Catch-up must be visible and earned
 
 Mario Kart 8's item odds are keyed to distance from the leader; the blue
 shell attacks the leader and is accepted because everyone sees it coming.
 Mario Party's director wanted "the outcome of the game ... up for grabs right
-until the very end" while admitting the dice are pure luck. *Ultimate
-Chicken Horse* rebuilt its scoring because a leader only had to keep
+until the very end" while admitting the dice are pure luck. _Ultimate
+Chicken Horse_ rebuilt its scoring because a leader only had to keep
 finishing and last place could never catch up. The pattern that works: an
 announced event, bounded in size, that still has to be played.
 ([Mario Wiki](https://www.mariowiki.com/Mario_Kart_8_item_probability_distributions),
@@ -498,7 +498,7 @@ opponents dilutes grudges, and attacks should cost or expose the attacker.
 
 In Puyo Puyo and Tetris versus play, clearing lines sends "garbage" to an
 opponent: the attack is a side effect of good play, not a separate action.
-*Tetris 99* lets each player choose where attacks go (random, attackers,
+_Tetris 99_ lets each player choose where attacks go (random, attackers,
 players about to be knocked out, players with the most badges), which turns
 targeting into strategy and turns revenge into a menu option (unsourced,
 widely documented). This maps directly onto pinball, where the natural
@@ -506,7 +506,7 @@ attack is a real ball sent at someone.
 
 ### 4.5 Contested centres and multiple ways to win
 
-*Killer Queen* gives teams three victory conditions (berries, queen kills,
+_Killer Queen_ gives teams three victory conditions (berries, queen kills,
 the snail) so that newcomers can take simple roles while experts coordinate.
 Shared central resources (Hungry Hungry Hippos' marble pool, the snail, a
 ball in the middle of an arena) are the strongest drivers of contact between
@@ -515,9 +515,9 @@ players in a free-for-all.
 
 ### 4.6 Possession, not rally chaos
 
-Atari's *Warlords* (1980), the classic four-corner arena game, let each
+Atari's _Warlords_ (1980), the classic four-corner arena game, let each
 player catch the fireball on their shield and release it, aimed: intent
-added to deflection (unsourced). *Creature in the Well*'s developers tried a
+added to deflection (unsourced). _Creature in the Well_'s developers tried a
 two-player ball rally first and found it "too chaotic, akin to trying to play
 a pinball table without strategically depressing the flipper to 'trap' the
 ball", and fixed it with possession and aimed shots.
@@ -525,8 +525,8 @@ ball", and fixed it with possession and aimed shots.
 
 ### 4.7 Arcs, climaxes and endings
 
-- **Escalation.** *Lethal League*'s ball speeds up with every hit; *Gang
-  Beasts* stages deteriorate; Bomberman closes its walls at two minutes. The
+- **Escalation.** _Lethal League_'s ball speeds up with every hit; _Gang
+  Beasts_ stages deteriorate; Bomberman closes its walls at two minutes. The
   arena gets more dangerous, not the referee more arbitrary.
 - **Sudden death only for deadlock.** Rocket League's overtime is golden
   goal; applied to every close game it would cheapen the match.
@@ -535,7 +535,7 @@ ball", and fixed it with possession and aimed shots.
 
 ### 4.8 The couch is a stage
 
-Douglas Wilson's thesis on *Johann Sebastian Joust* argues that local games
+Douglas Wilson's thesis on _Johann Sebastian Joust_ argues that local games
 work as "social alibis": excuses to perform, shout and play the fool.
 Nicole Lazzaro separates hard fun (challenge, mastery, triumph) from people
 fun (competition, schadenfreude, spectating). Players should have reasons to
@@ -546,7 +546,7 @@ when a big pot slips away.
 
 ### 4.9 Layered depth and readability
 
-*TowerFall*'s dodge becomes a catch, then a parry, then a movement
+_TowerFall_'s dodge becomes a catch, then a parry, then a movement
 technique, each discovered in play; Thorson added trails and particles when
 expert play became too fast for spectators to follow. In a four-player game
 every important change of state must be readable by all four players and a
@@ -592,29 +592,29 @@ These principles drive the [review](review.md) and the [plan](plan.md):
 Sixteen load-bearing claims were re-checked by a separate agent that opened
 each page and quoted it. Thirteen were confirmed as stated. Two were partly
 supported and are corrected above: no source supports the report that
-*Joust*'s targets reset the other side's, and the *Bank-A-Ball* origin of
+_Joust_'s targets reset the other side's, and the _Bank-A-Ball_ origin of
 the inlane comes from Pinball Primer's history rather than the Kineticist
 article first cited. One could not be re-checked: Pinside refuses automated
 readers, so the operator quotes in the summary rest on one agent's reading.
 
-| Claim | Result |
-| --- | --- |
-| *Joust*: head to head, own flippers only, 30 s multiball finale | Confirmed (target reset: not found) |
-| Kineticist lists nine head-to-head machines, 1953 to 2026 | Confirmed |
-| Pinside operator and player quotes on head-to-head machines | Could not be opened |
-| Lawlor: mix stop-and-go with flow; what does a miss do | Confirmed |
-| Kerins: lamp discipline; the *World Cup Soccer* goal | Confirmed |
-| *F-14 Tomcat*: first ball save; Flight Insurance | Confirmed |
-| Ted Zale: zipper flippers on *Bazaar* (1966) | Confirmed |
-| Italian bottom: *Bank-A-Ball* (1965); named for foreign demand | Partly (sources corrected) |
-| Gottlieb chimes for 10, 100 and 1,000 points | Confirmed |
-| Visual Pinball: nudge as cabinet motion | Confirmed |
-| *Creature in the Well*: rally too chaotic, possession added | Confirmed |
-| Mario Kart 8 item odds by distance from the leader | Confirmed |
-| Adams: impeccable physics; fixed view of three-fourths of the table | Confirmed |
-| *Black Knight 2000*: locked balls can be stolen | Confirmed |
-| *Ultimate Chicken Horse*: scoring rebuilt so last place can catch up | Confirmed |
-| *NBA Fastbreak*: linked machines, unlimited balls, timed | Confirmed |
+| Claim                                                                | Result                              |
+| -------------------------------------------------------------------- | ----------------------------------- |
+| _Joust_: head to head, own flippers only, 30 s multiball finale      | Confirmed (target reset: not found) |
+| Kineticist lists nine head-to-head machines, 1953 to 2026            | Confirmed                           |
+| Pinside operator and player quotes on head-to-head machines          | Could not be opened                 |
+| Lawlor: mix stop-and-go with flow; what does a miss do               | Confirmed                           |
+| Kerins: lamp discipline; the _World Cup Soccer_ goal                 | Confirmed                           |
+| _F-14 Tomcat_: first ball save; Flight Insurance                     | Confirmed                           |
+| Ted Zale: zipper flippers on _Bazaar_ (1966)                         | Confirmed                           |
+| Italian bottom: _Bank-A-Ball_ (1965); named for foreign demand       | Partly (sources corrected)          |
+| Gottlieb chimes for 10, 100 and 1,000 points                         | Confirmed                           |
+| Visual Pinball: nudge as cabinet motion                              | Confirmed                           |
+| _Creature in the Well_: rally too chaotic, possession added          | Confirmed                           |
+| Mario Kart 8 item odds by distance from the leader                   | Confirmed                           |
+| Adams: impeccable physics; fixed view of three-fourths of the table  | Confirmed                           |
+| _Black Knight 2000_: locked balls can be stolen                      | Confirmed                           |
+| _Ultimate Chicken Horse_: scoring rebuilt so last place can catch up | Confirmed                           |
+| _NBA Fastbreak_: linked machines, unlimited balls, timed             | Confirmed                           |
 
 ## Sources
 
@@ -645,7 +645,7 @@ The main sources opened by the research agents, by topic.
 [Pinball Primer: F-14 Tomcat](https://pinballprimer.org/f14_GRY2O.html) ·
 [Pinball Primer: Black Knight 2000](https://pinballprimer.org/bk2000_GrxPP.html) ·
 [Dead Flip tutorials](https://www.deadflip.com/tutorials) ·
-[Wikipedia: NBA Fastbreak](https://en.wikipedia.org/wiki/NBA_Fastbreak_(pinball)) ·
+[Wikipedia: NBA Fastbreak](<https://en.wikipedia.org/wiki/NBA_Fastbreak_(pinball)>) ·
 [Kineticist: tournament formats](https://www.kineticist.com/news/pinball-tournament-formats)
 
 **Rules.**

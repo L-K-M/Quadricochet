@@ -51,12 +51,12 @@ A seat only gets a new ball when a ball drains at its own corner. Balls
 wander across the open centre into the other row and stay there, so a
 player whose ball left can wait a long time for another.
 
-| Measure (96 player-matches) | Value |
-| --- | --- |
-| Median share of the match with no live ball in the player's corner | 33% |
-| Player-matches with no ball for more than half the match | 21 |
-| Player-matches with no ball for more than 80% of the match | 3 |
-| Player-matches with a scoring drought longer than 30 seconds | 60 |
+| Measure (96 player-matches)                                        | Value |
+| ------------------------------------------------------------------ | ----- |
+| Median share of the match with no live ball in the player's corner | 33%   |
+| Player-matches with no ball for more than half the match           | 21    |
+| Player-matches with no ball for more than 80% of the match         | 3     |
+| Player-matches with a scoring drought longer than 30 seconds       | 60    |
 
 In one Jade Jaguar run both top-row players' balls crossed to the bottom row
 within seconds of the opening launch and never came back: those two players
@@ -83,16 +83,16 @@ line is in nobody's corner.
 
 ### 3. The rules are flat: shooting is barely better than bouncing
 
-| Source of points, all 24 matches | Share |
-| --- | --- |
-| Pop bumpers, slingshots and kickbacks (passive) | 42% |
-| Spinners | 15% |
-| Drop targets, banks and standups | 23% |
-| Scoops and saucers | 10% |
-| Adventure jackpots | 5% |
-| Attack drains | 3% |
-| Captive balls, lanes and kickbacks | 1.5% |
-| Ramps | 0.5% |
+| Source of points, all 24 matches                | Share |
+| ----------------------------------------------- | ----- |
+| Pop bumpers, slingshots and kickbacks (passive) | 42%   |
+| Spinners                                        | 15%   |
+| Drop targets, banks and standups                | 23%   |
+| Scoops and saucers                              | 10%   |
+| Adventure jackpots                              | 5%    |
+| Attack drains                                   | 3%    |
+| Captive balls and lanes                         | 1.3%  |
+| Ramps                                           | 0.5%  |
 
 The ramps, the most beautiful hardware on the table, earn half a percent.
 There is no skill shot, no combo, no bonus or multiplier, no lit-shot
