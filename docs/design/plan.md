@@ -9,7 +9,7 @@ the telemetry harness and with people.
 **Four corners. One machine. Everything you build, someone else can take.**
 
 Each player has a complete, lively pinball game in their corner: a skill
-shot after every drain, shots that light up and pay more, combos, a bonus that
+shot after a drain, shots that light up and pay more, combos, a bonus that
 grows with every good shot, multiball that actually happens and pays
 jackpots. Everything a player builds is at stake: drain, and the player who
 sent the ball takes your bonus. In the middle of the table a shared pot
@@ -237,7 +237,7 @@ See 2.6. The physical lock is a shared object, as on *Black Knight 2000*.
 
 | Time | Phase | What changes |
 | --- | --- | --- |
-| 3:00 to 2:30 | Opening | The pot starts; every serve after the opening launches lights a skill shot |
+| 3:00 to 2:30 | Opening | The pot starts; skill shots light on drain returns (2.2) |
 | 2:30 to 0:30 | Middle | Normal play; the pot grows |
 | 0:30 to 0:00 | **Last call** | A bell; all scoring ×2; the pot grows twice as fast; ball saves last 10 seconds instead of 5; the timer plate turns red and the rosette chases; the last ten seconds count down on the bell |
 | 0:00 | **Bonus count** | Each player's unbanked bonus × multiplier counts into their score, lowest score first, on the chimes; the ranking updates live; then the winner, with the knocker |
@@ -319,9 +319,10 @@ These are worth doing after the above is measured and played:
 ## Telemetry targets
 
 Measured by `scripts/godot.sh telemetry` over four computer players, three
-matches per table, before and after each change. "Now" is the committed tool
-on `main` at `8dd061b`; the review's figures came from an earlier version of
-the harness and differ by a point or two.
+matches per table, before and after each change. "Now" is this pull
+request's tool run on the game as of `main` at `8dd061b` (the tool adds no
+game code); the review's figures came from an earlier version of the
+harness and differ by a point or two.
 
 | Measure | Now | Target |
 | --- | --- | --- |
