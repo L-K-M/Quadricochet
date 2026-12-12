@@ -11,7 +11,8 @@ findings in [research.md](research.md). The fixes are in [plan.md](plan.md).
   It recorded every score, drain, flipper strike, recovery, lock event and
   ball position. The repository keeps a trimmed version as
   `godot/tools/telemetry.gd` (scores, drains, recoveries, multiballs,
-  adventures and sampled ball positions); the extra logging of the eight
+  adventures, and the empty-corner shares and crossings it works out from
+  sampled ball positions); the extra logging of the eight
   extended matches was a one-off and is not committed.
 - **Play and screenshots** of the lobby and matches at the Steam Deck's
   1280x800.
@@ -106,8 +107,9 @@ tables produced none in three matches.
 
 **Zero multiballs in 32 matches.** Locks were lit 28 times and saucers
 caught 42 balls in the eight logged matches, but a multiball needs two
-captures at the same lit corner inside a 20-second window while two other
-balls roll free. Three tables never lit a lock at all, because their lock
+captures at the same lit corner, the second within 12 seconds of the first
+(the first ball is ejected after that) and inside the 20-second window,
+while two other balls roll free. Three tables never lit a lock at all, because their lock
 lights from a feature (glyph lanes, rivet line) the players almost never
 complete. The game's biggest moment is effectively unreachable.
 

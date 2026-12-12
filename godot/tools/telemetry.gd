@@ -36,6 +36,10 @@ func _run() -> void:
 		if arg.begins_with("--tables="):
 			for id in arg.get_slice("=", 1).split(",", false):
 				ids.append(StringName(id))
+			if ids.is_empty():
+				push_error("--tables= names no table")
+				quit(2)
+				return
 		elif arg.begins_with("--matches="):
 			matches = maxi(1, int(arg.get_slice("=", 1)))
 		elif arg == "--json":

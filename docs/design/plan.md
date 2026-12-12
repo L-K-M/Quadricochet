@@ -70,8 +70,8 @@ A seat whose corner and shooter lane have had no ball for **4 seconds**, and
 that has no ball returning to it, is served a ball up its own shooter by the
 ball feeder under the apron (an extra token, as multiball balls are). Extras
 retire when they drain; base balls behave as now. The eight-ball cap holds.
-Service is announced on the apron ("SERVICE BALL") so it never looks like a
-ball appearing from nowhere. It is a fifth serve reason in PLAN.md 2.5's
+Service is announced at the shooter ("New ball") so it never looks like a
+ball appearing from nowhere. It is a fifth serve reason in PLAN.md 2.6's
 terms: the ball belongs to the served seat (its controller from the start,
 so it scores) and is not attack-eligible until a flipper strikes it.
 
@@ -101,13 +101,15 @@ Flashing stays at or under three flashes a second per region.
 
 ### 2.2 Skill shot
 
-After every serve the corner lights one of its skill shots (fast blink),
-rotating each serve. The first major-shot switch the ball reaches within
-**4 seconds** of leaving the shooter gate decides it: the lit one pays
-**SKILL SHOT 2,500** and advances the bonus multiplier; any other pays
-nothing extra. Each table's skill shots are those a plunge can reach, found
-by a plunger-strength sweep in the headless tests, which also gives computer
-players their plunge for each.
+A plunger-strength sweep (eleven strengths on every table) found that on
+five of the eight tables a plunge at any strength reaches only bumpers and
+slings in its first four seconds, so a plunge skill shot would need new
+hardware (skill lanes at the top of each row). The skill shot is an aimed
+shot instead: when a served ball leaves its lane, one of the corner's major
+shots is lit for that player (fast blink) for **10 seconds**, rotating each
+serve. Making it pays **SKILL SHOT 2,500** and advances the bonus
+multiplier. Automatic opening launches light none, and neither does a ball
+returned by the ball save.
 
 ### 2.3 Bonus, multiplier and the stake
 
@@ -129,7 +131,9 @@ players their plunge for each.
   ball comes straight back up your shooter, nothing is lost, and the apron
   lights SHOOT AGAIN (*F-14 Tomcat*'s Flight Insurance). A saved ball is the
   same ball, not a new serve: it lights no new skill shot and has no ball
-  save of its own, so draining on purpose never pays.
+  save of its own, so a quick drain cannot farm skill shots. Any later
+  drain, on purpose or not, costs the bonus and multiplier, and the next
+  serve's skill shot still has to be aimed and made.
 
 ### 2.4 Combos
 
@@ -151,8 +155,10 @@ the others, the pop bumpers.
   feature almost never completes get a reachable one (measured: no table may
   light its locks less than twice a match).
 - **The first capture holds** until multiball or until the lock window
-  ends, lengthened from PLAN.md 2.5's 20 seconds to 30 (recorded in PLAN.md
-  section 0 when it lands); the second capture starts multiball. Admission still requires two
+  ends. The window is lengthened from PLAN.md 2.5's 20 seconds to 30 and
+  the 12-second first-ball hold is dropped, since it is the deadline that
+  binds today (recorded in PLAN.md section 0 when it lands). The second
+  capture starts multiball. Admission still requires two
   other free balls.
 - **During multiball** every major shot by the multiball's owner scores a
   **JACKPOT**: 2,500, then +1,000 for each one collected (fast blink on every
@@ -216,7 +222,7 @@ See 2.6. The physical lock is a shared object, as on *Black Knight 2000*.
 
 | Time | Phase | What changes |
 | --- | --- | --- |
-| 3:00 to 2:30 | Opening | Skill shots on every opening launch; the pot starts |
+| 3:00 to 2:30 | Opening | The pot starts; every serve after the opening launches lights a skill shot |
 | 2:30 to 0:30 | Middle | Normal play; the pot grows |
 | 0:30 to 0:00 | **Last call** | A bell; all scoring ×2; the pot grows twice as fast; every serve has ball save; the timer plate turns red and the rosette chases; the last ten seconds count down on the bell |
 | 0:00 | **Bonus count** | Each player's unbanked bonus × multiplier counts into their score, lowest score first, on the chimes; the ranking updates live; then the winner, with the knocker |
@@ -310,7 +316,7 @@ the harness and differ by a point or two.
 | Multiballs per match | 0 | 1 or more on every table |
 | Adventure completions per match | 0.4 | 2 or more on every table |
 | Share of points from bumpers, slings and kickbacks | 42% | under 25% |
-| Share of points from attacks and steals | 3% | 15% or more |
+| Share of points from interaction (attacks, steals, revenge, bounty, lock tolls) | 3% | 15% or more |
 | Player-matches with a negative final score | 26% (25 of 96) | none (scores cannot fall) |
 | Player-matches with a 30 s scoring drought | 64% | under 10% |
 
