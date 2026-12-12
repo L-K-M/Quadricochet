@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Test and export the Godot build.
 #
-#   scripts/godot.sh test     headless rules and physics tests
-#   scripts/godot.sh export   Steam Deck build: godot/build/linux/quadricochet.x86_64
-#   scripts/godot.sh          both
+#   scripts/godot.sh test       headless rules and physics tests
+#   scripts/godot.sh export     Steam Deck build: godot/build/linux/quadricochet.x86_64
+#   scripts/godot.sh telemetry  four-computer matches measured against the
+#                               targets in docs/design/plan.md; options after
+#                               it pass through, such as --tables=a,b
+#                               --matches=3 --json
+#   scripts/godot.sh            test and export
 #
 # Set GODOT to the Godot 4.7.2 binary if it is not on PATH. Exporting needs
 # the matching export templates installed.
@@ -30,6 +34,10 @@ run_tests() {
 	"$GODOT" --headless --path "$project" -s tests/run_tests.gd --fixed-fps 480
 }
 
+run_telemetry() {
+	"$GODOT" --headless --path "$project" -s tools/telemetry.gd --fixed-fps 480 -- "$@"
+}
+
 run_export() {
 	local out="$project/build/linux/quadricochet.x86_64"
 	mkdir -p "$(dirname "$out")"
@@ -45,9 +53,13 @@ run_export() {
 case "$mode" in
 	test) run_tests ;;
 	export) run_export ;;
+	telemetry)
+		shift
+		run_telemetry "$@"
+		;;
 	all) run_tests && run_export ;;
 	*)
-		echo "usage: scripts/godot.sh [test|export|all]" >&2
+		echo "usage: scripts/godot.sh [test|export|telemetry|all]" >&2
 		exit 2
 		;;
 esac

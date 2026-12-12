@@ -50,13 +50,16 @@ The lobby shows four straight tables above four diagonal ones. Left and Right cy
 - The stem crest followed by the RETURN exit or the opposite track's arrival switch awards 750 once to the ball's controller. The local bend and exit switches still run the Salvage beacon. Both routes count for adventures, Score Attack and the Colossus up-post.
 - Level troughs avoid banking slow balls against the inner wall. The floors overlap at one height in the cup. Jolt penetration slop is 0.5 mm to keep balls from sinking into the floor, and the shooter gate leaves 5 mm at either end to swing freely. The 200 ms and paired defensive save gates remain unmeasured.
 
+**Making it fun, decided 2026-12-12.** A review of the port found that it was neither a good pinball game for each player nor a game in which the players affect each other, and that players spent about a third of each match without a ball. [docs/design/research.md](docs/design/research.md) records the research into what makes pinball and four-player games fun, [docs/design/review.md](docs/design/review.md) the measured findings, and [docs/design/plan.md](docs/design/plan.md) the plan: no player waits for a ball, a complete game in every corner (skill shots, combos, a bonus that drains can lose and attackers can take, reachable multiball with jackpots), a shared pot, a three-act match with a last call and an end-of-match bonus count, one lamp language, chimes by magnitude, and computer players that aim. That plan's rule changes override §2 where they land; each is recorded here as it is merged. `scripts/godot.sh telemetry` measures every change against the plan's targets.
+
 **Remaining, in order.**
 
-1. A physical saucer cup.
-2. Mechanical ball search with visible coils and gates before service recovery (§2.6).
-3. Settings: remapping, volumes, computer difficulty, quality presets.
-4. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.
-5. Retire the web build: remove the TypeScript sources, npm tooling and web CI.
+1. The work in [docs/design/plan.md](docs/design/plan.md), in its order.
+2. A physical saucer cup.
+3. Mechanical ball search with visible coils and gates before service recovery (§2.6).
+4. Settings: remapping, volumes, computer difficulty, quality presets.
+5. Verification on the Steam Deck itself: frame rate, the built-in controller together with external pads, sleep and resume.
+6. Retire the web build: remove the TypeScript sources, npm tooling and web CI.
 
 **Score Attack.** An optional solo mode starts two balls through one shooter
 and runs for 90 seconds from its automatic opening launch. Every drain returns
