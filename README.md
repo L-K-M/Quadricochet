@@ -16,7 +16,10 @@ The game is being ported to Godot 4.7 in [`godot/`](godot/), with the Steam
 Deck as the primary target; [PLAN.md §0](PLAN.md) records the decision and
 what is left. Run `scripts/godot.sh test` for the headless rules and physics
 tests and `scripts/godot.sh export` for the Linux x86_64 build
-(`godot/build/linux/quadricochet.x86_64`). Open `godot/project.godot` in the
+(`godot/build/linux/quadricochet.x86_64`). `scripts/godot.sh telemetry`
+plays four-computer matches on every table and reports the measures that
+[docs/design/plan.md](docs/design/plan.md), the plan for making the game
+fun, sets targets for. Open `godot/project.godot` in the
 Godot editor to play on a desktop; add `-- --demo` to the command line to
 watch four computer players. Use `-- --table=<id>` to open a specific table.
 
