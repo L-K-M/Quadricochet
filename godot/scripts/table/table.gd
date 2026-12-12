@@ -1018,13 +1018,19 @@ func _build_lane_guide(sx: float) -> void:
 	# because the bottom seat's local s runs the other way.
 	var top_point := Vector2(u, -TableGeometry.ROW_CENTRE - sx * GUIDE_OFFSET)
 	var bottom_point := Vector2(u, -TableGeometry.ROW_CENTRE + sx * GUIDE_OFFSET)
-	rail(top, [join, top_point], palette.steel, 0.008, 0.045, 0.3, palette.rubber)
-	rail(bottom, [join, bottom_point], palette.steel, 0.008, 0.045, 0.3, palette.rubber)
-	# A post rounds the point; it stays under the plastic.
-	Walls.post(self, L(top, top_point.x, top_point.y), 0.004, 0.04, palette.steel, palette.rubber)
+	# Where a bumper stands on the point (straight Jade Jaguar), the rails,
+	# plastic and solid stop short of its cap; its body closes the point.
+	var inset := design.lane_guide_cap_inset()
+	var top_end := top_point + (join - top_point).normalized() * inset
+	var bottom_end := bottom_point + (join - bottom_point).normalized() * inset
+	rail(top, [join, top_end], palette.steel, 0.008, 0.045, 0.3, palette.rubber)
+	rail(bottom, [join, bottom_end], palette.steel, 0.008, 0.045, 0.3, palette.rubber)
+	if inset == 0.0:
+		# A post rounds the point; it stays under the plastic.
+		Walls.post(self, L(top, top_point.x, top_point.y), 0.004, 0.04, palette.steel, palette.rubber)
 	var tip := L(top, top_point.x, top_point.y)
 	var base := (L(top, join.x, join.y) + L(bottom, join.x, join.y)) * 0.5
-	tip += (base - tip).normalized() * design.lane_guide_cap_inset()
+	tip += (base - tip).normalized() * inset
 	var outline: Array[Vector2] = [tip, L(top, join.x, join.y), L(bottom, join.x, join.y)]
 	var mid := (outline[0] + outline[1] + outline[2]) / 3.0
 	var frame := on_surface(mid, 0.046)
@@ -1034,7 +1040,10 @@ func _build_lane_guide(sx: float) -> void:
 		local.append(Vector2(l.x, l.z))
 	add_mesh(MeshKit.extrude(local, 0.002, 0.0), frame, palette.cream_plastic)
 	var bottom_join := TableGeometry.world_to_local(top, L(bottom, join.x, join.y))
-	fill(top, [top_point, join, bottom_join], 0.045)
+	var solid: Array[Vector2] = [top_end, join, bottom_join]
+	if inset > 0.0:
+		solid.append(TableGeometry.world_to_local(top, L(bottom, bottom_end.x, bottom_end.y)))
+	fill(top, solid, 0.045)
 
 
 ## World xz of the lane guide's point at end `sx` (-1 left, 1 right).

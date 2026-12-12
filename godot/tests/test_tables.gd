@@ -41,6 +41,14 @@ func _play_quiet() -> Array[Vector2]:
 	return recovered
 
 
+## A resting-ball test's ball. It retires when it drains instead of coming
+## back up a shooter into a later measurement.
+func _test_ball(at: Vector3) -> Ball:
+	var ball := spawn_ball(at)
+	ball.extra = true
+	return ball
+
+
 func test_every_table_keeps_the_cabinet_contract() -> void:
 	var ids := {}
 	for design in Designs.all():
@@ -123,7 +131,7 @@ func test_computers_keep_every_ball_on_every_table() -> void:
 func test_no_corner_spot_traps_a_resting_ball() -> void:
 	for design in Designs.all():
 		_build(design)
-		_play()
+		var recovered := _play_quiet()
 		var trapped: Array[String] = []
 		var spots: Array[Vector2] = []
 		var u := 0.40
@@ -143,7 +151,7 @@ func test_no_corner_spot_traps_a_resting_ball() -> void:
 				at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
 				if not _clear(at):
 					continue
-				balls[spawn_ball(at)] = l
+				balls[_test_ball(at)] = l
 			await step(1.0)
 			var path := {}
 			var last := {}
@@ -174,6 +182,7 @@ func test_no_corner_spot_traps_a_resting_ball() -> void:
 				table.saucers[seat].reset()
 			batch += 1
 		check(trapped.is_empty(), "%s: balls rest at %s" % [design.id(), ", ".join(trapped)])
+		check(recovered.is_empty(), "%s: stuck balls were recovered at %s" % [design.id(), recovered])
 		await _release()
 
 
@@ -198,7 +207,7 @@ func test_no_ball_rests_between_the_shooter_lanes() -> void:
 					var at := TableGeometry.surface_point(p)
 					at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
 					if _clear(at):
-						balls[spawn_ball(at)] = p
+						balls[_test_ball(at)] = p
 			check(not balls.is_empty(), "%s: balls placed between the lanes" % design.id())
 			await step(1.5)
 			var path := {}
@@ -240,7 +249,7 @@ func test_no_ball_rests_on_a_lane_gate() -> void:
 		var at := TableGeometry.local_point(1, l.x, l.y)
 		at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
 		check(_clear(at), "%s: the spot above the gate is open" % design.id())
-		var ball := spawn_ball(at)
+		var ball := _test_ball(at)
 		await step(1.5)
 		if not is_instance_valid(ball):
 			await _release()
@@ -298,7 +307,7 @@ func test_no_ball_rests_behind_the_idol_stone() -> void:
 			var at := TableGeometry.local_point(1, l.x, l.y)
 			at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
 			check(_clear(at), "%s: the spot %s is open" % [design.id(), l])
-			balls[spawn_ball(at)] = l
+			balls[_test_ball(at)] = l
 			await step(0.05)
 		await step(4.0)
 		var last := {}

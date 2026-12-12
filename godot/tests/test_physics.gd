@@ -164,14 +164,13 @@ func test_a_ball_flying_over_the_apron_is_not_a_drain() -> void:
 func test_balls_along_the_cabinet_edge_return_to_the_playfield() -> void:
 	for design in Designs.all():
 		# A slow ball beside the pivot and a rolling arrival from uphill.
-		# Ravenhollow's outer guide fills the edge from its pivot at 0.50
-		# up, so its ball starts just below.
-		await _check_edge_return(design, 0.47 if design is ManorDesign else 0.52, 0.0)
+		# Ravenhollow's and Iron Colossus's outer guides fill the edge
+		# beside their pivots, so their balls start just below.
+		var guarded := design is ManorDesign or design is ColossusDesign
+		await _check_edge_return(design, 0.47 if guarded else 0.52, 0.0)
 		# Jade Jaguar's idol stone housing fills the edge from 0.70 to 0.84;
 		# its deflector must turn the arrival in from above it.
 		await _check_edge_return(design, 0.90 if design is JaguarDesign else 0.72, 0.35)
-		if design is ColossusDesign:
-			await _check_edge_return(design, 0.46, 0.0)
 
 
 func _check_edge_return(design: TableDesign, u: float, speed: float) -> void:
@@ -184,6 +183,7 @@ func _check_edge_return(design: TableDesign, u: float, speed: float) -> void:
 		var down := TableGeometry.inward(seat) * -speed
 		var at := TableGeometry.local_point(seat, u, edge)
 		at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.006
+		check(_open(at), "%s seat %d: the ball starts clear of the table at u %.2f" % [design.id(), seat, u])
 		balls[seat] = spawn_ball(at, Vector3(down.x, 0.0, down.y))
 	for i in int(2.0 * Engine.physics_ticks_per_second):
 		await tree.physics_frame
@@ -200,6 +200,17 @@ func _check_edge_return(design: TableDesign, u: float, speed: float) -> void:
 		check(returned.has(seat), "%s seat %d returned from u %.2f in reach of the flippers" % [design.id(), seat, u])
 	cleanup()
 	await tree.process_frame
+
+
+## True when a ball at `at` overlaps nothing by more than 2 mm (it may
+## start touching the wall it runs along).
+func _open(at: Vector3) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = TableGeometry.BALL_RADIUS - 0.002
+	query.shape = shape
+	query.transform = Transform3D(Basis(), at)
+	return world.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func test_a_ball_from_the_field_cannot_roll_back_into_the_shooter_lane() -> void:
