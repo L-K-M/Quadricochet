@@ -53,6 +53,16 @@ const DOME_SINK := 0.032
 ## Index of the fork in each corner ramp's centreline.
 const RAMP_FORK := 8
 const LANE_ARC_RADIUS := 0.09
+## The lane guide between each pair of exit arcs (see _build_lane_guide):
+## how far uphill of the arcs' noses its point reaches, how far its point
+## sits off the mirror line, and where each face meets its arc, in radians
+## past the arc's nose.
+const GUIDE_REACH := 0.08
+const GUIDE_OFFSET := 0.006
+const GUIDE_JOIN := -0.15
+## A ball on the banked edge has its centre at EDGE_BANK_RISE plus its
+## radius; the outer flipper guides stand a few millimetres above that.
+const OUTER_GUIDE_H := Playfield.EDGE_BANK_RISE + TableGeometry.BALL_RADIUS + 0.006
 ## Centres of the enamel legends on the top and bottom bands, out toward
 ## the ends so the overlay's timer and rail readouts have the middle.
 const PLATE_TOP_X := -0.74
@@ -140,6 +150,40 @@ func rail(seat: int, pts: Array, material: Material, thickness := WALL_T, height
 	if sleeve:
 		for i in world.size() - 1:
 			Walls.tube(self, world[i], world[i + 1], thickness * 0.75, height - 0.002, sleeve)
+
+
+## A solid block standing on the playfield over the seat-local convex
+## polygon `pts`, `height` tall, so no ball can enter or rest in the space
+## it fills. Returns the body.
+func fill(seat: int, pts: Array, height: float) -> StaticBody3D:
+	var solid := StaticBody3D.new()
+	solid.physics_material_override = PhysicsMaterial.new()
+	solid.physics_material_override.bounce = 0.3
+	var points := PackedVector3Array()
+	for p: Vector2 in pts:
+		var w := L(seat, p.x, p.y)
+		points.append(TableGeometry.surface_point(w, -0.004))
+		points.append(TableGeometry.surface_point(w, height))
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	solid.add_child(collider)
+	add_child(solid)
+	return solid
+
+
+## A guide from the cabinet wall onto an outer-wall upper flipper. Rails
+## stand on the plain surface, but the banked edge rises up to
+## Playfield.EDGE_BANK_RISE beside the wall, and a ball riding up the bank
+## used to settle on a low rail's top against the wall. This guide stands
+## OUTER_GUIDE_H tall, so a ball rolling on the bank meets its face below
+## the top, and the space behind it is solid. It stays under the return
+## ramps that pass over it on Midnight Salvage.
+func add_outer_guide(seat: int, top: Vector2, bottom: Vector2) -> void:
+	rail(seat, [top, bottom], palette.chrome, 0.006, OUTER_GUIDE_H)
+	var wall_s := -TableGeometry.ROW_HALF
+	fill(seat, [top, bottom, Vector2(bottom.x, wall_s), Vector2(top.x, wall_s)], OUTER_GUIDE_H)
 
 
 func add_mesh(mesh: Mesh, at: Transform3D, material: Material) -> MeshInstance3D:
@@ -425,8 +469,8 @@ func _build_shooter(seat: int) -> void:
 	rail(seat, [Vector2(rest_tip.x - 0.06, lane_s - 0.03), Vector2(rest_tip.x - 0.06, lane_s + 0.03)],
 		palette.steel, 0.01, 0.04)
 	# Exit arc at the top of the lane turns the ball back across its row.
-	var centre := Vector2(lane_top, lane_s - lane_radius)
-	var outer_r := lane_radius + TableGeometry.LANE_WIDTH * 0.5 + 0.003
+	var centre := _exit_arc_centre()
+	var outer_r := _exit_arc_radius()
 	var pts := []
 	for i in 15:
 		var t := PI * 0.5 - PI * 0.62 * float(i) / 14.0
@@ -931,6 +975,85 @@ func _build_centre() -> void:
 		Walls.segment(self, a, b, TableGeometry.DIVIDER_THICKNESS, 0.045, palette.chrome, 0.3)
 		# A slim end post: a fat one would catch balls leaving the lanes.
 		Walls.post(self, b, 0.003, 0.045, palette.chrome, palette.rubber)
+		_build_lane_guide(sx)
+
+
+## The highest pocket-local u at which hardware may meet the field side of
+## a shooter lane. Above it the lane's one-way gate sheds a ball that rolls
+## back down the exit arc into the field, and that way out must stay open.
+func lane_side_top() -> float:
+	return lane_top - 0.06 - 0.02
+
+
+## Pocket-local centre of a shooter lane's exit arc.
+func _exit_arc_centre() -> Vector2:
+	var lane_s := TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH * 0.5
+	return Vector2(lane_top, lane_s - lane_radius)
+
+
+## Radius of the centreline of a shooter lane's outer exit-arc rail. The
+## arc's top touches the mirror line, where it meets its partner's.
+func _exit_arc_radius() -> float:
+	return lane_radius + TableGeometry.LANE_WIDTH * 0.5 + 0.003
+
+
+## The paired lanes' exit arcs curve apart from the mirror line and leave a
+## V between them that opens uphill: a funnel that caught every ball rolling
+## down near the centre line and held it there until the stuck-ball service
+## lifted it out. A wedge-shaped lane guide fills the V. Its faces meet the
+## arcs just past their noses, where the arcs already shed a ball back into
+## a row, so no pocket is left between face and arc. Its point sits a little
+## off the mirror line, toward the bottom row at the left end and the top row
+## at the right, so a ball rolling straight down the line cannot balance on
+## it and neither row is favoured. The wedge is solid under its plastic, so a
+## ball that hops over a rail has nowhere to fall. A design may stand a pop
+## bumper on the point (straight Jade Jaguar does); the plastic then stops
+## short of it by TableDesign.lane_guide_cap_inset().
+func _build_lane_guide(sx: float) -> void:
+	var top := 1 if sx < 0.0 else 2
+	var bottom := 4 if sx < 0.0 else 3
+	var join := _exit_arc_centre() + Vector2(cos(GUIDE_JOIN), sin(GUIDE_JOIN)) * _exit_arc_radius()
+	var u := _lane_guide_u()
+	# The point in each seat's local terms. Both name the same world point
+	# because the bottom seat's local s runs the other way.
+	var top_point := Vector2(u, -TableGeometry.ROW_CENTRE - sx * GUIDE_OFFSET)
+	var bottom_point := Vector2(u, -TableGeometry.ROW_CENTRE + sx * GUIDE_OFFSET)
+	# Where a bumper stands on the point (straight Jade Jaguar), the rails,
+	# plastic and solid stop short of its cap; its body closes the point.
+	var inset := design.lane_guide_cap_inset()
+	var top_end := top_point + (join - top_point).normalized() * inset
+	var bottom_end := bottom_point + (join - bottom_point).normalized() * inset
+	rail(top, [join, top_end], palette.steel, 0.008, 0.045, 0.3, palette.rubber)
+	rail(bottom, [join, bottom_end], palette.steel, 0.008, 0.045, 0.3, palette.rubber)
+	if inset == 0.0:
+		# A post rounds the point; it stays under the plastic.
+		Walls.post(self, L(top, top_point.x, top_point.y), 0.004, 0.04, palette.steel, palette.rubber)
+	var tip := L(top, top_point.x, top_point.y)
+	var base := (L(top, join.x, join.y) + L(bottom, join.x, join.y)) * 0.5
+	tip += (base - tip).normalized() * inset
+	var outline: Array[Vector2] = [tip, L(top, join.x, join.y), L(bottom, join.x, join.y)]
+	var mid := (outline[0] + outline[1] + outline[2]) / 3.0
+	var frame := on_surface(mid, 0.046)
+	var local := PackedVector2Array()
+	for p: Vector2 in outline:
+		var l := frame.affine_inverse() * TableGeometry.surface_point(p, 0.046)
+		local.append(Vector2(l.x, l.z))
+	add_mesh(MeshKit.extrude(local, 0.002, 0.0), frame, palette.cream_plastic)
+	var bottom_join := TableGeometry.world_to_local(top, L(bottom, join.x, join.y))
+	var solid: Array[Vector2] = [top_end, join, bottom_join]
+	if inset > 0.0:
+		solid.append(TableGeometry.world_to_local(top, L(bottom, bottom_end.x, bottom_end.y)))
+	fill(top, solid, 0.045)
+
+
+## World xz of the lane guide's point at end `sx` (-1 left, 1 right).
+func lane_guide_tip(sx: float) -> Vector2:
+	var top := 1 if sx < 0.0 else 2
+	return L(top, _lane_guide_u(), -TableGeometry.ROW_CENTRE - sx * GUIDE_OFFSET)
+
+
+func _lane_guide_u() -> float:
+	return lane_top + _exit_arc_radius() + GUIDE_REACH
 
 
 ## Local pocket coordinates of a ball in its quadrant, for drain checks.

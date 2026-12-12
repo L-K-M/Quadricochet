@@ -28,6 +28,27 @@ func _play() -> void:
 	game._opening_next = game.opening_order.size()
 
 
+## Play for the resting-ball tests: practice rules serve no extra balls into
+## the field, and every stuck-ball recovery is recorded, so a ball lifted
+## out of a trap before the test measures it still fails the test.
+func _play_quiet() -> Array[Vector2]:
+	game.rules = MatchRules.new(MatchRules.Mode.PRACTICE, table.design.rules)
+	game.state = Game.State.PLAYING
+	game._opening_next = game.opening_order.size()
+	var recovered: Array[Vector2] = []
+	game.recovered.connect(func(seat: int, at: Vector3) -> void:
+		recovered.append(TableGeometry.world_to_local(seat, Vector2(at.x, at.z))))
+	return recovered
+
+
+## A resting-ball test's ball. It retires when it drains instead of coming
+## back up a shooter into a later measurement.
+func _test_ball(at: Vector3) -> Ball:
+	var ball := spawn_ball(at)
+	ball.extra = true
+	return ball
+
+
 func test_every_table_keeps_the_cabinet_contract() -> void:
 	var ids := {}
 	for design in Designs.all():
@@ -110,7 +131,7 @@ func test_computers_keep_every_ball_on_every_table() -> void:
 func test_no_corner_spot_traps_a_resting_ball() -> void:
 	for design in Designs.all():
 		_build(design)
-		_play()
+		var recovered := _play_quiet()
 		var trapped: Array[String] = []
 		var spots: Array[Vector2] = []
 		var u := 0.40
@@ -130,7 +151,7 @@ func test_no_corner_spot_traps_a_resting_ball() -> void:
 				at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
 				if not _clear(at):
 					continue
-				balls[spawn_ball(at)] = l
+				balls[_test_ball(at)] = l
 			await step(1.0)
 			var path := {}
 			var last := {}
@@ -161,14 +182,166 @@ func test_no_corner_spot_traps_a_resting_ball() -> void:
 				table.saucers[seat].reset()
 			batch += 1
 		check(trapped.is_empty(), "%s: balls rest at %s" % [design.id(), ", ".join(trapped)])
+		check(recovered.is_empty(), "%s: stuck balls were recovered at %s" % [design.id(), recovered])
+		await _release()
+
+
+## The paired shooter lanes meet on the table's mirror line (z = 0) and
+## their exit arcs curve apart uphill of it. A ball rolling down near that
+## line must be turned into a row, not come to rest between the lanes: the
+## table is symmetric and the simulation deterministic, so nothing would ever
+## tip a resting ball off.
+func test_no_ball_rests_between_the_shooter_lanes() -> void:
+	# Waves of (distance uphill of where the lanes' arcs meet, z offset).
+	# Balls in one wave start far enough apart not to meet.
+	var waves := [[Vector2(0.22, 0.0), Vector2(0.30, 0.0)], [Vector2(0.25, 0.06), Vector2(0.25, -0.06)]]
+	for design in Designs.all():
+		_build(design)
+		var recovered := _play_quiet()
+		var cusp_x := TableGeometry.HALF_WIDTH - TableGeometry.POCKET_INSET - table.lane_top
+		for wave: Array in waves:
+			var balls := {}
+			for sx: float in [-1.0, 1.0]:
+				for start: Vector2 in wave:
+					var p := Vector2(sx * (cusp_x - start.x), start.y)
+					var at := TableGeometry.surface_point(p)
+					at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
+					if _clear(at):
+						balls[_test_ball(at)] = p
+			check(not balls.is_empty(), "%s: balls placed between the lanes" % design.id())
+			await step(1.5)
+			var path := {}
+			var last := {}
+			for ball: Variant in balls:
+				if is_instance_valid(ball):
+					path[ball] = 0.0
+					last[ball] = (ball as Ball).global_position
+			for i in int(3.0 * Engine.physics_ticks_per_second):
+				await tree.physics_frame
+				for ball: Variant in path:
+					if is_instance_valid(ball):
+						path[ball] += (ball as Ball).global_position.distance_to(last[ball])
+						last[ball] = (ball as Ball).global_position
+			var resting: Array[String] = []
+			for ball: Variant in path:
+				if not is_instance_valid(ball) or (ball as Ball).is_queued_for_deletion():
+					continue
+				if path[ball] < Game.STUCK_PATH:
+					var from: Vector2 = balls[ball]
+					var at := (ball as Ball).global_position
+					resting.append("from (%.2f, %.2f) at (%.3f, %.3f)" % [from.x, from.y, at.x, at.z])
+				game.balls.erase(ball)
+				game._stuck.erase(ball)
+				(ball as Ball).queue_free()
+			check(resting.is_empty(), "%s: balls rest between the lanes %s" % [design.id(), ", ".join(resting)])
+		check(recovered.is_empty(), "%s: stuck balls were recovered at %s" % [design.id(), recovered])
+		await _release()
+
+
+## A ball that rolls back down a shooter lane's exit arc lands on the lane's
+## one-way gate, which must shed it into the field. On the diagonal tables
+## an upper flipper's guide used to close that way out.
+func test_no_ball_rests_on_a_lane_gate() -> void:
+	for design in Designs.all():
+		_build(design)
+		var recovered := _play_quiet()
+		var l := Vector2(table.lane_top - 0.044, TableGeometry.ROW_HALF + 0.012)
+		var at := TableGeometry.local_point(1, l.x, l.y)
+		at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
+		check(_clear(at), "%s: the spot above the gate is open" % design.id())
+		var ball := _test_ball(at)
+		await step(1.5)
+		if not is_instance_valid(ball):
+			await _release()
+			continue
+		var path := 0.0
+		var last := ball.global_position
+		for i in int(3.0 * Engine.physics_ticks_per_second):
+			await tree.physics_frame
+			if not is_instance_valid(ball):
+				break
+			path += ball.global_position.distance_to(last)
+			last = ball.global_position
+		if is_instance_valid(ball) and not ball.is_queued_for_deletion():
+			var p := TableGeometry.world_to_local(1, Vector2(last.x, last.z))
+			check(path >= Game.STUCK_PATH, "%s: a ball rests above the lane gate at (%.3f, %.3f)" % [design.id(), p.x, p.y])
+		check(recovered.is_empty(), "%s: a stuck ball was recovered at %s" % [design.id(), recovered])
+		await _release()
+
+
+## Midnight Salvage, Iron Colossus and Ravenhollow Manor guide balls from
+## the cabinet wall onto an upper flipper. Telemetry found balls resting on top of Salvage's low
+## guide against the wall, 42 mm above the plain surface where the banked
+## edge rises, after arriving from above. That arrival is hard to stage, so
+## this checks that the places they rested are solid now: a sphere a little
+## smaller than the ball, which fitted there before, no longer does.
+func test_no_ball_fits_on_an_outer_guide() -> void:
+	for design in Designs.all():
+		if not (design is SalvageDesign or design is ColossusDesign or design is ManorDesign):
+			continue
+		_build(design)
+		var pivot_u := 0.53 if design is SalvageDesign else (0.48 if design is ColossusDesign else 0.50)
+		for du: float in [0.013, 0.029]:
+			var l := Vector2(pivot_u + du, -0.303)
+			var at := TableGeometry.local_point(1, l.x, l.y, 0.042)
+			check(not _clear(at, TableGeometry.BALL_RADIUS - 0.003), "%s: a ball fits on the outer guide at %s" % [design.id(), l])
+		await _release()
+
+
+## Pocket depth below which a resting ball is at the flippers, not the
+## idol stone.
+const IDOL_REGION := 0.5
+
+
+## Jade Jaguar's idol stone lane ends near the cabinet wall; balls coming
+## down behind it used to settle slowly between its back wall and the
+## banked edge, too slowly for the grid test above to notice.
+func test_no_ball_rests_behind_the_idol_stone() -> void:
+	for design in Designs.all():
+		if not design is JaguarDesign:
+			continue
+		_build(design)
+		var recovered := _play_quiet()
+		var balls := {}
+		for l: Vector2 in [Vector2(0.80, -0.25), Vector2(0.86, -0.28), Vector2(0.76, -0.21)]:
+			var at := TableGeometry.local_point(1, l.x, l.y)
+			at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
+			check(_clear(at), "%s: the spot %s is open" % [design.id(), l])
+			balls[_test_ball(at)] = l
+			await step(0.05)
+		await step(4.0)
+		var last := {}
+		var path := {}
+		for ball: Variant in balls:
+			if is_instance_valid(ball):
+				last[ball] = (ball as Ball).global_position
+				path[ball] = 0.0
+		for i in int(3.0 * Engine.physics_ticks_per_second):
+			await tree.physics_frame
+			for ball: Variant in path:
+				if is_instance_valid(ball):
+					path[ball] += (ball as Ball).global_position.distance_to(last[ball])
+					last[ball] = (ball as Ball).global_position
+		for ball: Variant in path:
+			if is_instance_valid(ball) and not (ball as Ball).is_queued_for_deletion():
+				var at := (ball as Ball).global_position
+				var l := TableGeometry.world_to_local(1, Vector2(at.x, at.z))
+				# Balls that reach the flippers together can wedge across the
+				# gap between them, where a flip frees them; only a rest up by
+				# the stone is the trap this test is about.
+				if l.x < IDOL_REGION:
+					continue
+				check(path[ball] >= Game.STUCK_PATH, "%s: a ball from %s rests at (%.3f, %.3f)" % [design.id(), balls[ball], l.x, l.y])
+		var by_stone := recovered.filter(func(at: Vector2) -> bool: return at.x >= IDOL_REGION)
+		check(by_stone.is_empty(), "%s: a stuck ball was recovered by the stone at %s" % [design.id(), by_stone])
 		await _release()
 
 
 ## True when a ball placed at `at` overlaps nothing on the table.
-func _clear(at: Vector3) -> bool:
+func _clear(at: Vector3, radius := TableGeometry.BALL_RADIUS + 0.001) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var shape := SphereShape3D.new()
-	shape.radius = TableGeometry.BALL_RADIUS + 0.001
+	shape.radius = radius
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, at)
 	query.collision_mask = 1

@@ -11,6 +11,8 @@ signal scored(seat: int, points: int, reason: StringName, at: Vector3)
 ## at `seat`'s shooter.
 signal recovered(seat: int, at: Vector3)
 signal drained(seat: int, at: Vector3)
+## A seat left without a ball was served one up its shooter.
+signal served(seat: int)
 signal multiball(seat: int)
 ## Forwarded from MatchRules when a physical owned shot completes one of
 ## the table's adventure beats. `final` marks the jackpot beat.
@@ -23,6 +25,9 @@ const COUNTDOWN := 3.0
 const OPENING_STAGGER := 29.0 / 240.0
 ## A served ball waiting in its lane launches itself after this long.
 const SERVE_TIMEOUT := 3.0
+## In a match, a seat with no ball in its corner or lane and none on its way
+## back for this long is served an extra ball (docs/design/plan.md 1.2).
+const SERVICE_WAIT := 4.0
 ## Time a drained ball spends travelling back to its shooter (PLAN.md 2.6).
 const RETURN_DELAY := 2.0
 const SCORE_ATTACK_RETURN_DELAY := 0.75
@@ -71,6 +76,8 @@ var _lane_wait := {}
 ## Balls travelling under an apron back to a shooter: [{ball_seat, timer}].
 var _returning: Array[Dictionary] = []
 var _queued := {1: 0, 2: 0, 3: 0, 4: 0}
+## Seconds each seat has been without a ball, for the ball service.
+var _empty := {1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0}
 var _opening_timer := 0.0
 var _opening_next := 0
 var _stuck := {}
@@ -246,6 +253,7 @@ func _reset_table() -> void:
 	_stuck.clear()
 	_cradle.clear()
 	_queued = {1: 0, 2: 0, 3: 0, 4: 0}
+	_empty = {1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0}
 	if table.routes != null:
 		table.routes.reset()
 	for device in table.devices:
@@ -279,6 +287,7 @@ func _physics_process(delta: float) -> void:
 			_watch_lanes(delta)
 			_watch_drains()
 			_watch_returns(delta)
+			_watch_service(delta)
 			_watch_stuck(delta)
 			_watch_locks(delta)
 			if not _clock_running:
@@ -426,6 +435,37 @@ func _watch_returns(delta: float) -> void:
 			continue
 		_returning.erase(r)
 		_spawn_in_lane(seat, r)
+		# Say "New ball" when the ball is there, not when it was queued.
+		if r.get("service", false):
+			served.emit(seat)
+
+
+## Balls wander into other corners and can stay there, and a locked ball
+## leaves its corner empty, so a match serves an extra ball to any seat that
+## has gone SERVICE_WAIT seconds with none. The ball is the seat's own, as a
+## drained ball's serve is, and retires when it drains, as multiball extras
+## do, so the base balls stay four. Solo modes get no service balls.
+func _watch_service(delta: float) -> void:
+	if solo_seat != 0 or rules.mode != MatchRules.Mode.COMPETITIVE:
+		return
+	var holding := {}
+	for ball in balls:
+		if not ball.freeze:
+			var p := ball.global_position
+			holding[TableGeometry.seat_at(p.x, p.z)] = true
+	for r in _returning:
+		holding[r["seat"]] = true
+	for seat in TableGeometry.SEATS:
+		if holding.has(seat) or _awaiting_opening(seat):
+			_empty[seat] = 0.0
+			continue
+		_empty[seat] += delta
+		# At the ball cap the seat keeps waiting and is served once a ball
+		# drains.
+		if _empty[seat] < SERVICE_WAIT or balls.size() + _returning.size() >= MatchRules.BALL_CAP:
+			continue
+		_empty[seat] = 0.0
+		_returning.append({"seat": seat, "timer": 0.0, "extra": true, "service": true})
 
 
 func _watch_stuck(delta: float) -> void:

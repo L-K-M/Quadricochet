@@ -51,8 +51,8 @@ func build_corner(table: Table, seat: int) -> void:
 	# the flue. Leave room for the cabinet bank to feed it before the outlane.
 	var pivot := Vector2(0.48, -(TableGeometry.ROW_HALF - 0.035))
 	table.add_upper_flipper(seat, pivot, pivot + Vector2(-0.018, 0.068))
-	table.rail(seat, [Vector2(pivot.x + 0.075, -(TableGeometry.ROW_HALF - 0.003)),
-		Vector2(pivot.x + 0.004, pivot.y - 0.006)], palette.chrome, 0.006, 0.03)
+	table.add_outer_guide(seat, Vector2(pivot.x + 0.075, -(TableGeometry.ROW_HALF - 0.003)),
+		Vector2(pivot.x + 0.004, pivot.y - 0.006))
 	# The flue: a long lane up the outer wall with a spinner in its throat.
 	table.rail(seat, [Vector2(FLUE_BOTTOM_U, FLUE_RAIL_S), Vector2(FLUE_TOP_U, FLUE_RAIL_S)],
 		palette.steel, 0.006, 0.035, 0.45, palette.rubber)

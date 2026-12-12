@@ -32,8 +32,8 @@ func build_corner(table: Table, seat: int) -> void:
 	# The gap between the pivot and the wall is narrower than a ball, so a
 	# guide rail closes it and turns a ball rolling down the wall onto the
 	# bat instead of letting it jam there.
-	table.rail(seat, [Vector2(pivot.x + 0.075, -(TableGeometry.ROW_HALF - 0.003)),
-		Vector2(pivot.x + 0.004, pivot.y - 0.006)], table.palette.chrome, 0.006, 0.03)
+	table.add_outer_guide(seat, Vector2(pivot.x + 0.075, -(TableGeometry.ROW_HALF - 0.003)),
+		Vector2(pivot.x + 0.004, pivot.y - 0.006))
 	table.add_return_ramp(seat, RAMP_ENTRY_S, Ramp.Style.SALVAGE_DOCK)
 	# A spinner across the lane just before the ramp entrance.
 	table.add_spinner(seat, Vector2(RAMP_ENTRY_U - 0.045, RAMP_ENTRY_S), Vector2(RAMP_ENTRY_U + 0.1, RAMP_ENTRY_S),
