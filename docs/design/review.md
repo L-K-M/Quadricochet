@@ -5,11 +5,14 @@ findings in [research.md](research.md). The fixes are in [plan.md](plan.md).
 
 ## How it was reviewed
 
-- **Measurement.** A headless telemetry harness (added to the repository as
-  `godot/tools/telemetry.gd`) ran 32 full three-minute matches with four
-  computer players: three on each of the eight tables, plus one more per
-  table with position, lock and centre-traffic logging. It records every
-  score, drain, flipper strike, recovery, lock event and ball position.
+- **Measurement.** A headless telemetry harness ran 32 full three-minute
+  matches with four computer players: three on each of the eight tables,
+  plus one more per table with position, lock and centre-traffic logging.
+  It recorded every score, drain, flipper strike, recovery, lock event and
+  ball position. The repository keeps a trimmed version as
+  `godot/tools/telemetry.gd` (scores, drains, recoveries, multiballs,
+  adventures and sampled ball positions); the extra logging of the eight
+  extended matches was a one-off and is not committed.
 - **Play and screenshots** of the lobby and matches at the Steam Deck's
   1280x800.
 - **Reading the code**: rules (`match_rules.gd`, `table_rules.gd`), the match
@@ -68,11 +71,13 @@ match, and up to 18 per match on the diagonal tables. Each one shows "Ball
 back to ..." and teleports a ball to a shooter. PLAN.md treats any recovery
 as a release-gate failure.
 
-Nearly every one happens at the same place: the end of the divider between
-each pair of shooter lanes, on the table's centre line (z = 0). A ball
-rolling down that line meets the divider's thin end post head on and comes
-to rest balanced against it. The table is mirror-symmetric about that line
-and the simulation is deterministic, so nothing ever tips the ball off.
+Nearly every one happens at the same place: between each pair of shooter
+lanes, on the table's centre line (z = 0). The two lanes run side by side
+along that line, and at their tops their exit arcs curve apart, leaving a V
+between them that opens uphill toward the centre. A ball rolling down within
+about 10 cm of the centre line meets the back of an arc, slides along it into
+the V and wedges there, touching both arcs, about 8 cm uphill of the
+divider's end. Nothing ever moves it: the V holds the ball from both sides.
 These stuck balls are also part of finding 1: a ball parked on the centre
 line is in nobody's corner.
 
@@ -191,7 +196,8 @@ The owner's suspicion is right on both counts, and there is a third cause.
    is private, the centre is decoration and nothing rewards taking a ball
    from someone.
 3. **Players spend a third of the match waiting,** because balls wander off
-   and get stuck on the centre line, and nothing guarantees each seat a ball.
+   and get stuck between the shooter lanes, and nothing guarantees each seat
+   a ball.
 
 None of this is a physics or art problem. The table, the hardware and the
 look are good foundations. What is missing is what the research says turns

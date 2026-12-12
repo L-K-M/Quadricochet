@@ -16,7 +16,7 @@ chosen.
 | --- | --- | --- |
 | [layout-and-flow.md](layout-and-flow.md) | Playfield layout, shot maps, flow, ball control, head-to-head machines | GLM-5.4 |
 | [rules-and-progression.md](rules-and-progression.md) | Rules, scoring, multiball, timed formats, shared-table rules | GLM-5.4 |
-| [presentation-and-feedback.md](presentation-and-feedback.md) | Period art, lamps, sound, toys, digital pinball, game feel | Step 5 |
+| [presentation-and-feedback.md](presentation-and-feedback.md) | Period art, lamps, sound, toys, digital pinball, game feel | Mistral Large 4 |
 | [competitive-design.md](competitive-design.md) | Feedback loops, catch-up, kingmaking, local multiplayer | SWE-2.1 |
 | [multiplayer-pinball.md](multiplayer-pinball.md) | Head-to-head machines, multiplayer video pinball, formats | Mistral Large 4 |
 

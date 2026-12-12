@@ -6,7 +6,7 @@
 #   scripts/godot.sh telemetry  four-computer matches measured against the
 #                               targets in docs/design/plan.md; options after
 #                               it pass through, such as --tables=a,b
-#                               --matches=3 --seconds=180 --json
+#                               --matches=3 --json
 #   scripts/godot.sh            test and export
 #
 # Set GODOT to the Godot 4.7.2 binary if it is not on PATH. Exporting needs

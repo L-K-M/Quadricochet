@@ -2,7 +2,7 @@ extends SceneTree
 ## Match telemetry: plays whole matches with four computer players, headless,
 ## and reports the measures docs/design/plan.md sets targets for.
 ##
-##   scripts/godot.sh telemetry [-- --tables=a,b --matches=3 --seconds=180 --json]
+##   scripts/godot.sh telemetry [--tables=a,b] [--matches=3] [--json]
 ##
 ## Each match runs on a fresh table in the same physics space, in order, so a
 ## run is repeatable on one machine but results shift when earlier matches
@@ -11,7 +11,10 @@ extends SceneTree
 
 ## Reasons that score without aiming: bumpers, slings and kickbacks.
 const PASSIVE := [&"pop", &"sling", &"kickback"]
-## Reasons that come from beating or taking from another player.
+## Reasons that come from beating or taking from another player. Only
+## "attack" exists today; the others are the reasons docs/design/plan.md
+## names for its steals, revenge, bounty and lock rules, and must keep these
+## names when those rules land.
 const INTERACTION := [&"attack", &"steal", &"stolen_bonus", &"revenge", &"bounty", &"lock_toll", &"lock_steal"]
 ## How often ball positions are sampled.
 const SAMPLE := 0.1
@@ -29,25 +32,29 @@ func _run() -> void:
 	await process_frame
 	var ids: Array[StringName] = []
 	var matches := 3
-	var seconds := MatchRules.MATCH_SECONDS
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--tables="):
 			for id in arg.get_slice("=", 1).split(",", false):
 				ids.append(StringName(id))
 		elif arg.begins_with("--matches="):
 			matches = maxi(1, int(arg.get_slice("=", 1)))
-		elif arg.begins_with("--seconds="):
-			seconds = float(arg.get_slice("=", 1))
 		elif arg == "--json":
 			_json = true
+	var known: Array[StringName] = []
+	for design in Designs.all():
+		known.append(design.id())
 	if ids.is_empty():
-		for design in Designs.all():
-			ids.append(design.id())
+		ids = known
+	for id in ids:
+		if not known.has(id):
+			push_error("unknown table %s; tables: %s" % [id, ", ".join(known)])
+			quit(2)
+			return
 	var all: Array[Dictionary] = []
 	for id in ids:
 		var runs: Array[Dictionary] = []
 		for i in matches:
-			var result := await _play(id, i, seconds)
+			var result := await _play(id, i)
 			runs.append(result)
 			if _json:
 				print("TELEMETRY " + JSON.stringify(result))
@@ -59,7 +66,7 @@ func _run() -> void:
 
 
 ## One four-computer match on a fresh table.
-func _play(id: StringName, rematch: int, seconds: float) -> Dictionary:
+func _play(id: StringName, rematch: int) -> Dictionary:
 	var design := Designs.by_id(id)
 	var world := Node3D.new()
 	root.add_child(world)
@@ -91,7 +98,7 @@ func _play(id: StringName, rematch: int, seconds: float) -> Dictionary:
 	var leader := 0
 	var lead_changes := 0
 	var dt := 1.0 / Engine.physics_ticks_per_second
-	var limit := Game.COUNTDOWN + seconds + 1.0
+	var limit := Game.COUNTDOWN + MatchRules.MATCH_SECONDS + 1.0
 	var t := 0.0
 	while t < limit and game.state != Game.State.RESULTS:
 		await physics_frame

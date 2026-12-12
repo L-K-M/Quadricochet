@@ -52,15 +52,17 @@ real shooter lanes.
 
 ### 1.1 Remove the centre-line trap
 
-The divider between each pair of shooter lanes ends in a thin post exactly on
-the table's mirror line. A ball rolling down that line comes to rest against
-it, balanced, and the deterministic, symmetric simulation never tips it off
-(review finding 2). Give the divider an asymmetric end: an angled rubber
-deflector whose face turns an arriving ball into one row (the upper row at
-the left end, the lower row at the right end, so neither row is favoured).
-Regression test: a ball released at rest on the centre line above each
-divider end must leave the line within one second and never trigger a
-recovery.
+The paired shooter lanes meet on the table's mirror line, and their exit
+arcs curve apart uphill of it, leaving a V that opens toward the centre. Any
+ball rolling down within about 10 cm of the centre line slides along the
+backs of the arcs into the V and wedges there (review finding 2). Fill the V
+with a lane guide: a rubber-faced wedge whose faces meet the arcs just past
+their noses, so no pocket is left, and whose point sits a few millimetres off
+the mirror line (toward the upper row at the left end and the lower row at
+the right, so neither row is favoured) so a ball rolling straight down the
+line cannot balance on it. Regression test: balls released at rest on and
+beside the centre line above each pair of lanes must all leave within
+4.5 seconds, on every table.
 
 ### 1.2 Ball service for an empty corner
 
@@ -69,7 +71,9 @@ that has no ball returning to it, is served a ball up its own shooter by the
 ball feeder under the apron (an extra token, as multiball balls are). Extras
 retire when they drain; base balls behave as now. The eight-ball cap holds.
 Service is announced on the apron ("SERVICE BALL") so it never looks like a
-ball appearing from nowhere.
+ball appearing from nowhere. It is a fifth serve reason in PLAN.md 2.5's
+terms: the ball belongs to the served seat (its controller from the start,
+so it scores) and is not attack-eligible until a flipper strikes it.
 
 **Target:** median empty-corner time under 10% of the match; no player-match
 over 30%; zero recoveries in the 32-match soak.
@@ -123,7 +127,9 @@ players their plunge for each.
   removed.
 - **Ball save:** a drain within **5 seconds** of your serve is saved: the
   ball comes straight back up your shooter, nothing is lost, and the apron
-  lights SHOOT AGAIN (*F-14 Tomcat*'s Flight Insurance).
+  lights SHOOT AGAIN (*F-14 Tomcat*'s Flight Insurance). A saved ball is the
+  same ball, not a new serve: it lights no new skill shot and has no ball
+  save of its own, so draining on purpose never pays.
 
 ### 2.4 Combos
 
@@ -144,8 +150,9 @@ the others, the pop bumpers.
 - **Lock lit** by the corner's lock-lighting feature, as now. Tables whose
   feature almost never completes get a reachable one (measured: no table may
   light its locks less than twice a match).
-- **The first capture holds** until multiball or until the 30-second window
-  ends; the second capture starts multiball. Admission still requires two
+- **The first capture holds** until multiball or until the lock window
+  ends, lengthened from PLAN.md 2.5's 20 seconds to 30 (recorded in PLAN.md
+  section 0 when it lands); the second capture starts multiball. Admission still requires two
   other free balls.
 - **During multiball** every major shot by the multiball's owner scores a
   **JACKPOT**: 2,500, then +1,000 for each one collected (fast blink on every
@@ -291,19 +298,21 @@ These are worth doing after the above is measured and played:
 ## Telemetry targets
 
 Measured by `scripts/godot.sh telemetry` over four computer players, three
-matches per table, before and after each change:
+matches per table, before and after each change. "Now" is the committed tool
+on `main` at `8dd061b`; the review's figures came from an earlier version of
+the harness and differ by a point or two.
 
 | Measure | Now | Target |
 | --- | --- | --- |
 | Recoveries per match | 7.7 | 0 |
-| Median share of match with an empty corner | 33% | under 10% |
+| Median share of match with an empty corner | 32% | under 10% |
 | Player-matches with an empty corner more than half the match | 22% | 0 |
 | Multiballs per match | 0 | 1 or more on every table |
 | Adventure completions per match | 0.4 | 2 or more on every table |
 | Share of points from bumpers, slings and kickbacks | 42% | under 25% |
 | Share of points from attacks and steals | 3% | 15% or more |
-| Matches with a negative score | common | none (scores cannot fall) |
-| Player-matches with a 30 s scoring drought | 63% | under 10% |
+| Player-matches with a negative final score | 26% (25 of 96) | none (scores cannot fall) |
+| Player-matches with a 30 s scoring drought | 64% | under 10% |
 
 ## Order of work
 
@@ -311,7 +320,7 @@ Each step is its own pull request with tests, telemetry before and after,
 and review, merged before the next.
 
 1. **This plan**, the research and review, and the telemetry harness.
-2. **Nobody waits**: the divider fix and ball service (Part 1).
+2. **Nobody waits**: the lane guide and ball service (Part 1).
 3. **The corner game**: bonus, multiplier, no negative scores, ball save,
    skill shot, combos, super shot, adventure scaling (Part 2.2 to 2.5, 2.7).
 4. **The shared game and the arc**: pot, attack steals, ball steals,
