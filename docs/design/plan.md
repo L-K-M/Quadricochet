@@ -9,7 +9,7 @@ the telemetry harness and with people.
 **Four corners. One machine. Everything you build, someone else can take.**
 
 Each player has a complete, lively pinball game in their corner: a skill
-shot on every plunge, shots that light up and pay more, combos, a bonus that
+shot after every drain, shots that light up and pay more, combos, a bonus that
 grows with every good shot, multiball that actually happens and pays
 jackpots. Everything a player builds is at stake: drain, and the player who
 sent the ball takes your bonus. In the middle of the table a shared pot
@@ -75,8 +75,9 @@ ball appearing from nowhere. It is a fifth serve reason in PLAN.md 2.6's
 terms: the ball belongs to the served seat (its controller from the start,
 so it scores) and is not attack-eligible until a flipper strikes it.
 
-**Target:** median empty-corner time under 10% of the match; no player-match
-over 30%; zero recoveries in the 32-match soak.
+**Target** (the telemetry run of three matches per table): median
+empty-corner share under 10%, no corner empty over half a match, and zero
+recoveries.
 
 ## Part 2: the corner game
 
@@ -105,11 +106,13 @@ A plunger-strength sweep (eleven strengths on every table) found that on
 five of the eight tables a plunge at any strength reaches only bumpers and
 slings in its first four seconds, so a plunge skill shot would need new
 hardware (skill lanes at the top of each row). The skill shot is an aimed
-shot instead: when a served ball leaves its lane, one of the corner's major
-shots is lit for that player (fast blink) for **10 seconds**, rotating each
-serve. Making it pays **SKILL SHOT 2,500** and advances the bonus
-multiplier. Automatic opening launches light none, and neither does a ball
-returned by the ball save.
+shot instead: when a ball served after a drain leaves its lane, one of the
+corner's major shots is lit for that player (fast blink) for **10
+seconds**, rotating each time. Making it pays **SKILL SHOT 2,500** and
+advances the bonus multiplier. A player gets at most one lit skill shot
+every **30 seconds**. Only drain returns (and the first ball of practice)
+light one: automatic opening launches, service balls, multiball balls,
+recovered balls and balls returned by the ball save do not.
 
 ### 2.3 Bonus, multiplier and the stake
 
@@ -132,14 +135,18 @@ returned by the ball save.
   lights SHOOT AGAIN (*F-14 Tomcat*'s Flight Insurance). A saved ball is the
   same ball, not a new serve: it lights no new skill shot and has no ball
   save of its own, so a quick drain cannot farm skill shots. Any later
-  drain, on purpose or not, costs the bonus and multiplier, and the next
-  serve's skill shot still has to be aimed and made.
+  drain, on purpose or not, costs the bonus and multiplier, and earns at
+  most one skill-shot chance in 30 seconds, which still has to be aimed and
+  made.
 
 ### 2.4 Combos
 
 Two different major shots by the same player within **5 seconds** make a
-combo: **COMBO ×2** pays 500, ×3 pays 1,000, ×4 pays 2,000, and each adds a
-bonus step. A rising chime marks each step; the combo window lights the
+combo: **COMBO ×2** pays 500, ×3 pays 1,000, ×4 pays 2,000, and each adds
+the same to the bonus. Switches that one shot always makes together count
+as one shot: a bank's targets and its completion, a lane set's lanes and
+its completion, and on Midnight Salvage the spinner in front of the ramp
+and the ramp. A rising chime marks each step; the combo window lights the
 corner's other shots with chase arrows.
 
 ### 2.5 Super shot ("when lit")
@@ -160,16 +167,24 @@ the others, the pop bumpers.
   binds today (recorded in PLAN.md section 0 when it lands). The second
   capture starts multiball. Admission still requires two
   other free balls.
-- **During multiball** every major shot by the multiball's owner scores a
+- **During multiball** every major shot by the multiball's owner (the
+  controller of the ball that made the second capture) scores a
   **JACKPOT**: 2,500, then +1,000 for each one collected (fast blink on every
-  major shot in the owner's colour). The third jackpot lights a **SUPER
-  JACKPOT** at the corner's ramp or scoop for 10 seconds: 10,000.
-- Jackpots stay collectable for 2 seconds after multiball ends (grace).
-- **Lock stealing.** A lit lock with a ball in it accepts anyone's ball. If
-  an opponent's ball makes the second capture, the opponent steals the
-  multiball: it starts for them, the balls are attributed to them, and the
-  corner's owner gets a 1,000 lock toll. The lock lamp fast-blinks in the
-  holder's colour so everyone sees the target.
+  major shot in the owner's colour). Jackpots count shots, not switches: a
+  spinner pays once per shot (its first turn after a second without one),
+  and switches that one shot makes together pay once (2.4). The third
+  jackpot lights a **SUPER JACKPOT** for 10 seconds at the ramp or scoop of
+  the corner whose lock started the multiball: 10,000.
+- Multiball lasts until all but one of its balls (the stored balls it
+  released and the two it fed) have drained or been recovered; service
+  balls do not keep it going. Jackpots stay collectable for 2 seconds after
+  it ends (grace).
+- **Lock stealing.** A lit lock with a ball in it accepts anyone's ball. The
+  holder is the controller of the stored ball. If another player's ball
+  makes the second capture, that player steals the multiball: it starts for
+  them, the two new balls are theirs, the stored ball keeps its controller
+  (PLAN.md 2.6), and the holder gets a 1,000 lock toll. The lock lamp
+  fast-blinks in the holder's colour so everyone sees the target.
 
 **Target:** at least one multiball per match on average, on every table.
 
@@ -224,7 +239,7 @@ See 2.6. The physical lock is a shared object, as on *Black Knight 2000*.
 | --- | --- | --- |
 | 3:00 to 2:30 | Opening | The pot starts; every serve after the opening launches lights a skill shot |
 | 2:30 to 0:30 | Middle | Normal play; the pot grows |
-| 0:30 to 0:00 | **Last call** | A bell; all scoring ×2; the pot grows twice as fast; every serve has ball save; the timer plate turns red and the rosette chases; the last ten seconds count down on the bell |
+| 0:30 to 0:00 | **Last call** | A bell; all scoring ×2; the pot grows twice as fast; ball saves last 10 seconds instead of 5; the timer plate turns red and the rosette chases; the last ten seconds count down on the bell |
 | 0:00 | **Bonus count** | Each player's unbanked bonus × multiplier counts into their score, lowest score first, on the chimes; the ranking updates live; then the winner, with the knocker |
 
 The results card then shows the ranking and short awards drawn from the
@@ -281,7 +296,7 @@ jackpots.
    choose a target: a skill shot, a jackpot, the next adventure step, a lit
    lock, a combo shot, or an attack over the ridge at the player most worth
    attacking (the leader, a player with a big bonus, revenge).
-3. **Plunge for the skill shot** using the skill-shot sweep.
+3. **Go for the lit skill shot** first after a drain return.
 4. **Levels** differ by reaction time, aim error and how often they cradle.
    Easy should miss a lot; Hard should be a real opponent for a good player.
 

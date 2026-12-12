@@ -364,7 +364,8 @@ make holding the ball the less attractive choice.
 ### 2.8 Rules on a shared table
 
 The historical shared tables used rules to tie the halves together:
-_Joust_ made hits on your side reset the other side; NBA Fastbreak gave both
+_Joust_ gave each player a timed round of unlimited multiball after the
+normal balls drained; NBA Fastbreak gave both
 players the same lit features at the start and kept the match timed with
 unlimited balls; Pinside players advised keeping the ball in the pops
 because pops score without helping the opponent. Physical locks shared
