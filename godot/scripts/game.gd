@@ -435,13 +435,16 @@ func _watch_returns(delta: float) -> void:
 			continue
 		_returning.erase(r)
 		_spawn_in_lane(seat, r)
+		# Say "New ball" when the ball is there, not when it was queued.
+		if r.get("service", false):
+			served.emit(seat)
 
 
 ## Balls wander into other corners and can stay there, and a locked ball
 ## leaves its corner empty, so a match serves an extra ball to any seat that
 ## has gone SERVICE_WAIT seconds with none. The ball is the seat's own, as a
 ## drained ball's serve is, and retires when it drains, as multiball extras
-## do, so the base balls stay four. Solo modes keep their single ball.
+## do, so the base balls stay four. Solo modes get no service balls.
 func _watch_service(delta: float) -> void:
 	if solo_seat != 0 or rules.mode != MatchRules.Mode.COMPETITIVE:
 		return
@@ -462,8 +465,7 @@ func _watch_service(delta: float) -> void:
 		if _empty[seat] < SERVICE_WAIT or balls.size() + _returning.size() >= MatchRules.BALL_CAP:
 			continue
 		_empty[seat] = 0.0
-		_returning.append({"seat": seat, "timer": 0.0, "extra": true})
-		served.emit(seat)
+		_returning.append({"seat": seat, "timer": 0.0, "extra": true, "service": true})
 
 
 func _watch_stuck(delta: float) -> void:

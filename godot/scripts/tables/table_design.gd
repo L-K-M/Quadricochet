@@ -53,6 +53,12 @@ func build_centre(_table: Table) -> void:
 	pass
 
 
+## How far short of its point the plastic over each lane guide stops, to
+## clear anything the design stands there (Table._build_lane_guide).
+func lane_guide_cap_inset() -> float:
+	return 0.0
+
+
 func make_hero() -> HeroToy:
 	return null
 

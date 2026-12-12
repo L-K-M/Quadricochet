@@ -28,6 +28,19 @@ func _play() -> void:
 	game._opening_next = game.opening_order.size()
 
 
+## Play for the resting-ball tests: practice rules serve no extra balls into
+## the field, and every stuck-ball recovery is recorded, so a ball lifted
+## out of a trap before the test measures it still fails the test.
+func _play_quiet() -> Array[Vector2]:
+	game.rules = MatchRules.new(MatchRules.Mode.PRACTICE, table.design.rules)
+	game.state = Game.State.PLAYING
+	game._opening_next = game.opening_order.size()
+	var recovered: Array[Vector2] = []
+	game.recovered.connect(func(seat: int, at: Vector3) -> void:
+		recovered.append(TableGeometry.world_to_local(seat, Vector2(at.x, at.z))))
+	return recovered
+
+
 func test_every_table_keeps_the_cabinet_contract() -> void:
 	var ids := {}
 	for design in Designs.all():
@@ -175,7 +188,7 @@ func test_no_ball_rests_between_the_shooter_lanes() -> void:
 	var waves := [[Vector2(0.22, 0.0), Vector2(0.30, 0.0)], [Vector2(0.25, 0.06), Vector2(0.25, -0.06)]]
 	for design in Designs.all():
 		_build(design)
-		_play()
+		var recovered := _play_quiet()
 		var cusp_x := TableGeometry.HALF_WIDTH - TableGeometry.POCKET_INSET - table.lane_top
 		for wave: Array in waves:
 			var balls := {}
@@ -212,6 +225,7 @@ func test_no_ball_rests_between_the_shooter_lanes() -> void:
 				game._stuck.erase(ball)
 				(ball as Ball).queue_free()
 			check(resting.is_empty(), "%s: balls rest between the lanes %s" % [design.id(), ", ".join(resting)])
+		check(recovered.is_empty(), "%s: stuck balls were recovered at %s" % [design.id(), recovered])
 		await _release()
 
 
@@ -221,13 +235,16 @@ func test_no_ball_rests_between_the_shooter_lanes() -> void:
 func test_no_ball_rests_on_a_lane_gate() -> void:
 	for design in Designs.all():
 		_build(design)
-		_play()
+		var recovered := _play_quiet()
 		var l := Vector2(table.lane_top - 0.044, TableGeometry.ROW_HALF + 0.012)
 		var at := TableGeometry.local_point(1, l.x, l.y)
 		at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
 		check(_clear(at), "%s: the spot above the gate is open" % design.id())
 		var ball := spawn_ball(at)
 		await step(1.5)
+		if not is_instance_valid(ball):
+			await _release()
+			continue
 		var path := 0.0
 		var last := ball.global_position
 		for i in int(3.0 * Engine.physics_ticks_per_second):
@@ -239,21 +256,22 @@ func test_no_ball_rests_on_a_lane_gate() -> void:
 		if is_instance_valid(ball) and not ball.is_queued_for_deletion():
 			var p := TableGeometry.world_to_local(1, Vector2(last.x, last.z))
 			check(path >= Game.STUCK_PATH, "%s: a ball rests above the lane gate at (%.3f, %.3f)" % [design.id(), p.x, p.y])
+		check(recovered.is_empty(), "%s: a stuck ball was recovered at %s" % [design.id(), recovered])
 		await _release()
 
 
-## Midnight Salvage and Iron Colossus guide balls from the cabinet wall onto
-## an upper flipper. Telemetry found balls resting on top of Salvage's low
+## Midnight Salvage, Iron Colossus and Ravenhollow Manor guide balls from
+## the cabinet wall onto an upper flipper. Telemetry found balls resting on top of Salvage's low
 ## guide against the wall, 42 mm above the plain surface where the banked
 ## edge rises, after arriving from above. That arrival is hard to stage, so
 ## this checks that the places they rested are solid now: a sphere a little
 ## smaller than the ball, which fitted there before, no longer does.
 func test_no_ball_fits_on_an_outer_guide() -> void:
 	for design in Designs.all():
-		if not (design is SalvageDesign or design is ColossusDesign):
+		if not (design is SalvageDesign or design is ColossusDesign or design is ManorDesign):
 			continue
 		_build(design)
-		var pivot_u := 0.53 if design is SalvageDesign else 0.48
+		var pivot_u := 0.53 if design is SalvageDesign else (0.48 if design is ColossusDesign else 0.50)
 		for du: float in [0.013, 0.029]:
 			var l := Vector2(pivot_u + du, -0.303)
 			var at := TableGeometry.local_point(1, l.x, l.y, 0.042)
@@ -274,7 +292,7 @@ func test_no_ball_rests_behind_the_idol_stone() -> void:
 		if not design is JaguarDesign:
 			continue
 		_build(design)
-		_play()
+		var recovered := _play_quiet()
 		var balls := {}
 		for l: Vector2 in [Vector2(0.80, -0.25), Vector2(0.86, -0.28), Vector2(0.76, -0.21)]:
 			var at := TableGeometry.local_point(1, l.x, l.y)
@@ -305,6 +323,8 @@ func test_no_ball_rests_behind_the_idol_stone() -> void:
 				if l.x < IDOL_REGION:
 					continue
 				check(path[ball] >= Game.STUCK_PATH, "%s: a ball from %s rests at (%.3f, %.3f)" % [design.id(), balls[ball], l.x, l.y])
+		var by_stone := recovered.filter(func(at: Vector2) -> bool: return at.x >= IDOL_REGION)
+		check(by_stone.is_empty(), "%s: a stuck ball was recovered by the stone at %s" % [design.id(), by_stone])
 		await _release()
 
 

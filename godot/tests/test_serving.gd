@@ -175,6 +175,25 @@ func test_an_empty_corner_is_served_a_ball() -> void:
 	check(announced == [3, 4], "service announced for seats 3 and 4 (%s)" % [announced])
 
 
+## The eight-ball cap holds: an empty corner waits while the table is full
+## and is served once a ball leaves.
+func test_service_waits_at_the_ball_cap() -> void:
+	build_world()
+	game.rules = MatchRules.new()
+	game.state = Game.State.PLAYING
+	game._opening_next = game.opening_order.size()
+	for seat in [1, 2, 3]:
+		_caged_ball(seat)
+	# Five more on their way back to seats 1 to 3 fill the table.
+	for i in MatchRules.BALL_CAP - 3:
+		game._returning.append({"seat": 1 + i % 3, "timer": 60.0})
+	await step(Game.SERVICE_WAIT + 1.0)
+	check(not game._ball_waiting(4), "seat 4 waits while the table is full")
+	game._returning.pop_back()
+	await step(0.5)
+	check(game._ball_waiting(4), "and is served when there is room")
+
+
 func test_practice_never_serves_the_empty_corners() -> void:
 	build_world()
 	game.start_practice(1)

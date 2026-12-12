@@ -164,7 +164,9 @@ func test_a_ball_flying_over_the_apron_is_not_a_drain() -> void:
 func test_balls_along_the_cabinet_edge_return_to_the_playfield() -> void:
 	for design in Designs.all():
 		# A slow ball beside the pivot and a rolling arrival from uphill.
-		await _check_edge_return(design, 0.52, 0.0)
+		# Ravenhollow's outer guide fills the edge from its pivot at 0.50
+		# up, so its ball starts just below.
+		await _check_edge_return(design, 0.47 if design is ManorDesign else 0.52, 0.0)
 		# Jade Jaguar's idol stone housing fills the edge from 0.70 to 0.84;
 		# its deflector must turn the arrival in from above it.
 		await _check_edge_return(design, 0.90 if design is JaguarDesign else 0.72, 0.35)

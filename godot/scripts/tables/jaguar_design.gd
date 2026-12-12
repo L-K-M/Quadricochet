@@ -18,6 +18,8 @@ const KICKBACK := Vector2(0.13, -0.295)
 ## the cabinet wall its deflector starts, and its height.
 const HOUSING_REACH := 0.11
 const HOUSING_H := 0.06
+## Radius of a pop bumper's cap, which overhangs its body.
+const BUMPER_CAP := 0.036
 
 
 func _init(p_layout := Layout.STRAIGHT) -> void:
@@ -117,12 +119,25 @@ func _build_idol_housing(table: Table, seat: int) -> void:
 	table.add_mesh(MeshKit.extrude(local, 0.002, 0.0), frame, table.palette.cream_plastic)
 
 
+## On the straight layout each centre bumper stands on the point of the
+## lane guide between the shooter lanes, so the plastic stops short of it.
+func lane_guide_cap_inset() -> float:
+	return BUMPER_CAP + 0.004 if layout == Layout.STRAIGHT else 0.0
+
+
 func build_centre(table: Table) -> void:
 	# Two bumpers stand between the paired rows, beyond the lane dividers,
-	# where balls cross from one row to the other.
+	# where balls cross from one row to the other. On the straight layout
+	# the lane guide reaches that far, so each bumper is its point: a ball
+	# coming down the middle meets the bumper, not a resting place.
 	for x: float in [-0.26, 0.26]:
 		var p := Vector2(x, 0.0)
-		table.shot_insert(&"pop", p + Vector2(-signf(x) * 0.07, 0.0), p)
+		# The straight bumpers stand too close to the rosette's lamps for an
+		# arrow insert of their own.
+		if layout == Layout.STRAIGHT:
+			p = table.lane_guide_tip(signf(x))
+		else:
+			table.shot_insert(&"pop", p + Vector2(-signf(x) * 0.07, 0.0), p)
 		var b := PopBumper.new()
 		b.setup(p, table.palette.bumper_cap(), table.palette.chrome, table.palette.rubber)
 		table.add_child(b)
