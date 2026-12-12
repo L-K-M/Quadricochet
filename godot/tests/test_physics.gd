@@ -165,7 +165,9 @@ func test_balls_along_the_cabinet_edge_return_to_the_playfield() -> void:
 	for design in Designs.all():
 		# A slow ball beside the pivot and a rolling arrival from uphill.
 		await _check_edge_return(design, 0.52, 0.0)
-		await _check_edge_return(design, 0.72, 0.35)
+		# Jade Jaguar's idol stone housing fills the edge from 0.70 to 0.84;
+		# its deflector must turn the arrival in from above it.
+		await _check_edge_return(design, 0.90 if design is JaguarDesign else 0.72, 0.35)
 		if design is ColossusDesign:
 			await _check_edge_return(design, 0.46, 0.0)
 

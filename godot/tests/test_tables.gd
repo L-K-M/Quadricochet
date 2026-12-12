@@ -215,6 +215,70 @@ func test_no_ball_rests_between_the_shooter_lanes() -> void:
 		await _release()
 
 
+## A ball that rolls back down a shooter lane's exit arc lands on the lane's
+## one-way gate, which must shed it into the field. On the diagonal tables
+## an upper flipper's guide used to close that way out.
+func test_no_ball_rests_on_a_lane_gate() -> void:
+	for design in Designs.all():
+		_build(design)
+		_play()
+		var l := Vector2(table.lane_top - 0.044, TableGeometry.ROW_HALF + 0.012)
+		var at := TableGeometry.local_point(1, l.x, l.y)
+		at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
+		check(_clear(at), "%s: the spot above the gate is open" % design.id())
+		var ball := spawn_ball(at)
+		await step(1.5)
+		var path := 0.0
+		var last := ball.global_position
+		for i in int(3.0 * Engine.physics_ticks_per_second):
+			await tree.physics_frame
+			if not is_instance_valid(ball):
+				break
+			path += ball.global_position.distance_to(last)
+			last = ball.global_position
+		if is_instance_valid(ball) and not ball.is_queued_for_deletion():
+			var p := TableGeometry.world_to_local(1, Vector2(last.x, last.z))
+			check(path >= Game.STUCK_PATH, "%s: a ball rests above the lane gate at (%.3f, %.3f)" % [design.id(), p.x, p.y])
+		await _release()
+
+
+## Jade Jaguar's idol stone lane ends near the cabinet wall; balls coming
+## down behind it used to settle slowly between its back wall and the
+## banked edge, too slowly for the grid test above to notice.
+func test_no_ball_rests_behind_the_idol_stone() -> void:
+	for design in Designs.all():
+		if not design is JaguarDesign:
+			continue
+		_build(design)
+		_play()
+		var balls := {}
+		for l: Vector2 in [Vector2(0.80, -0.25), Vector2(0.86, -0.28), Vector2(0.76, -0.21)]:
+			var at := TableGeometry.local_point(1, l.x, l.y)
+			at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
+			check(_clear(at), "%s: the spot %s is open" % [design.id(), l])
+			balls[spawn_ball(at)] = l
+			await step(0.05)
+		await step(4.0)
+		var last := {}
+		var path := {}
+		for ball: Variant in balls:
+			if is_instance_valid(ball):
+				last[ball] = (ball as Ball).global_position
+				path[ball] = 0.0
+		for i in int(3.0 * Engine.physics_ticks_per_second):
+			await tree.physics_frame
+			for ball: Variant in path:
+				if is_instance_valid(ball):
+					path[ball] += (ball as Ball).global_position.distance_to(last[ball])
+					last[ball] = (ball as Ball).global_position
+		for ball: Variant in path:
+			if is_instance_valid(ball) and not (ball as Ball).is_queued_for_deletion():
+				var at := (ball as Ball).global_position
+				var l := TableGeometry.world_to_local(1, Vector2(at.x, at.z))
+				check(path[ball] >= Game.STUCK_PATH, "%s: a ball from %s rests at (%.3f, %.3f)" % [design.id(), balls[ball], l.x, l.y])
+		await _release()
+
+
 ## True when a ball placed at `at` overlaps nothing on the table.
 func _clear(at: Vector3) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()

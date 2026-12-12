@@ -941,6 +941,13 @@ func _build_centre() -> void:
 		_build_lane_guide(sx)
 
 
+## The highest pocket-local u at which hardware may meet the field side of
+## a shooter lane. Above it the lane's one-way gate sheds a ball that rolls
+## back down the exit arc into the field, and that way out must stay open.
+func lane_side_top() -> float:
+	return lane_top - 0.06 - 0.02
+
+
 ## Pocket-local centre of a shooter lane's exit arc.
 func _exit_arc_centre() -> Vector2:
 	var lane_s := TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH * 0.5

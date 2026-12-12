@@ -74,7 +74,9 @@ func build_corner(table: Table, seat: int) -> void:
 		var u := 0.45 if layout == Layout.CENTRE and k > 0 else 0.50
 		var pivot := Vector2(u, k * (TableGeometry.ROW_HALF - 0.035))
 		table.add_upper_flipper(seat, pivot, pivot + Vector2(-0.018, -k * 0.068))
-		table.rail(seat, [Vector2(pivot.x + 0.06, k * (TableGeometry.ROW_HALF - 0.003)),
+		# The inner guide meets the shooter lane's side.
+		var top := minf(pivot.x + 0.06, table.lane_side_top()) if k > 0 else pivot.x + 0.06
+		table.rail(seat, [Vector2(top, k * (TableGeometry.ROW_HALF - 0.003)),
 			Vector2(pivot.x + 0.004, pivot.y + k * 0.006)], palette.chrome, 0.006, 0.03)
 	_build_crypt(table, seat)
 	# The stair spinner hangs between two posts opposite the crypt.
