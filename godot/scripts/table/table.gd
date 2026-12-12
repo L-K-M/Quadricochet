@@ -149,6 +149,39 @@ func rail(seat: int, pts: Array, material: Material, thickness := WALL_T, height
 			Walls.tube(self, world[i], world[i + 1], thickness * 0.75, height - 0.002, sleeve)
 
 
+## A solid block standing on the playfield over the seat-local convex
+## polygon `pts`, `height` tall, so no ball can enter or rest in the space
+## it fills. Returns the body.
+func fill(seat: int, pts: Array, height: float) -> StaticBody3D:
+	var solid := StaticBody3D.new()
+	solid.physics_material_override = PhysicsMaterial.new()
+	solid.physics_material_override.bounce = 0.3
+	var points := PackedVector3Array()
+	for p: Vector2 in pts:
+		var w := L(seat, p.x, p.y)
+		points.append(TableGeometry.surface_point(w, -0.004))
+		points.append(TableGeometry.surface_point(w, height))
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	solid.add_child(collider)
+	add_child(solid)
+	return solid
+
+
+## A guide from the cabinet wall onto an outer-wall upper flipper. Rails
+## stand on the plain surface, but the banked edge rises up to
+## Playfield.EDGE_BANK_RISE beside the wall, so this guide is that much
+## taller than a lane rail and the space behind it is solid: a ball riding
+## up the bank used to settle on the low rail's top against the wall.
+func add_outer_guide(seat: int, top: Vector2, bottom: Vector2) -> void:
+	var height := RAIL_H + Playfield.EDGE_BANK_RISE
+	rail(seat, [top, bottom], palette.chrome, 0.006, height)
+	var wall_s := -TableGeometry.ROW_HALF
+	fill(seat, [top, bottom, Vector2(bottom.x, wall_s), Vector2(top.x, wall_s)], height)
+
+
 func add_mesh(mesh: Mesh, at: Transform3D, material: Material) -> MeshInstance3D:
 	var view := MeshInstance3D.new()
 	view.mesh = mesh

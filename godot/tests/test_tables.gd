@@ -242,6 +242,25 @@ func test_no_ball_rests_on_a_lane_gate() -> void:
 		await _release()
 
 
+## Midnight Salvage and Iron Colossus guide balls from the cabinet wall onto
+## an upper flipper. Telemetry found balls resting on top of Salvage's low
+## guide against the wall, 42 mm above the plain surface where the banked
+## edge rises, after arriving from above. That arrival is hard to stage, so
+## this checks that the places they rested are solid now: a sphere a little
+## smaller than the ball, which fitted there before, no longer does.
+func test_no_ball_fits_on_an_outer_guide() -> void:
+	for design in Designs.all():
+		if not (design is SalvageDesign or design is ColossusDesign):
+			continue
+		_build(design)
+		var pivot_u := 0.53 if design is SalvageDesign else 0.48
+		for du: float in [0.013, 0.029]:
+			var l := Vector2(pivot_u + du, -0.303)
+			var at := TableGeometry.local_point(1, l.x, l.y, 0.042)
+			check(not _clear(at, TableGeometry.BALL_RADIUS - 0.003), "%s: a ball fits on the outer guide at %s" % [design.id(), l])
+		await _release()
+
+
 ## Jade Jaguar's idol stone lane ends near the cabinet wall; balls coming
 ## down behind it used to settle slowly between its back wall and the
 ## banked edge, too slowly for the grid test above to notice.
@@ -280,10 +299,10 @@ func test_no_ball_rests_behind_the_idol_stone() -> void:
 
 
 ## True when a ball placed at `at` overlaps nothing on the table.
-func _clear(at: Vector3) -> bool:
+func _clear(at: Vector3, radius := TableGeometry.BALL_RADIUS + 0.001) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var shape := SphereShape3D.new()
-	shape.radius = TableGeometry.BALL_RADIUS + 0.001
+	shape.radius = radius
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, at)
 	query.collision_mask = 1

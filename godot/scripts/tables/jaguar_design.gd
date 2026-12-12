@@ -100,23 +100,11 @@ func _build_idol_housing(table: Table, seat: int) -> void:
 	# Taller than the lane walls: the banked edge rises under the far ends.
 	table.rail(seat, [high, upper], table.palette.steel, CaptiveBall.WALL_T, HOUSING_H, 0.3, table.palette.rubber)
 	table.rail(seat, [lower, foot], table.palette.steel, CaptiveBall.WALL_T, HOUSING_H, 0.3)
+	# Solid inside as well, so nothing can ever rest within it.
+	table.fill(seat, [high, upper, lower, foot], HOUSING_H)
 	var outline: Array[Vector2] = []
 	for p: Vector2 in [high, upper, lower, foot]:
 		outline.append(table.L(seat, p.x, p.y))
-	# Solid inside as well, so nothing can ever rest within it.
-	var solid := StaticBody3D.new()
-	solid.physics_material_override = PhysicsMaterial.new()
-	solid.physics_material_override.bounce = 0.3
-	var points := PackedVector3Array()
-	for p in outline:
-		points.append(TableGeometry.surface_point(p, -0.004))
-		points.append(TableGeometry.surface_point(p, HOUSING_H))
-	var shape := ConvexPolygonShape3D.new()
-	shape.points = points
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	solid.add_child(collider)
-	table.add_child(solid)
 	var mid := Vector2.ZERO
 	for p in outline:
 		mid += p
