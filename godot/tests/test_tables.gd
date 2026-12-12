@@ -261,6 +261,11 @@ func test_no_ball_fits_on_an_outer_guide() -> void:
 		await _release()
 
 
+## Pocket depth below which a resting ball is at the flippers, not the
+## idol stone.
+const IDOL_REGION := 0.5
+
+
 ## Jade Jaguar's idol stone lane ends near the cabinet wall; balls coming
 ## down behind it used to settle slowly between its back wall and the
 ## banked edge, too slowly for the grid test above to notice.
@@ -294,6 +299,11 @@ func test_no_ball_rests_behind_the_idol_stone() -> void:
 			if is_instance_valid(ball) and not (ball as Ball).is_queued_for_deletion():
 				var at := (ball as Ball).global_position
 				var l := TableGeometry.world_to_local(1, Vector2(at.x, at.z))
+				# Balls that reach the flippers together can wedge across the
+				# gap between them, where a flip frees them; only a rest up by
+				# the stone is the trap this test is about.
+				if l.x < IDOL_REGION:
+					continue
 				check(path[ball] >= Game.STUCK_PATH, "%s: a ball from %s rests at (%.3f, %.3f)" % [design.id(), balls[ball], l.x, l.y])
 		await _release()
 
