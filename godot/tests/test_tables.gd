@@ -164,6 +164,57 @@ func test_no_corner_spot_traps_a_resting_ball() -> void:
 		await _release()
 
 
+## The paired shooter lanes meet on the table's mirror line (z = 0) and
+## their exit arcs curve apart uphill of it. A ball rolling down near that
+## line must be turned into a row, not come to rest between the lanes: the
+## table is symmetric and the simulation deterministic, so nothing would ever
+## tip a resting ball off.
+func test_no_ball_rests_between_the_shooter_lanes() -> void:
+	# Waves of (distance uphill of where the lanes' arcs meet, z offset).
+	# Balls in one wave start far enough apart not to meet.
+	var waves := [[Vector2(0.22, 0.0), Vector2(0.30, 0.0)], [Vector2(0.25, 0.06), Vector2(0.25, -0.06)]]
+	for design in Designs.all():
+		_build(design)
+		_play()
+		var cusp_x := TableGeometry.HALF_WIDTH - TableGeometry.POCKET_INSET - table.lane_top
+		for wave: Array in waves:
+			var balls := {}
+			for sx: float in [-1.0, 1.0]:
+				for start: Vector2 in wave:
+					var p := Vector2(sx * (cusp_x - start.x), start.y)
+					var at := TableGeometry.surface_point(p)
+					at.y = Playfield.height_at(at.x, at.z) + TableGeometry.BALL_RADIUS + 0.004
+					if _clear(at):
+						balls[spawn_ball(at)] = p
+			check(not balls.is_empty(), "%s: balls placed between the lanes" % design.id())
+			await step(1.5)
+			var path := {}
+			var last := {}
+			for ball: Variant in balls:
+				if is_instance_valid(ball):
+					path[ball] = 0.0
+					last[ball] = (ball as Ball).global_position
+			for i in int(3.0 * Engine.physics_ticks_per_second):
+				await tree.physics_frame
+				for ball: Variant in path:
+					if is_instance_valid(ball):
+						path[ball] += (ball as Ball).global_position.distance_to(last[ball])
+						last[ball] = (ball as Ball).global_position
+			var resting: Array[String] = []
+			for ball: Variant in path:
+				if not is_instance_valid(ball) or (ball as Ball).is_queued_for_deletion():
+					continue
+				if path[ball] < Game.STUCK_PATH:
+					var from: Vector2 = balls[ball]
+					var at := (ball as Ball).global_position
+					resting.append("from (%.2f, %.2f) at (%.3f, %.3f)" % [from.x, from.y, at.x, at.z])
+				game.balls.erase(ball)
+				game._stuck.erase(ball)
+				(ball as Ball).queue_free()
+			check(resting.is_empty(), "%s: balls rest between the lanes %s" % [design.id(), ", ".join(resting)])
+		await _release()
+
+
 ## True when a ball placed at `at` overlaps nothing on the table.
 func _clear(at: Vector3) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()

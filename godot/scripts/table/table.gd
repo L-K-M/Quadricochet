@@ -53,6 +53,13 @@ const DOME_SINK := 0.032
 ## Index of the fork in each corner ramp's centreline.
 const RAMP_FORK := 8
 const LANE_ARC_RADIUS := 0.09
+## The lane guide between each pair of exit arcs (see _build_lane_guide):
+## how far uphill of the arcs' noses its point reaches, how far its point
+## sits off the mirror line, and where each face meets its arc, in radians
+## past the arc's nose.
+const GUIDE_REACH := 0.08
+const GUIDE_OFFSET := 0.006
+const GUIDE_JOIN := -0.15
 ## Centres of the enamel legends on the top and bottom bands, out toward
 ## the ends so the overlay's timer and rail readouts have the middle.
 const PLATE_TOP_X := -0.74
@@ -425,8 +432,8 @@ func _build_shooter(seat: int) -> void:
 	rail(seat, [Vector2(rest_tip.x - 0.06, lane_s - 0.03), Vector2(rest_tip.x - 0.06, lane_s + 0.03)],
 		palette.steel, 0.01, 0.04)
 	# Exit arc at the top of the lane turns the ball back across its row.
-	var centre := Vector2(lane_top, lane_s - lane_radius)
-	var outer_r := lane_radius + TableGeometry.LANE_WIDTH * 0.5 + 0.003
+	var centre := _exit_arc_centre()
+	var outer_r := _exit_arc_radius()
 	var pts := []
 	for i in 15:
 		var t := PI * 0.5 - PI * 0.62 * float(i) / 14.0
@@ -931,6 +938,51 @@ func _build_centre() -> void:
 		Walls.segment(self, a, b, TableGeometry.DIVIDER_THICKNESS, 0.045, palette.chrome, 0.3)
 		# A slim end post: a fat one would catch balls leaving the lanes.
 		Walls.post(self, b, 0.003, 0.045, palette.chrome, palette.rubber)
+		_build_lane_guide(sx)
+
+
+## Pocket-local centre of a shooter lane's exit arc.
+func _exit_arc_centre() -> Vector2:
+	var lane_s := TableGeometry.ROW_HALF + TableGeometry.LANE_WIDTH * 0.5
+	return Vector2(lane_top, lane_s - lane_radius)
+
+
+## Radius of the centreline of a shooter lane's outer exit-arc rail. The
+## arc's top touches the mirror line, where it meets its partner's.
+func _exit_arc_radius() -> float:
+	return lane_radius + TableGeometry.LANE_WIDTH * 0.5 + 0.003
+
+
+## The paired lanes' exit arcs curve apart from the mirror line and leave a
+## V between them that opens uphill: a funnel that caught every ball rolling
+## down near the centre line and held it there until the stuck-ball service
+## lifted it out. A wedge-shaped lane guide fills the V. Its faces meet the
+## arcs just past their noses, where the arcs already shed a ball back into
+## a row, so no pocket is left between face and arc. Its point sits a little
+## off the mirror line, toward the top row at the left end and the bottom row
+## at the right, so a ball rolling straight down the line cannot balance on
+## it and neither row is favoured.
+func _build_lane_guide(sx: float) -> void:
+	var top := 1 if sx < 0.0 else 2
+	var bottom := 4 if sx < 0.0 else 3
+	var join := _exit_arc_centre() + Vector2(cos(GUIDE_JOIN), sin(GUIDE_JOIN)) * _exit_arc_radius()
+	var u := lane_top + _exit_arc_radius() + GUIDE_REACH
+	# The point in each seat's local terms. Both name the same world point
+	# because the bottom seat's local s runs the other way.
+	var top_point := Vector2(u, -TableGeometry.ROW_CENTRE - sx * GUIDE_OFFSET)
+	var bottom_point := Vector2(u, -TableGeometry.ROW_CENTRE + sx * GUIDE_OFFSET)
+	rail(top, [join, top_point], palette.steel, 0.008, 0.045, 0.3, palette.rubber)
+	rail(bottom, [join, bottom_point], palette.steel, 0.008, 0.045, 0.3, palette.rubber)
+	# A post rounds the point; it stays under the plastic.
+	Walls.post(self, L(top, top_point.x, top_point.y), 0.004, 0.04, palette.steel, palette.rubber)
+	var outline: Array[Vector2] = [L(top, top_point.x, top_point.y), L(top, join.x, join.y), L(bottom, join.x, join.y)]
+	var mid := (outline[0] + outline[1] + outline[2]) / 3.0
+	var frame := on_surface(mid, 0.046)
+	var local := PackedVector2Array()
+	for p: Vector2 in outline:
+		var l := frame.affine_inverse() * TableGeometry.surface_point(p, 0.046)
+		local.append(Vector2(l.x, l.z))
+	add_mesh(MeshKit.extrude(local, 0.002, 0.0), frame, palette.cream_plastic)
 
 
 ## Local pocket coordinates of a ball in its quadrant, for drain checks.

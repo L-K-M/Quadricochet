@@ -176,6 +176,7 @@ func setup(p_game: Game, p_camera: Camera3D, p_typed := false) -> void:
 	game.scored.connect(_on_scored)
 	game.adventure_beat.connect(_on_adventure)
 	game.recovered.connect(_on_recovered)
+	game.served.connect(_on_served)
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	_refresh()
 
@@ -1005,6 +1006,11 @@ func _on_scored(seat: int, points: int, reason: StringName, at: Vector3) -> void
 ## A stuck ball was lifted off; say where it went so it does not just vanish.
 func _on_recovered(seat: int, at: Vector3) -> void:
 	_popup("Ball back to %s" % Palette.SEAT_NAMES[seat], CREAM, at)
+
+
+## A seat without a ball was given one; say so at its shooter.
+func _on_served(seat: int) -> void:
+	_popup("New ball", CREAM, game.table.lane_rest[seat])
 
 
 func _popup(text: String, color: Color, at: Vector3, rise := 0.0) -> Label:

@@ -109,18 +109,7 @@ func test_ball_search_recovers_a_trapped_ball() -> void:
 	game.rules = MatchRules.new()
 	game.state = Game.State.PLAYING
 	game._opening_next = game.opening_order.size()
-	# Trap a ball in a small box on seat 1's open field.
-	var at := TableGeometry.local_point(1, 0.3, 0.0, TableGeometry.BALL_RADIUS + 0.001)
-	var cage := StaticBody3D.new()
-	world.add_child(cage)
-	for offset: Vector3 in [Vector3(0.02, 0, 0), Vector3(-0.02, 0, 0), Vector3(0, 0, 0.02), Vector3(0, 0, -0.02)]:
-		var wall := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(0.004 if offset.x != 0.0 else 0.044, 0.06, 0.004 if offset.z != 0.0 else 0.044)
-		wall.shape = box
-		wall.position = at + offset
-		cage.add_child(wall)
-	var ball := spawn_ball(at)
+	var ball := _caged_ball(1)
 	ball.controller = 3
 	ball.attack_eligible = true
 	await step(Game.STUCK_TIME + 0.5)
@@ -135,6 +124,64 @@ func test_ball_search_recovers_a_trapped_ball() -> void:
 	if served:
 		check(served.controller == 3 and served.attack_eligible, "recovery keeps the attribution")
 
+
+
+## A ball trapped in a small box on a seat's open field.
+func _caged_ball(seat: int) -> Ball:
+	var at := TableGeometry.local_point(seat, 0.3, 0.0, TableGeometry.BALL_RADIUS + 0.001)
+	var cage := StaticBody3D.new()
+	world.add_child(cage)
+	for offset: Vector3 in [Vector3(0.02, 0, 0), Vector3(-0.02, 0, 0), Vector3(0, 0, 0.02), Vector3(0, 0, -0.02)]:
+		var wall := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.004 if offset.x != 0.0 else 0.044, 0.06, 0.004 if offset.z != 0.0 else 0.044)
+		wall.shape = box
+		wall.position = at + offset
+		cage.add_child(wall)
+	return spawn_ball(at)
+
+
+## docs/design/plan.md 1.2: a corner that has had no ball for four seconds,
+## with none on its way back, is served one up its own shooter, so nobody
+## waits for a ball to wander home. The served ball is the seat's own.
+func test_an_empty_corner_is_served_a_ball() -> void:
+	build_world()
+	game.rules = MatchRules.new()
+	game.state = Game.State.PLAYING
+	game._opening_next = game.opening_order.size()
+	var announced: Array[int] = []
+	check(game.has_signal(&"served"), "the game announces service balls")
+	if game.has_signal(&"served"):
+		game.connect(&"served", func(seat: int) -> void: announced.append(seat))
+	# Seat 1 has a ball in its corner and seat 2 one on its way back.
+	_caged_ball(1)
+	game._returning.append({"seat": 2, "timer": 10.0})
+	await step(3.5)
+	check(game.balls.size() == 1, "no ball is served before four seconds (%d balls)" % game.balls.size())
+	await step(1.0)
+	for seat in [3, 4]:
+		var lane: Array[Ball] = []
+		for b in game.balls:
+			if game._in_lane(seat, b):
+				lane.append(b)
+		check(lane.size() == 1, "seat %d was served one ball (%d)" % [seat, lane.size()])
+		if lane.size() == 1:
+			check(lane[0].extra, "seat %d's service ball retires when it drains" % seat)
+			check(lane[0].controller == seat and not lane[0].attack_eligible,
+				"seat %d's service ball is its own and not yet an attack" % seat)
+	for seat in [1, 2]:
+		check(not game._ball_waiting(seat), "seat %d with a ball was not served" % seat)
+	announced.sort()
+	check(announced == [3, 4], "service announced for seats 3 and 4 (%s)" % [announced])
+
+
+func test_practice_never_serves_the_empty_corners() -> void:
+	build_world()
+	game.start_practice(1)
+	for i in 4:
+		await step(Game.COUNTDOWN + Game.SERVICE_WAIT)
+		var tokens := game.balls.size() + game._returning.size()
+		check(tokens == 1, "practice keeps one ball (%d)" % tokens)
 
 
 func _hold_left_flipper(seat: int) -> Flipper:
